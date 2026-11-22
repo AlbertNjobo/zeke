@@ -11,8 +11,8 @@ import {
   type Activity,
 } from "eve/events";
 import { useEveAgent } from "eve/react";
-import { AlertCircleIcon, BrainIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { RiAddLine, RiAlertLine, RiBrainLine, RiStopFill } from "@remixicon/react";
 import {
   Conversation,
   ConversationContent,
@@ -28,9 +28,9 @@ import {
   PromptInputTextarea,
   usePromptInputAttachments,
 } from "@/components/ai-elements/prompt-input";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/base/buttons/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
-import { cn } from "@/lib/utils";
+import { cx } from "@/utils/cx";
 import { AgentMessage } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
@@ -181,7 +181,7 @@ export function AgentChat({
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background-full text-text-primary">
       {showConversationLayout ? (
         <ChatHeader canStartNewChat={activeSessionId !== undefined} />
       ) : null}
@@ -228,16 +228,16 @@ export function AgentChat({
       ) : null}
 
       <div
-        className={cn(
+        className={cx(
           "mx-auto w-full px-4 sm:px-6",
           showConversationLayout
-            ? "fixed bottom-0 left-1/2 z-20 max-w-3xl -translate-x-1/2 bg-gradient-to-t from-background via-background to-transparent pt-4 pb-6"
+            ? "fixed bottom-0 left-1/2 z-20 max-w-3xl -translate-x-1/2 bg-linear-to-t from-background-full via-background-full to-transparent pt-4 pb-6"
             : "flex max-w-xl flex-1 flex-col items-center justify-center gap-8 pb-[10vh]",
         )}
       >
         {showConversationLayout ? null : (
           <div className="flex flex-col items-center gap-3 text-center">
-            <h1 className="font-medium text-5xl tracking-tighter">{AGENT_NAME}</h1>
+            <h1 className="text-display-2-medium">{AGENT_NAME}</h1>
           </div>
         )}
         <div className="w-full">{composer}</div>
@@ -267,12 +267,12 @@ function ComposerAction({
   return (
     <PromptInputButton
       aria-label="Stop"
-      className="absolute right-2.5 bottom-2.5"
+      className="absolute bottom-2.5 end-2.5"
+      iconOnly
+      leadingIcon={RiStopFill}
       onClick={onCancel}
-      variant="outline"
-    >
-      <SquareIcon className="size-3 fill-current" />
-    </PromptInputButton>
+      variant="secondary"
+    />
   );
 }
 
@@ -281,13 +281,13 @@ function ErrorMessage({ message }: { readonly message: string }) {
     <Message className="max-w-full" from="assistant">
       <MessageContent>
         <div
-          className="flex w-full items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm"
+          className="flex w-full items-start gap-3 rounded-2xl border border-border-error-default/40 bg-background-primary-default px-3 py-2.5"
           role="alert"
         >
-          <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <div>
-            <p className="font-medium">Request failed</p>
-            <p className="mt-0.5 text-muted-foreground">{message}</p>
+          <RiAlertLine className="mt-0.5 size-4 shrink-0 text-text-error-primary" />
+          <div className="min-w-0">
+            <p className="text-body-medium text-text-primary">Request failed</p>
+            <p className="mt-0.5 text-body-regular text-text-secondary">{message}</p>
           </div>
         </div>
       </MessageContent>
@@ -298,19 +298,19 @@ function ErrorMessage({ message }: { readonly message: string }) {
 function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) {
   return (
     <header className="pointer-events-none fixed top-0 right-0 left-0 z-20 h-14">
-      <div className="relative mx-auto flex h-full w-full max-w-3xl items-center justify-center bg-background px-24">
-        <span className="truncate text-muted-foreground text-sm">{AGENT_NAME}</span>
+      <div className="relative mx-auto flex h-full w-full max-w-3xl items-center justify-center bg-background-full px-24">
+        <span className="truncate text-body-regular text-text-tertiary">{AGENT_NAME}</span>
         {canStartNewChat ? (
           <Button
             aria-label="Start a new chat"
-            className="pointer-events-auto fixed top-3 right-6 pr-4"
+            className="pointer-events-auto fixed top-3 end-6 pe-4"
+            leadingIcon={RiAddLine}
             onClick={() => window.location.assign("/s")}
-            size="sm"
+            size="small"
             type="button"
             variant="ghost"
           >
-            <PlusIcon className="size-4" />
-            <span className="hidden font-normal text-sm sm:inline">New chat</span>
+            <span className="hidden sm:inline">New chat</span>
           </Button>
         ) : null}
       </div>
@@ -325,7 +325,7 @@ function PendingActivity({ activity }: { readonly activity: Activity }) {
         <Trace>
           <TraceLine status="running">
             <TraceIcon>
-              <BrainIcon />
+              <RiBrainLine />
             </TraceIcon>
             <TraceTitle>{activityLabel(activity)}</TraceTitle>
           </TraceLine>

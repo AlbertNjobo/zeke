@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { DirectionProvider } from "@/components/foundations/direction/direction";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { cx } from "@/utils/cx";
 import "./globals.css";
 
@@ -18,9 +17,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
   return (
     <html className={cx(sans.variable, mono.variable)} lang="en-US" dir="ltr">
       <body className="font-sans">
-        <DirectionProvider locale="en-US">
-          <TooltipProvider>{children}</TooltipProvider>
-        </DirectionProvider>
+        <DirectionProvider locale="en-US">{children}</DirectionProvider>
       </body>
     </html>
   );

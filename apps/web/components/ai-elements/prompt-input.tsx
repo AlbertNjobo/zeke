@@ -1,9 +1,9 @@
 "use client";
 
-import { InputGroup, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/base/buttons/button";
+import { TextareaBase } from "@/components/base/textarea/textarea";
 import type { FileUIPart } from "ai";
-import { ArrowUpIcon } from "lucide-react";
+import { RiArrowUpFill } from "@remixicon/react";
 import { nanoid } from "nanoid";
 import type {
   ChangeEventHandler,
@@ -15,7 +15,6 @@ import type {
   KeyboardEventHandler,
 } from "react";
 import {
-  Children,
   createContext,
   useCallback,
   useContext,
@@ -24,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { cx } from "@/utils/cx";
 
 const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   try {
@@ -243,15 +243,7 @@ export const PromptInput = ({
         type="file"
       />
       <form className="w-full" onSubmit={handleSubmit} ref={formRef} {...props}>
-        <InputGroup
-          className={cn(
-            "overflow-hidden rounded-2xl bg-card/80 shadow-sm backdrop-blur-md",
-            "focus-within:border-foreground! has-[[data-slot=input-group-control]:focus-visible]:border-foreground!",
-            className,
-          )}
-        >
-          {children}
-        </InputGroup>
+        <div className={cx("relative w-full", className)}>{children}</div>
       </form>
     </LocalAttachmentsContext.Provider>
   );
@@ -263,7 +255,7 @@ export const PromptInputTextarea = ({
   className,
   placeholder = "What would you like to know?",
   ...props
-}: ComponentProps<typeof InputGroupTextarea>) => {
+}: ComponentProps<typeof TextareaBase>) => {
   const attachments = usePromptInputAttachments();
   const [isComposing, setIsComposing] = useState(false);
 
@@ -317,14 +309,17 @@ export const PromptInputTextarea = ({
   const handleCompositionStart = useCallback(() => setIsComposing(true), []);
 
   return (
-    <InputGroupTextarea
-      className={cn("field-sizing-content max-h-48 min-h-18 text-base md:text-sm", className)}
+    <TextareaBase
+      className={cx("field-sizing-content max-h-48 min-h-18 resize-none", className)}
+      fieldClassName="rounded-2xl"
       name="message"
       onCompositionEnd={handleCompositionEnd}
       onCompositionStart={handleCompositionStart}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
       placeholder={placeholder}
+      resize="none"
+      rows={2}
       {...props}
       onChange={onChange}
     />
@@ -332,39 +327,30 @@ export const PromptInputTextarea = ({
 };
 
 export const PromptInputButton = ({
-  variant = "ghost",
+  variant = "secondary",
   className,
-  size,
   ...props
-}: ComponentProps<typeof InputGroupButton>) => (
-  <InputGroupButton
-    className={cn(
-      "rounded-full",
-      variant === "outline" && "bg-card hover:bg-card dark:hover:bg-input/30",
-      className,
-    )}
-    size={size ?? (Children.count(props.children) > 1 ? "sm" : "icon-sm")}
-    type="button"
-    variant={variant}
-    {...props}
-  />
+}: ComponentProps<typeof Button>) => (
+  <Button className={cx("shrink-0", className)} type="button" variant={variant} {...props} />
 );
 
 export const PromptInputSubmit = ({
   className,
-  variant = "default",
-  size = "icon-sm",
+  variant = "primary",
+  size = "small",
   children,
   ...props
-}: ComponentProps<typeof InputGroupButton>) => (
-  <InputGroupButton
+}: ComponentProps<typeof Button>) => (
+  <Button
     aria-label="Submit"
-    className={cn("absolute right-2.5 bottom-2.5 rounded-full", className)}
+    className={cx("absolute bottom-2.5 end-2.5", className)}
+    iconOnly
+    leadingIcon={RiArrowUpFill}
     size={size}
     type="submit"
     variant={variant}
     {...props}
   >
-    {children ?? <ArrowUpIcon className="size-4" />}
-  </InputGroupButton>
+    {children}
+  </Button>
 );
