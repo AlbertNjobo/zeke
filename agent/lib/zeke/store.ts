@@ -76,8 +76,9 @@ export async function updateState<T>(change: (state: ZekeState) => T): Promise<T
   return result;
 }
 
-export async function resetState() {
-  const fresh = seedState();
+/** Replace the whole state with a fresh seed, or with a supplied fixture (used by evals). */
+export async function resetState(state: ZekeState = seedState()) {
+  const fresh = normalize(state);
   if (databaseEnabled()) await resetDatabase(fresh);
   else await write(fresh);
   return fresh;

@@ -52,7 +52,11 @@
     "build:web": "next build apps/web",
     "dev": "eve dev",
     "dev:eve": "eve dev",
-    "dev:all": "vercel dev --local"
+    "dev:all": "vercel dev --local",
+    "eval": "node scripts/eval.mjs",
+    "eval:list": "node scripts/eval.mjs --list",
+    "eval:fast": "node scripts/eval.mjs --tag fast",
+    "eval:strict": "node scripts/eval.mjs --strict"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
