@@ -17,6 +17,9 @@ export default defineTool({
     const state = await readState();
     const restock = restockById(state, id);
     if (!restock) return { type: "denied", reason: `No restock "${id}".` };
+    if (restock.origin === "request" && !restock.shortlist) {
+      return { type: "denied", reason: "A requested purchase needs an approved shortlist first. Call propose_shortlist and wait." };
+    }
     if (restock.shortlist && restock.shortlist.status !== "approved") {
       return { type: "denied", reason: "The buyer hasn't approved this shortlist yet. Wait for their approval in the app." };
     }
@@ -60,7 +63,7 @@ export default defineTool({
         supplierById(s, x.supplierId)?.history.unshift({
           channel: x.channel,
           title: `Zeke asked for a quote on ${r.quantity} ${item?.name ?? r.itemId}`,
-          meta: `${x.channel === "phone" ? "Call" : x.channel === "email" ? "Email" : "WhatsApp"} · simulated, nothing left the machine`,
+          meta: `${x.channel === "phone" ? "Call" : x.channel === "email" ? "Email" : "WhatsApp"} · ${x.simulated ? "simulated, nothing left the machine" : "sent from Zeke"}`,
           at,
         });
       }
@@ -69,7 +72,7 @@ export default defineTool({
       appendAudit(s, {
         actor: "zeke",
         action: "Sent RFQs",
-        detail: `${sent.length} simulated requests by ${[...new Set(sent.map((x) => x.channel))].join(", ")} after the buyer approved restock ${restockId}.`,
+        detail: `${sent.length} requests (${sent.filter((x) => x.simulated).length} simulated) by ${[...new Set(sent.map((x) => x.channel))].join(", ")} after the buyer approved restock ${restockId}.`,
         restockId,
       });
     });
@@ -78,7 +81,9 @@ export default defineTool({
       restockId,
       status: "collecting",
       sent: sent.map(({ supplier, channel, to, message }) => ({ supplier, channel, to, message })),
-      note: "Sending is simulated in this demo. Replies arrive as [Inbound …] or [Call transcript …] messages.",
+      note: sent.every((x) => x.simulated)
+        ? "Every send was simulated (demo addresses or channel not connected). Replies arrive as [Inbound …] or [Call transcript …] messages."
+        : "Real messages went out where the channel is connected; the rest were simulated. Replies are filed on this thread automatically.",
     };
   },
 });

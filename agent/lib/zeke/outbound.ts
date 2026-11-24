@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Channel, Company, Supplier } from "./types";
+import { sendWhatsapp } from "./whatsapp";
 
 export interface OutboundResult {
   channel: Channel;
@@ -10,12 +11,17 @@ export interface OutboundResult {
 }
 
 /**
- * Sends from Zeke's own inbox. Email goes through Resend when ZEKE_EMAIL_ENABLED=1 and the
- * RESEND_API_KEY / ZEKE_FROM_EMAIL env vars are set; every other path stays simulated until its
- * provider is connected. A stable idempotency key is derived from the exact message, so a retried
- * tool call cannot send the same email twice.
+ * Sends from Zeke's own inbox and number. Email goes through Resend when ZEKE_EMAIL_ENABLED=1 and the
+ * RESEND_API_KEY / ZEKE_FROM_EMAIL env vars are set. WhatsApp goes through the Cloud API when
+ * ZEKE_WHATSAPP_ENABLED=1 and its tokens are set. Phone stays simulated. A stable idempotency key is
+ * derived from the exact message, so a retried tool call cannot send the same message twice.
+ * Never call this inside updateState: the WhatsApp path writes state itself.
  */
-export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, _company: Company): Promise<OutboundResult> {
+export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, company: Company): Promise<OutboundResult> {
+  if (channel === "whatsapp") {
+    const result = await sendWhatsapp(supplier, message, { companyName: company.name });
+    return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
+  }
   const to = channel === "email" ? supplier.email : supplier.phone;
   // Demo suppliers have placeholder addresses like sales@[gulfmedical]. Never send to those.
   const placeholderAddress = to.includes("[") || to.includes("]") || /@(example\.)/i.test(to);

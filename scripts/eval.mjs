@@ -7,6 +7,10 @@ const env = { ...process.env };
 // override keys that already exist in the environment.
 env.DATABASE_URL = "";
 env.ZEKE_STATE_FILE = resolve(process.cwd(), ".zeke/eval-state.json");
+env.ZEKE_ATTACHMENT_DIR = resolve(process.cwd(), ".zeke/eval-attachments");
+env.BLOB_READ_WRITE_TOKEN = "";
+env.ZEKE_EMAIL_ENABLED = "";
+env.ZEKE_WHATSAPP_ENABLED = "";
 
 const args = ["eval", ...process.argv.slice(2)];
 const result = spawnSync("npx", ["eve", ...args], { stdio: "inherit", env });

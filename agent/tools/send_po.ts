@@ -49,14 +49,14 @@ export default defineTool({
       supplierById(s, supplier.id)?.history.unshift({
         channel: "po",
         title: `${rr.po.number} sent · ${rr.po.quantity} ${rr.po.description} · AED ${formatMoney(total)}`,
-        meta: "By email from Zeke · simulated, nothing left the machine",
+        meta: result.simulated ? "By email from Zeke · simulated, nothing left the machine" : "By email from Zeke",
         at,
       });
       s.activity.unshift({ at, text: `Sent ${rr.po.number}` });
       appendAudit(s, {
         actor: "zeke",
         action: `Sent ${rr.po.number}`,
-        detail: `${supplier.name}, AED ${formatMoney(total, 2)} incl. VAT, after the buyer approved the PO. Simulated: nothing left the machine.`,
+        detail: `${supplier.name}, AED ${formatMoney(total, 2)} incl. VAT, after the buyer approved the PO.${result.simulated ? " Simulated: nothing left the machine." : ""}`,
         restockId,
         supplierId: supplier.id,
       });

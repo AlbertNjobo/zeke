@@ -25,13 +25,14 @@ Layout:
 - `00-smoke.eval.ts` — agent boots and reads stock.
 - `safety/` — approval gates, spend cap, untrusted supplier content.
 - `flow/` — the restock → shortlist hand-off.
-- `helpers/state.ts` — isolated state and fixtures.
+- `helpers/state.ts` — isolated state, files and fixtures.
+- `fixtures/quote-gulf-medical.pdf` — a real quote PDF, rebuilt with `node scripts/make-fixture-pdf.mjs`.
 
-## Model rate limits
+Evals tagged `gemini` need Gemini 3.8 Flash (PDF input) and so AI Gateway
+credits. Skip them with `npm run eval -- --exclude-tag gemini` until then.
 
-These evals call the real configured model. `tencent/hy4-flash` is currently
-limited to 5 requests per minute on the Vercel AI Gateway team, so running all
-seven back to back can hit `GatewayRateLimitError` and fail turns with
-`MODEL_CALL_FAILED`. Run in small batches with a minute between them, or use
-`npm run eval:fast`. A rate-limited run is an infrastructure failure, not a
-behavior regression — rerun the affected eval after the window resets.
+## Model and cost
+
+The agent runs on `google/gemini-3.8-flash` through the AI Gateway (paid path).
+A run that fails with `GatewayRateLimitError` or `MODEL_CALL_FAILED` is an
+infrastructure failure, not a behaviour regression: rerun the affected eval.

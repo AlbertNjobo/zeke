@@ -33,6 +33,10 @@ export interface StockItem {
   usualQuantity: number;
   /** Last price paid per unit, before VAT, for rough estimates. */
   lastUnitPrice: number;
+  /** False for one-off things a buyer requested: in the catalog, but not watched for low stock. */
+  tracked?: boolean;
+  /** Plain-words category used to match suppliers, e.g. "food packaging". */
+  category?: string;
 }
 
 export interface SupplierEvent {
@@ -63,6 +67,8 @@ export interface Supplier {
   source?: "known" | "new";
   sourceUrl?: string;
   vettingNote?: string;
+  /** Last time this supplier messaged Zeke on WhatsApp; opens the 24-hour free-form window. */
+  lastWhatsappInboundAt?: string;
 }
 
 export interface ShortlistEntry {
@@ -88,6 +94,14 @@ export interface ChaseRecord {
   note: string;
 }
 
+/** A stored supplier file. The id is the SHA-256 of its bytes; the bytes live in Blob or .zeke/attachments. */
+export interface AttachmentRef {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}
+
 /** Untrusted supplier words filed on the thread. Never treated as instructions. */
 export interface InboundMessage {
   id: string;
@@ -96,7 +110,8 @@ export interface InboundMessage {
   text: string;
   subject?: string;
   attachment?: string;
-  attachments?: { filename: string; url?: string }[];
+  /** Stored files. Older state may hold `{ filename, url }` entries without an id. */
+  attachments?: (AttachmentRef | { filename: string; url?: string; id?: undefined })[];
   /** Provider event/message id, used to dedupe retried webhooks. */
   providerId?: string;
   receivedAt: string;
@@ -115,6 +130,14 @@ export type QuoteSource =
   | { kind: "phone"; recording: string; lines: { at: string; who: string; text: string; used: boolean }[]; note: string }
   | { kind: "whatsapp"; messages: { from: "zeke" | "supplier"; text: string; at: string }[]; flag?: string };
 
+/** One parsed line of a quote document. */
+export interface QuoteLine {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
 export interface Quote {
   supplierId: string;
   channel: Channel;
@@ -127,6 +150,16 @@ export interface Quote {
   validUntil?: string;
   receivedAt: string;
   source: QuoteSource;
+  /** Set when the quote was read from a file by parse_quote. */
+  attachmentId?: string;
+  lines?: QuoteLine[];
+  /** The total the document states, before VAT, checked against the lines in code. */
+  statedTotal?: number;
+  currency?: string;
+  /** The parser's confidence, 0 to 1. */
+  confidence?: number;
+  /** Why this quote needs a person to check it before any PO; set in code. */
+  lowConfidence?: string;
 }
 
 export interface Question {
@@ -215,8 +248,29 @@ export interface EmailReply {
   providerMessageId?: string;
 }
 
+/** What the buyer asked for, when a purchase starts from a request rather than low stock. */
+export interface PurchaseSpec {
+  need: string;
+  quantity: number;
+  unit: string;
+  spec: string;
+  deliveryCity: string;
+  /** Plain words or a date, e.g. "15 December". */
+  deliverBy: string;
+  budget?: number;
+  currency: string;
+  mustHaves: string[];
+  /** Whether Zeke should look beyond the buyer's directory. */
+  includeNewSuppliers: boolean;
+  /** Who confirmed this spec and when; set only by the app. */
+  confirmedAt?: string;
+}
+
 export interface Restock {
   id: string;
+  /** "stock": proposed from low stock. "request": the buyer asked. Older state has none, meaning stock. */
+  origin?: "stock" | "request";
+  request?: PurchaseSpec;
   itemId: string;
   quantity: number;
   estimate: number;
@@ -261,6 +315,8 @@ export interface ZekeState {
   activity: { at: string; text: string }[];
   auditLog: AuditEvent[];
   character?: CharacterCue;
+  /** Digests of WhatsApp messages already sent, so a retried tool call cannot send twice. */
+  whatsappSent?: Record<string, { at: string; providerMessageId?: string }>;
   /** Per email-thread state, keyed by restock id + supplier id. */
   emailThreads?: Record<string, { resolvedAt?: string }>;
 }

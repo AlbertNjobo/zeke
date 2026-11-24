@@ -5,6 +5,7 @@ import { appendAudit } from "@zeke/audit";
 import { fileInboundMessage } from "@zeke/inbound";
 import { sendFromZeke } from "@zeke/outbound";
 import { newId, nowIso, restockById, supplierById } from "@zeke/logic";
+import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { readState, resetState, updateState } from "@zeke/store";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
 import { demoReplies } from "@/lib/zeke/demo-replies";
@@ -20,16 +21,29 @@ function refresh() {
 }
 
 export async function approveRestock(restockId: string): Promise<TellResult> {
-  await updateState((s) => {
+  const kind = await updateState((s) => {
     const r = restockById(s, restockId);
     if (!r || r.status !== "proposed") throw new Error("This proposal isn't waiting for approval any more.");
     const at = nowIso();
     r.status = "approved";
     r.approvedAt = at;
+    if (r.origin === "request" && r.request) {
+      r.request.confirmedAt = at;
+      r.timeline.push({ at, text: "You confirmed the request spec" });
+      appendAudit(s, { actor: "buyer", action: "Confirmed purchase request", detail: `Confirmed ${r.quantity} ${r.request.unit} of ${r.request.need}. Zeke may look for suppliers; nobody is contacted until you approve a shortlist.`, restockId });
+      return { request: true, includeNew: r.request.includeNewSuppliers };
+    }
     r.timeline.push({ at, text: `You approved asking for quotes on ${r.quantity}` });
     appendAudit(s, { actor: "buyer", action: "Approved restock", detail: `Approved asking ${r.supplierIds.length} suppliers for quotes on ${r.quantity}.`, restockId });
+    return { request: false, includeNew: false };
   });
   refresh();
+  if (kind.request) {
+    return tellZeke(
+      restockId,
+      `[App] The buyer confirmed the purchase request ${restockId}. Search known suppliers${kind.includeNew ? ", then discover new ones with the discover_suppliers subagent" : ""}, and propose a shortlist. Contact nobody until the shortlist is approved.`,
+    );
+  }
   return tellZeke(restockId, `[App] The buyer approved restock ${restockId}. Ask the suppliers for quotes now.`);
 }
 
@@ -75,6 +89,51 @@ export async function holdPo(restockId: string): Promise<TellResult> {
   });
   refresh();
   return tellZeke(restockId, `[App] The buyer held PO ${poNumber} on restock ${restockId}. Don't send it.`);
+}
+
+/** A purchase the buyer asks for in the app. Saved as a proposal they can still edit, then Zeke is told. */
+export async function createPurchaseRequest(draft: DraftSpec): Promise<TellResult & { restockId?: string }> {
+  let restockId: string;
+  try {
+    restockId = await updateState((s) => createRequest(s, draft, "buyer").id);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Couldn't save the request." };
+  }
+  refresh();
+  const told = await tellZeke(
+    restockId,
+    `[App] The buyer created purchase request ${restockId} in the app. It waits for them to confirm the spec; don't search or contact anyone until [App] says it's confirmed. Acknowledge it in one line.`,
+  );
+  return { ...told, restockId };
+}
+
+/** Edit a request's spec before it is confirmed. */
+export async function updateRequestSpec(restockId: string, draft: DraftSpec): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await updateState((s) => updateRequest(s, restockId, draft));
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Couldn't save the change." };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** The buyer has checked a flagged quote against its source file. Only this clears the flag. */
+export async function confirmQuote(restockId: string, supplierId: string): Promise<TellResult> {
+  const name = await updateState((s) => {
+    const r = restockById(s, restockId);
+    const quote = r?.quotes.find((q) => q.supplierId === supplierId);
+    if (!r || !quote?.lowConfidence) throw new Error("This quote isn't waiting for a check any more.");
+    const at = nowIso();
+    const supplierName = supplierById(s, supplierId)?.name ?? supplierId;
+    appendAudit(s, { actor: "buyer", action: "Confirmed quote", detail: `Checked ${supplierName}'s quote against the file. Was flagged: ${quote.lowConfidence}`, restockId, supplierId });
+    quote.lowConfidence = undefined;
+    r.recommendation = undefined;
+    r.timeline.push({ at, text: `You confirmed ${supplierName}'s quote` });
+    return supplierName;
+  });
+  refresh();
+  return tellZeke(restockId, `[App] The buyer checked and confirmed ${name}'s quote on restock ${restockId}. Compare the quotes again before drafting.`);
 }
 
 export async function answerQuestion(restockId: string, questionId: string, answer: string): Promise<TellResult> {
@@ -123,6 +182,8 @@ export async function approveShortlist(restockId: string): Promise<TellResult> {
       const supplier = supplierById(s, entry.supplierId);
       if (supplier && !supplier.approved) supplier.approved = true;
     }
+    // The buyer approved exactly these suppliers; send_rfqs contacts this list and nobody else.
+    r.supplierIds = r.shortlist.entries.map((e) => e.supplierId);
     appendAudit(s, { actor: "buyer", action: "Approved shortlist", detail: `Approved ${r.shortlist.entries.length} suppliers and the exact RFQ copy.`, restockId });
     return r.shortlist.entries.length;
   });

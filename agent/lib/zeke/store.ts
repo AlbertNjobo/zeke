@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -29,7 +30,7 @@ function stateFile() {
 async function write(state: ZekeState) {
   const file = stateFile();
   await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
   await writeFile(tmp, JSON.stringify(state, null, 2));
   await rename(tmp, file);
 }
@@ -70,11 +71,19 @@ export async function updateState<T>(change: (state: ZekeState) => T): Promise<T
     }
     throw new Error("Zeke's state changed while saving. Try again.");
   }
-  const state = await readState();
-  const result = change(state);
-  await write(state);
-  return result;
+  // File mode has no version check, so serialize read-change-write within this process.
+  // Hooks (character cues) update state while tools run; without this queue they collide.
+  const run = fileQueue.then(async () => {
+    const state = await readState();
+    const result = change(state);
+    await write(state);
+    return result;
+  });
+  fileQueue = run.catch(() => undefined);
+  return run;
 }
+
+let fileQueue: Promise<unknown> = Promise.resolve();
 
 /** Replace the whole state with a fresh seed, or with a supplied fixture (used by evals). */
 export async function resetState(state: ZekeState = seedState()) {

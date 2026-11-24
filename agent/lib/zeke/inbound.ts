@@ -1,5 +1,5 @@
 import { appendAudit } from "./audit";
-import { newId, nowIso } from "./logic";
+import { isOpen, newId, nowIso } from "./logic";
 import type { InboundMessage, Restock, ZekeState } from "./types";
 
 type NewInbound = Pick<InboundMessage, "channel" | "from" | "text"> &
@@ -30,4 +30,22 @@ export function fileInboundMessage(state: ZekeState, r: Restock, message: NewInb
     supplierId: supplier?.id,
   });
   return filed;
+}
+
+/**
+ * Find the open purchase thread a supplier message belongs to: one that already holds this provider
+ * message, then one that asked this supplier, then one named in the subject ("restock <id>").
+ * Only threads that are waiting on quotes accept supplier messages.
+ */
+export function matchOpenRestock(
+  state: ZekeState,
+  opts: { providerId?: string; supplierId?: string; subject?: string },
+): Restock | undefined {
+  const waiting = state.restocks.filter((r) => isOpen(r) && (r.status === "collecting" || r.status === "approved"));
+  const byId = opts.subject?.match(/restock\s+([a-z0-9-]+)/i)?.[1];
+  return (
+    (opts.providerId ? waiting.find((r) => r.inbound.some((m) => m.providerId === opts.providerId)) : undefined) ??
+    (opts.supplierId ? waiting.find((r) => r.supplierIds.includes(opts.supplierId!)) : undefined) ??
+    (byId ? waiting.find((r) => r.id === byId) : undefined)
+  );
 }

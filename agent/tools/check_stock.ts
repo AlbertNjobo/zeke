@@ -13,7 +13,9 @@ export default defineTool({
     const state = await readState();
     const open = state.restocks.filter(isOpen);
     const covered = new Set(open.map((r) => r.itemId));
-    const needsRestock = state.items
+    // Requested one-off items are in the catalog but are not watched for low stock.
+    const stocked = state.items.filter((i) => i.tracked !== false);
+    const needsRestock = stocked
       .filter((i) => isLow(i) && !covered.has(i.id))
       .map((i) => ({
         itemId: i.id,
@@ -26,7 +28,7 @@ export default defineTool({
         usualQuantity: i.usualQuantity,
       }));
     return {
-      checkedItems: state.items.length,
+      checkedItems: stocked.length,
       needsRestock,
       openRestocks: open.map((r) => summarizeRestock(state, r)),
     };
