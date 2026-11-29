@@ -2,32 +2,57 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { EmailList } from "@/components/zeke/email-list";
 import { EmailThreadView } from "@/components/zeke/email-thread-view";
 import { InboxPane } from "@/components/zeke/inbox-pane";
+import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { emailThreads } from "@/lib/zeke/email-views";
 import { getState } from "@/lib/zeke/server";
+import type { Channel } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ t?: string; q?: string }> }) {
-  const { t, q } = await searchParams;
+function parseChannel(value?: string): Channel | "all" {
+  if (value === "email" || value === "whatsapp" || value === "phone") return value;
+  return "all";
+}
+
+export default async function InboxPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ t?: string; q?: string; c?: string }>;
+}) {
+  const { t, q, c } = await searchParams;
+  const channelFilter = parseChannel(c);
   const state = await getState();
   const needle = (q ?? "").trim().toLowerCase();
-  const threads = emailThreads(state).filter(
+  const allThreads = emailThreads(state).filter(
     (thread) =>
       !needle ||
-      `${thread.title} ${thread.subject} ${thread.preview} ${thread.messages.map((m) => m.body).join(" ")}`.toLowerCase().includes(needle),
+      `${thread.title} ${thread.subject} ${thread.preview} ${thread.messages.map((m) => m.body).join(" ")}`
+        .toLowerCase()
+        .includes(needle),
   );
-  const selected = threads.find((thread) => thread.key === t) ?? threads[0];
+  const visibleThreads =
+    channelFilter === "all" ? allThreads : allThreads.filter((thread) => thread.channels.includes(channelFilter));
+  const selected = visibleThreads.find((thread) => thread.key === t) ?? visibleThreads[0];
+  const unreadTotal = allThreads.reduce((sum, thread) => sum + (thread.resolvedAt ? 0 : thread.unread), 0);
 
   return (
     <AppShell className="min-h-0">
-      <PageHeader>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Email Inbox</h1>
-        <span className="text-body-2-regular text-text-secondary">Zeke&apos;s mailbox for RFQs and supplier quotes</span>
+      <PageHeader actions={<NewRequestButton />}>
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Inbox</h1>
+        {unreadTotal > 0 ? <ReviewBadge>{unreadTotal} unread</ReviewBadge> : null}
+        <span className="text-body-2-regular text-text-secondary">
+          Supplier threads across email, WhatsApp, and phone
+        </span>
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <aside className="flex max-h-96 min-h-0 flex-col border-b border-separator-border md:max-h-none md:w-92 md:shrink-0 md:border-b-0 md:border-e">
-          <EmailList threads={threads} selectedKey={selected?.key} query={q ?? ""} />
+        <aside className="flex max-h-96 min-h-0 flex-col border-b border-separator-border md:max-h-none md:w-96 md:shrink-0 md:border-b-0 md:border-e">
+          <EmailList
+            threads={allThreads}
+            selectedKey={selected?.key}
+            query={q ?? ""}
+            channelFilter={channelFilter}
+          />
         </aside>
 
         <InboxPane>
@@ -37,7 +62,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <div className="flex h-full items-center justify-center p-8 text-center">
               <div className="flex flex-col gap-2">
                 <span className="text-headline-medium">No conversations</span>
-                <span className="text-body-regular text-text-secondary">Supplier replies and Zeke&apos;s RFQs will appear here.</span>
+                <span className="text-body-regular text-text-secondary">
+                  Supplier RFQs and replies across email, WhatsApp, and phone will appear here.
+                </span>
               </div>
             </div>
           )}

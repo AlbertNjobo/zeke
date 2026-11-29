@@ -241,6 +241,7 @@ export interface RfqRecord {
 export interface EmailReply {
   id: string;
   supplierId: string;
+  channel?: Channel;
   to: string;
   text: string;
   sentAt: string;

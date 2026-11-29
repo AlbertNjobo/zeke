@@ -29,7 +29,7 @@ const PRIMARY_NAV = [
     icon: RiChat3Line,
     match: (p: string) => p.startsWith("/conversations") || p.startsWith("/s") || p.startsWith("/requests"),
   },
-  { href: "/inbox", label: "Email", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
+  { href: "/inbox", label: "Inbox", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
   { href: "/suppliers", label: "Suppliers", icon: RiTeamLine, match: (p: string) => p.startsWith("/suppliers") },
   { href: "/stock", label: "Stock", icon: RiBox3Line, match: (p: string) => p.startsWith("/stock") },
   { href: "/audit", label: "Audit", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },

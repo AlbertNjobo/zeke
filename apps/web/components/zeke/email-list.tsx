@@ -3,23 +3,46 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import type { EmailThreadView } from "@/lib/zeke/email-views";
-import { shortTime } from "@/lib/zeke/views";
+import { shortTime, type Channel } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
-type Filter = "all" | "unread" | "sent" | "resolved";
+type StatusFilter = "all" | "unread" | "sent" | "resolved";
+type ChannelFilter = "all" | Channel;
 
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "Inbox" },
+const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
+  { key: "all", label: "Open" },
   { key: "unread", label: "Unread" },
   { key: "sent", label: "Sent" },
   { key: "resolved", label: "Resolved" },
 ];
 
-export function EmailList({ threads, selectedKey, query }: { threads: EmailThreadView[]; selectedKey?: string; query: string }) {
-  const [filter, setFilter] = useState<Filter>("all");
+const CHANNEL_FILTERS: { key: ChannelFilter; label: string }[] = [
+  { key: "all", label: "All channels" },
+  { key: "email", label: "Email" },
+  { key: "whatsapp", label: "WhatsApp" },
+  { key: "phone", label: "Phone" },
+];
+
+export function EmailList({
+  threads,
+  selectedKey,
+  query,
+  channelFilter,
+}: {
+  threads: EmailThreadView[];
+  selectedKey?: string;
+  query: string;
+  channelFilter: ChannelFilter;
+}) {
+  const [filter, setFilter] = useState<StatusFilter>("all");
   const fade = useScrollFade();
-  const shown = threads.filter((thread) => {
+
+  const channelScoped =
+    channelFilter === "all" ? threads : threads.filter((thread) => thread.channels.includes(channelFilter));
+
+  const shown = channelScoped.filter((thread) => {
     if (filter === "resolved") return Boolean(thread.resolvedAt);
     if (thread.resolvedAt) return false;
     if (filter === "unread") return thread.unread > 0;
@@ -27,28 +50,72 @@ export function EmailList({ threads, selectedKey, query }: { threads: EmailThrea
     return true;
   });
 
+  function hrefWith(params: { t?: string; c?: ChannelFilter }) {
+    const search = new URLSearchParams();
+    if (params.t) search.set("t", params.t);
+    if (query) search.set("q", query);
+    const nextChannel = params.c ?? channelFilter;
+    if (nextChannel !== "all") search.set("c", nextChannel);
+    const qs = search.toString();
+    return qs ? `/inbox?${qs}` : "/inbox";
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-background-primary-default">
       <div className="flex flex-col gap-3 border-b border-separator-border p-4">
         <search>
           <form action="/inbox" method="GET" className="flex flex-col gap-1">
-            <label htmlFor="mail-search" className="text-caption-1-semibold text-text-secondary">Search mail</label>
+            <label htmlFor="inbox-search" className="text-caption-1-semibold text-text-secondary">
+              Search inbox
+            </label>
+            {channelFilter !== "all" ? <input type="hidden" name="c" value={channelFilter} /> : null}
             <input
               type="search"
-              id="mail-search"
+              id="inbox-search"
               name="q"
               defaultValue={query}
               autoComplete="off"
               spellCheck={false}
-              placeholder="Supplier, subject, words…"
+              placeholder="Supplier, item, message…"
               className="min-h-10 rounded-xl border border-border-button-default bg-background-secondary-default px-3 text-body-regular text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             />
           </form>
         </search>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter mail">
-          {FILTERS.map(({ key, label }) => {
+
+        {/* Channel filter pills */}
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by channel">
+          {CHANNEL_FILTERS.map(({ key, label }) => {
+            const on = channelFilter === key;
+            const count =
+              key === "all"
+                ? threads.filter((t) => !t.resolvedAt).length
+                : threads.filter((t) => !t.resolvedAt && t.channels.includes(key)).length;
+            const Icon = key === "all" ? null : channelIcon[key];
+            return (
+              <Link
+                key={key}
+                href={hrefWith({ c: key })}
+                aria-current={on ? "true" : undefined}
+                className={cx(
+                  "flex h-8 items-center gap-1.5 rounded-full px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                  on
+                    ? "border border-accent-200 bg-accent-50 text-accent-700"
+                    : "border border-border-button-default text-text-secondary hover:border-border-button-hover hover:text-text-primary",
+                )}
+              >
+                {Icon ? <Icon className="size-3.5 shrink-0" aria-hidden /> : null}
+                <span>{label}</span>
+                <span className="tabular-nums opacity-75">{count}</span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Status filter pills */}
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+          {STATUS_FILTERS.map(({ key, label }) => {
             const on = filter === key;
-            const count = threads.filter((thread) => {
+            const count = channelScoped.filter((thread) => {
               if (key === "all") return !thread.resolvedAt;
               if (key === "resolved") return Boolean(thread.resolvedAt);
               if (key === "unread") return thread.unread > 0 && !thread.resolvedAt;
@@ -61,12 +128,14 @@ export function EmailList({ threads, selectedKey, query }: { threads: EmailThrea
                 aria-pressed={on}
                 onClick={() => setFilter(key)}
                 className={cx(
-                  "flex h-8 items-center gap-1.5 rounded-full px-3 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                  on ? "bg-text-primary text-text-white" : "border border-border-button-default text-text-secondary hover:border-border-button-hover",
+                  "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                  on
+                    ? "bg-text-primary text-text-white"
+                    : "bg-background-secondary-default text-text-secondary hover:text-text-primary",
                 )}
               >
                 {label}
-                <span className="font-mono opacity-75">{count}</span>
+                <span className="tabular-nums opacity-75">{count}</span>
               </button>
             );
           })}
@@ -77,26 +146,39 @@ export function EmailList({ threads, selectedKey, query }: { threads: EmailThrea
         <ul onScroll={fade.onScroll} className="h-full overflow-y-auto">
           {shown.map((thread, i) => {
             const selected = thread.key === selectedKey;
+            const PrimaryIcon = channelIcon[thread.primaryChannel];
             return (
-              <li key={thread.key} className={cx(i > 0 && "border-t border-separator-border", selected && "bg-accent-50")}>
+              <li
+                key={thread.key}
+                className={cx(i > 0 && "border-t border-separator-border", selected && "bg-accent-50")}
+              >
                 <Link
-                  href={`/inbox?t=${encodeURIComponent(thread.key)}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
+                  href={hrefWith({ t: thread.key })}
                   aria-current={selected ? "page" : undefined}
                   className="flex flex-col gap-1 px-4 py-3.5 outline-none hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
                 >
                   <span className="flex items-baseline gap-2">
-                    <span className={cx("min-w-0 flex-1 truncate", thread.unread ? "text-body-semibold" : "text-body-medium")}>{thread.title}</span>
+                    <span className={cx("min-w-0 flex-1 truncate", thread.unread ? "text-body-semibold" : "text-body-medium")}>
+                      {thread.title}
+                    </span>
                     {thread.unread ? (
-                      <span className="rounded-full bg-accent-500 px-1.5 py-0.5 font-mono text-caption-1-medium text-text-white">{thread.unread}</span>
+                      <span className="rounded-full bg-accent-500 px-1.5 py-0.5 text-caption-2-medium tabular-nums text-text-white">
+                        {thread.unread}
+                      </span>
                     ) : null}
-                    <span className="whitespace-nowrap font-mono text-caption-1-regular text-text-tertiary">{shortTime(thread.at)}</span>
+                    <span className="whitespace-nowrap text-caption-1-regular tabular-nums text-text-tertiary">
+                      {shortTime(thread.at)}
+                    </span>
                   </span>
                   <span className="truncate text-body-2-medium">{thread.subject}</span>
                   <span className="truncate text-body-2-regular text-text-secondary">{thread.preview}</span>
-                  <span className="flex flex-wrap gap-2 text-caption-1-regular text-text-tertiary">
-                    <span>Email</span>
+                  <span className="flex flex-wrap items-center gap-2 text-caption-1-regular text-text-tertiary">
+                    <span className="inline-flex items-center gap-1 text-text-secondary">
+                      <PrimaryIcon className="size-3.5" aria-hidden />
+                      {channelLabel[thread.primaryChannel]}
+                    </span>
                     {thread.hasAttachment ? <span>Attachment</span> : null}
-                    {thread.actions.length ? <span className="text-accent-700">Needs you</span> : null}
+                    {thread.actions.length ? <span className="text-accent-700">Needs approval</span> : null}
                     {thread.resolvedAt ? <span>Resolved</span> : null}
                   </span>
                 </Link>
@@ -104,7 +186,9 @@ export function EmailList({ threads, selectedKey, query }: { threads: EmailThrea
             );
           })}
           {shown.length === 0 ? (
-            <li className="px-4 py-10 text-center text-body-regular text-text-secondary">No conversations in this view.</li>
+            <li className="px-4 py-10 text-center text-body-regular text-text-secondary">
+              No conversations in this view.
+            </li>
           ) : null}
         </ul>
         <ScrollFade progress={fade.progress} />

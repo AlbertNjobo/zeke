@@ -1,7 +1,8 @@
-import { itemById, openQuestions, supplierById, type ZekeState } from "@/lib/zeke/views";
+import { itemById, openQuestions, supplierById, type Channel, type ZekeState } from "@/lib/zeke/views";
 
 export interface EmailMessageView {
   id: string;
+  channel: Channel;
   direction: "in" | "out";
   from: string;
   to: string;
@@ -30,6 +31,8 @@ export interface EmailThreadView {
   subject: string;
   preview: string;
   at: string;
+  channels: Channel[];
+  primaryChannel: Channel;
   messages: EmailMessageView[];
   unread: number;
   hasAttachment: boolean;
@@ -44,7 +47,7 @@ function actionsFor(state: ZekeState, restockId: string): EmailAction[] {
   if (!r) return [];
   const href = `/conversations/${r.id}`;
   const actions: EmailAction[] = [];
-  if (r.status === "proposed") actions.push({ label: "Approve restock", detail: `Ask suppliers for ${r.quantity} units`, href, attention: true });
+  if (r.status === "proposed") actions.push({ label: "Approve purchase", detail: `Ask suppliers for ${r.quantity} units`, href, attention: true });
   if (r.status === "po-review" && r.po) actions.push({ label: `Review ${r.po.number}`, detail: "Approve before anything is sent", href, attention: true });
   if (r.status === "blocked") actions.push({ label: "Resolve spend limit", detail: r.block?.reason ?? "Best quote is over the limit", href, attention: true });
   for (const question of openQuestions(r)) actions.push({ label: "Answer question", detail: question.text, href, attention: true });
@@ -52,11 +55,17 @@ function actionsFor(state: ZekeState, restockId: string): EmailAction[] {
   return actions;
 }
 
-/** Builds mail threads per restock and supplier — the procurement equivalent of one email conversation. */
+function zekeSenderFor(state: ZekeState, channel: Channel): string {
+  if (channel === "whatsapp") return "Zeke (WhatsApp)";
+  if (channel === "phone") return "Zeke (Phone/SMS)";
+  return state.company.zekeEmail;
+}
+
+/** Builds unified supplier threads across Email, WhatsApp, and Phone/SMS per purchase and supplier. */
 export function emailThreads(state: ZekeState): EmailThreadView[] {
   const groups = new Map<string, EmailThreadView>();
 
-  const ensure = (restockId: string, supplierId: string | undefined, fallbackName: string) => {
+  const ensure = (restockId: string, supplierId: string | undefined, fallbackName: string, defaultChannel: Channel) => {
     const key = `${restockId}:${supplierId ?? fallbackName}`;
     let thread = groups.get(key);
     if (!thread) {
@@ -68,9 +77,11 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
         restockId,
         supplierId,
         title: supplier?.name ?? fallbackName,
-        subject: `Quote · ${item?.name ?? restock?.itemId ?? "restock"} × ${restock?.quantity ?? ""}`.trim(),
+        subject: `Quote · ${item?.name ?? restock?.itemId ?? "purchase"} × ${restock?.quantity ?? ""}`.trim(),
         preview: "",
         at: new Date(0).toISOString(),
+        channels: [],
+        primaryChannel: supplier?.preferredChannel ?? defaultChannel,
         messages: [],
         unread: 0,
         hasAttachment: false,
@@ -83,19 +94,19 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
   };
 
   for (const r of state.restocks) {
-    for (const m of r.inbound.filter((message) => message.channel === "email")) {
+    for (const m of r.inbound) {
       const supplierId = supplierById(state, m.from)?.id;
-      const thread = ensure(r.id, supplierId, m.from);
-      // Stored files are served by the app; old entries only had a provider URL, which expires.
+      const thread = ensure(r.id, supplierId, m.from, m.channel);
       const attachments = (m.attachments ?? (m.attachment ? [{ filename: m.attachment }] : [])).map((a) => ({
         filename: a.filename,
         url: a.id ? `/api/attachments/${a.id}` : undefined,
       }));
       thread.messages.push({
         id: `in-${r.id}-${m.id}`,
+        channel: m.channel,
         direction: "in",
         from: m.from,
-        to: state.company.zekeEmail,
+        to: zekeSenderFor(state, m.channel),
         body: m.text,
         preview: previewOf(m.text),
         at: m.receivedAt,
@@ -109,15 +120,17 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
       if (attachments.length) thread.hasAttachment = true;
     }
 
-    for (const q of r.rfqs.filter((record) => record.channel === "email")) {
+    for (const q of r.rfqs) {
       const supplier = supplierById(state, q.supplierId);
-      const thread = ensure(r.id, q.supplierId, supplier?.email ?? q.supplierId);
+      const fallback = q.channel === "email" ? supplier?.email : supplier?.phone;
+      const thread = ensure(r.id, q.supplierId, fallback ?? q.supplierId, q.channel);
       const body = q.message ?? `Quote request sent by Zeke for ${r.quantity} units of ${itemById(state, r.itemId)?.name ?? r.itemId}.`;
       thread.messages.push({
         id: `out-${r.id}-rfq-${q.supplierId}-${q.sentAt}`,
+        channel: q.channel,
         direction: "out",
-        from: state.company.zekeEmail,
-        to: supplier?.email ?? q.supplierId,
+        from: zekeSenderFor(state, q.channel),
+        to: fallback ?? supplier?.name ?? q.supplierId,
         body,
         preview: previewOf(body),
         at: q.sentAt,
@@ -128,14 +141,16 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
       });
     }
 
-    for (const c of r.chases.filter((record) => record.channel === "email")) {
+    for (const c of r.chases) {
       const supplier = supplierById(state, c.supplierId);
-      const thread = ensure(r.id, c.supplierId, supplier?.email ?? c.supplierId);
+      const fallback = c.channel === "email" ? supplier?.email : supplier?.phone;
+      const thread = ensure(r.id, c.supplierId, fallback ?? c.supplierId, c.channel);
       thread.messages.push({
         id: `out-${r.id}-chase-${c.supplierId}-${c.sentAt}`,
+        channel: c.channel,
         direction: "out",
-        from: state.company.zekeEmail,
-        to: supplier?.email ?? c.supplierId,
+        from: zekeSenderFor(state, c.channel),
+        to: fallback ?? supplier?.name ?? c.supplierId,
         body: c.note,
         preview: previewOf(c.note),
         at: c.sentAt,
@@ -148,11 +163,13 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
 
     for (const reply of r.emailReplies ?? []) {
       const supplier = supplierById(state, reply.supplierId);
-      const thread = ensure(r.id, reply.supplierId, supplier?.email ?? reply.supplierId);
+      const channel: Channel = reply.channel ?? "email";
+      const thread = ensure(r.id, reply.supplierId, reply.to || supplier?.email || reply.supplierId, channel);
       thread.messages.push({
         id: `out-${r.id}-reply-${reply.id}`,
+        channel,
         direction: "out",
-        from: state.company.zekeEmail,
+        from: zekeSenderFor(state, channel),
         to: reply.to,
         body: reply.text,
         preview: previewOf(reply.text),
@@ -169,9 +186,12 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
     .map((thread) => {
       const messages = thread.messages.sort((a, b) => a.at.localeCompare(b.at));
       const last = messages.at(-1);
+      const channels = [...new Set(messages.map((m) => m.channel))];
       return {
         ...thread,
         messages,
+        channels: channels.length > 0 ? channels : [thread.primaryChannel],
+        primaryChannel: last?.channel ?? thread.primaryChannel,
         at: last?.at ?? thread.at,
         preview: last?.preview ?? thread.preview,
       };

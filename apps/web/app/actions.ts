@@ -228,28 +228,35 @@ export async function markEmailRead(restockId: string, messageId: string) {
   refresh();
 }
 
-/** Buyer reply from the email reading pane; goes through the same identity and idempotency as Zeke's sends. */
-export async function replyToSupplier(restockId: string, supplierId: string, text: string): Promise<{ ok: boolean; error?: string; simulated?: boolean }> {
+/** Buyer reply from the unified inbox; goes through the same identity and idempotency as Zeke's sends. */
+export async function replyToSupplier(
+  restockId: string,
+  supplierId: string,
+  text: string,
+  channel?: "email" | "whatsapp" | "phone",
+): Promise<{ ok: boolean; error?: string; simulated?: boolean; channel?: "email" | "whatsapp" | "phone" }> {
   const clean = text.trim();
   if (!clean) return { ok: false, error: "Write a reply first." };
   const state = await readState();
   const supplier = supplierById(state, supplierId);
   if (!supplier || !restockById(state, restockId)) return { ok: false, error: "That conversation is no longer available." };
+  const replyChannel = channel ?? supplier.preferredChannel;
 
   let result;
   try {
-    result = await sendFromZeke(supplier, "email", clean, state.company);
+    result = await sendFromZeke(supplier, replyChannel, clean, state.company);
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "The email could not be sent." };
+    return { ok: false, error: error instanceof Error ? error.message : "The reply could not be sent." };
   }
 
   await updateState((s) => {
     const r = restockById(s, restockId);
-    if (!r) throw new Error("This restock no longer exists.");
+    if (!r) throw new Error("This purchase no longer exists.");
     r.emailReplies.push({
       id: newId("reply"),
       supplierId,
-      to: supplier.email,
+      channel: replyChannel,
+      to: result.to,
       text: clean,
       sentAt: nowIso(),
       simulated: result.simulated,
@@ -257,15 +264,15 @@ export async function replyToSupplier(restockId: string, supplierId: string, tex
     });
     appendAudit(s, {
       actor: "buyer",
-      action: "Replied to supplier",
+      action: `Replied via ${replyChannel === "whatsapp" ? "WhatsApp" : replyChannel === "phone" ? "SMS" : "email"}`,
       detail: `${supplier.name}: ${clean.slice(0, 140)}`,
       restockId,
       supplierId,
     });
   });
   refresh();
-  void tellZeke(restockId, `[App] The buyer replied to ${supplier.name} by email: ${clean}`);
-  return { ok: true, simulated: result.simulated };
+  void tellZeke(restockId, `[App] The buyer replied to ${supplier.name} via ${replyChannel}: ${clean}`);
+  return { ok: true, simulated: result.simulated, channel: replyChannel };
 }
 
 /** Resolve or reopen an email thread without deleting the conversation. */
