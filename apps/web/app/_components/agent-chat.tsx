@@ -34,7 +34,7 @@ import { cx } from "@/utils/cx";
 import { AgentMessage } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
-const DEFAULT_AGENT_NAME = "eve-agent";
+const DEFAULT_AGENT_NAME = "Zeke";
 const AGENT_NAME = WEB_CHAT_AGENT ?? DEFAULT_AGENT_NAME;
 
 export function AgentChat({
@@ -205,8 +205,10 @@ export function AgentChat({
               message.id === lastMessage.id ? null : (
                 <AgentMessage
                   canRespond={canRespond}
+                  isLatest={message.id === lastMessage?.id && !isBusy}
                   key={message.id}
                   message={message}
+                  onSendText={(text) => handleSubmit({ text, files: [] })}
                   questionsFor={questionsFor}
                   view={agent.view}
                   onAnswers={async (answers) => {

@@ -48,6 +48,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { InlineRequestForm, SavedRequestCard, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
 import { cx } from "@/utils/cx";
 
 export type AgentAnswer = {
@@ -70,8 +71,28 @@ type Step = Extract<EveMessagePart, { type: "reasoning" | "tool" }>;
 export function AgentMessage({
   message,
   view,
+  isLatest = false,
+  onSendText,
   ...asks
-}: Asks & { readonly message: EveMessage; readonly view: SessionView }) {
+}: Asks & {
+  readonly message: EveMessage;
+  readonly view: SessionView;
+  readonly isLatest?: boolean;
+  readonly onSendText?: (text: string) => void | Promise<void>;
+}) {
+  const clarifyPart =
+    message.role === "assistant"
+      ? [...message.parts]
+          .reverse()
+          .find((p): p is EveToolPart => p.type === "tool" && p.name === "clarify_or_structure_request" && p.output !== undefined)
+      : undefined;
+  const clarifyOutput = clarifyPart?.output as
+    | { saved?: boolean; missing?: string[]; restockId?: string; request?: ClarifyDraftInput }
+    | undefined;
+  const showInlineForm =
+    Boolean(isLatest && onSendText && clarifyOutput && clarifyOutput.saved === false && (clarifyOutput.missing?.length ?? 0) > 0);
+  const showSavedCard = Boolean(clarifyOutput?.saved === true && clarifyOutput.restockId);
+
   return (
     <Message
       data-optimistic={message.metadata?.optimistic ? "true" : undefined}
@@ -85,6 +106,16 @@ export function AgentMessage({
             <AgentMessagePart asks={asks} key={partKey(block, index)} part={block} />
           ),
         )}
+        {showInlineForm && onSendText ? (
+          <InlineRequestForm
+            key={clarifyPart?.callId}
+            draft={clarifyPart?.input as ClarifyDraftInput | undefined}
+            onSubmit={onSendText}
+          />
+        ) : null}
+        {showSavedCard && clarifyOutput?.restockId ? (
+          <SavedRequestCard restockId={clarifyOutput.restockId} request={clarifyOutput.request} />
+        ) : null}
       </MessageContent>
     </Message>
   );
