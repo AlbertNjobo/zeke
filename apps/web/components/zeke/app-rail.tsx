@@ -1,6 +1,6 @@
 "use client";
 
-import { RiAddLine, RiArchiveLine, RiBox3Line, RiChat3Line, RiComputerLine, RiHistoryLine, RiHome5Line, RiInboxLine, RiTeamLine } from "@remixicon/react";
+import { RiAddLine, RiArchiveLine, RiBox3Line, RiChat3Line, RiComputerLine, RiHistoryLine, RiHome5Line, RiInboxLine, RiMicLine, RiTeamLine } from "@remixicon/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ZekeFace } from "@/components/zeke/zeke-face";
@@ -12,6 +12,7 @@ const NAV = [
   { href: "/requests/new", label: "New", icon: RiAddLine, match: (p: string) => p.startsWith("/requests") },
   { href: "/inbox", label: "Email", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
   { href: "/conversations", label: "Chats", icon: RiChat3Line, match: (p: string) => p.startsWith("/conversations") },
+  { href: "/talk", label: "Talk", icon: RiMicLine, match: (p: string) => p.startsWith("/talk") },
   { href: "/stock", label: "Stock", icon: RiBox3Line, match: (p: string) => p.startsWith("/stock") },
   { href: "/suppliers", label: "Suppliers", icon: RiTeamLine, match: (p: string) => p.startsWith("/suppliers") },
   { href: "/audit", label: "Audit", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },

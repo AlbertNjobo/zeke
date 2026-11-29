@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Channel, Company, Supplier } from "./types";
+import { sendSms } from "./sms";
 import { sendWhatsapp } from "./whatsapp";
 
 export interface OutboundResult {
@@ -13,7 +14,8 @@ export interface OutboundResult {
 /**
  * Sends from Zeke's own inbox and number. Email goes through Resend when ZEKE_EMAIL_ENABLED=1 and the
  * RESEND_API_KEY / ZEKE_FROM_EMAIL env vars are set. WhatsApp goes through the Cloud API when
- * ZEKE_WHATSAPP_ENABLED=1 and its tokens are set. Phone stays simulated. A stable idempotency key is
+ * ZEKE_WHATSAPP_ENABLED=1 and its tokens are set. Phone goes out as an SMS from Zeke's Twilio number
+ * when ZEKE_PHONE_ENABLED=1 and the Twilio env vars are set; the supplier can text back or call. A stable idempotency key is
  * derived from the exact message, so a retried tool call cannot send the same message twice.
  * Never call this inside updateState: the WhatsApp path writes state itself.
  */
@@ -22,7 +24,11 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
     const result = await sendWhatsapp(supplier, message, { companyName: company.name });
     return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
   }
-  const to = channel === "email" ? supplier.email : supplier.phone;
+  if (channel === "phone") {
+    const result = await sendSms(supplier, message);
+    return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
+  }
+  const to = supplier.email;
   // Demo suppliers have placeholder addresses like sales@[gulfmedical]. Never send to those.
   const placeholderAddress = to.includes("[") || to.includes("]") || /@(example\.)/i.test(to);
   const canSendEmail =

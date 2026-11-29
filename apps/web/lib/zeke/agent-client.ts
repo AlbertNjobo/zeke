@@ -1,8 +1,5 @@
-import { getVercelOidcToken } from "@vercel/oidc";
-import { Client, SessionNotActiveError } from "eve/client";
 import { headers } from "next/headers";
-import { restockById } from "@zeke/logic";
-import { readState, updateState } from "@zeke/store";
+import { messagePurchaseSession } from "@zeke/agent-session";
 
 /**
  * Where the eve agent's routes live. Locally, `npm run dev:all` serves the app and the agent on one
@@ -27,35 +24,7 @@ const NOT_RUNNING = "Zeke didn't get the message. Start the app and agent togeth
 /** Message the eve session that owns a restock, or start one if it has none (or it ended). */
 export async function tellZeke(restockId: string | null, message: string): Promise<TellResult> {
   try {
-    // On Vercel, authenticate to the eve channel with the project's OIDC token. Locally,
-    // localDev() in the channel accepts the request without credentials.
-    const client = new Client({
-      baseUrl: await agentBaseUrl(),
-      ...(process.env.VERCEL
-        ? { auth: { vercelOidc: { token: async () => await getVercelOidcToken() } } }
-        : {}),
-    });
-    const restock = restockId ? restockById(await readState(), restockId) : undefined;
-
-    if (restock?.sessionId) {
-      try {
-        const session = client.sessions.attach(restock.sessionId);
-        await session.send(message);
-        return { ok: true, sessionId: restock.sessionId };
-      } catch (error) {
-        if (!(SessionNotActiveError.is(error) && !error.retryable)) throw error;
-        // The old session ended; carry on in a new one below.
-      }
-    }
-
-    const { session } = await client.sessions.create({ message });
-    const sessionId = session.state.sessionId;
-    if (restockId) {
-      await updateState((state) => {
-        const r = restockById(state, restockId);
-        if (r) r.sessionId = sessionId;
-      });
-    }
+    const sessionId = await messagePurchaseSession(await agentBaseUrl(), restockId, message);
     return { ok: true, sessionId };
   } catch (error) {
     console.error("[zeke] could not reach the agent", error);
