@@ -11,7 +11,7 @@ export function StockBar({ item }: { item: StockItem }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3 text-body-medium">
         <span className={low ? "font-medium" : undefined}>{item.name}</span>
-        <span className={cx("font-mono", low ? "text-accent-700" : "text-text-secondary")}>
+        <span className={cx("tabular-nums", low ? "text-accent-700" : "text-text-secondary")}>
           {item.onHand} / {item.reorderPoint}
         </span>
       </div>

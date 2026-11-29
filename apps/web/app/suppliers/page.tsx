@@ -78,7 +78,7 @@ export default async function SuppliersPage() {
         <section className="flex flex-col gap-3" aria-label="Approved suppliers">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-headline-semibold text-text-primary">Approved Directory</h2>
-            <span className="font-mono text-caption-1-regular tabular-nums text-text-tertiary">
+            <span className="text-caption-1-regular tabular-nums text-text-tertiary">
               {approved.length} approved
             </span>
           </div>
@@ -89,7 +89,7 @@ export default async function SuppliersPage() {
                 key={s.id}
                 footer={
                   <>
-                    <span className="font-mono text-caption-1-regular tabular-nums">
+                    <span className="text-caption-1-regular tabular-nums">
                       {s.history.length} {s.history.length === 1 ? "event" : "events"}
                     </span>
                     <Link

@@ -32,7 +32,7 @@ export default async function AuditPage() {
               {events.map((event) => (
                 <li key={event.id} className="flex flex-col gap-1.5 py-4">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-mono text-caption-1-regular tabular-nums text-text-tertiary">
+                    <span className="text-caption-1-regular tabular-nums text-text-tertiary">
                       {longTime(event.at)}
                     </span>
                     <span

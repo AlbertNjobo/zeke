@@ -35,7 +35,7 @@ export default async function ConversationsPage() {
         <section className="flex flex-col gap-3" aria-label="Purchase threads">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-headline-semibold text-text-primary">Purchase Threads</h2>
-            <span className="font-mono text-caption-1-regular tabular-nums text-text-tertiary">
+            <span className="text-caption-1-regular tabular-nums text-text-tertiary">
               {purchases.length} total
             </span>
           </div>
@@ -71,7 +71,7 @@ export default async function ConversationsPage() {
                     attention={needsAction || risk.atRisk}
                     footer={
                       <>
-                        <span className="font-mono text-caption-1-regular tabular-nums">
+                        <span className="text-caption-1-regular tabular-nums">
                           {r.origin === "request" ? "Request" : "Restock"}
                         </span>
                         <Link
@@ -140,7 +140,7 @@ export default async function ConversationsPage() {
                       className="flex items-center justify-between gap-4 px-5 py-3.5 outline-none transition-colors hover:bg-background-primary-hover focus-visible:bg-background-primary-hover"
                     >
                       <span className="truncate text-body-medium text-text-primary">{chat.title}</span>
-                      <span className="shrink-0 font-mono text-caption-1-regular tabular-nums text-text-tertiary">
+                      <span className="shrink-0 text-caption-1-regular tabular-nums text-text-tertiary">
                         {longTime(chat.at)} · {chat.messageCount} msgs
                       </span>
                     </Link>

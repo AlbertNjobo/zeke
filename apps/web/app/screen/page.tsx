@@ -48,7 +48,7 @@ export default function ScreenPage() {
           </div>
 
           <Wallpaper className="flex min-h-140 items-center justify-center rounded-3xl px-4 pb-24 pt-12">
-            <span className="absolute start-5 top-4 font-mono text-caption-1-regular tabular-nums text-wallpaper-ink">
+            <span className="absolute start-5 top-4 text-caption-1-regular tabular-nums text-wallpaper-ink">
               11:03 · SAMPLE CALL
             </span>
 
@@ -64,7 +64,7 @@ export default function ScreenPage() {
                     <span className="text-title-3-semibold">Fresh Pack Co.</span>
                     <span className="text-body-2-regular text-text-secondary">Zeke&apos;s line to Rashid, sales</span>
                   </div>
-                  <span className="font-mono text-title-2-regular tabular-nums">00:48</span>
+                  <span className="text-title-2-regular tabular-nums">00:48</span>
                   <LiveWave className="h-7" />
                 </div>
 
@@ -103,7 +103,7 @@ export default function ScreenPage() {
                       <span>
                         {goal.label}
                         {"value" in goal ? (
-                          <span className={cx("block", goal.state === "live" ? "text-accent-700" : "font-mono tabular-nums text-text-secondary")}>
+                          <span className={cx("block", goal.state === "live" ? "text-accent-700" : "tabular-nums text-text-secondary")}>
                             {goal.value}
                           </span>
                         ) : null}

@@ -32,7 +32,7 @@ export default async function StockPage() {
                 attention={isLow}
                 footer={
                   <>
-                    <span className="font-mono text-caption-1-regular tabular-nums">{item.sku}</span>
+                    <span className="text-caption-1-regular tabular-nums">{item.sku}</span>
                     <span className="text-caption-1-regular">{item.unit}</span>
                   </>
                 }

@@ -32,7 +32,7 @@ export function QuoteTable({
     <div className="overflow-x-auto rounded-2xl border border-border-table bg-background-primary-default">
       <table className="w-full min-w-120 text-body-medium">
         <thead>
-          <tr className="bg-background-secondary-default font-mono text-caption-1-regular text-text-secondary">
+          <tr className="bg-background-secondary-default tabular-nums text-caption-1-regular text-text-secondary">
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">SUPPLIER</th>
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">PER UNIT</th>
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">ALL {quantity} BY</th>
@@ -55,7 +55,7 @@ export function QuoteTable({
                     ) : null}
                   </span>
                 </td>
-                <td className="px-3.5 py-2 font-mono">{q.perUnit.toFixed(2)}</td>
+                <td className="px-3.5 py-2 tabular-nums">{q.perUnit.toFixed(2)}</td>
                 <td className={cx("px-3.5 py-2", q.meetsDeadline === true && "text-state-success-text", q.meetsDeadline === null && "text-accent-700")}>
                   {q.deliveryLabel}
                 </td>
@@ -87,7 +87,7 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
   return (
     <section aria-label="Read from the quote file" className="flex flex-col gap-3 rounded-xl border border-border-button-default p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-caption-1-regular text-text-secondary">READ FROM THE FILE</span>
+        <span className="tabular-nums text-caption-1-regular text-text-secondary">READ FROM THE FILE</span>
         {quote.confidence != null ? (
           <span className="text-caption-1-medium text-text-secondary">Parser confidence {Math.round(quote.confidence * 100)}%</span>
         ) : null}
@@ -96,7 +96,7 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
         <div className="overflow-x-auto">
           <table className="w-full min-w-96 text-body-2-regular">
             <thead>
-              <tr className="font-mono text-caption-1-regular text-text-tertiary">
+              <tr className="tabular-nums text-caption-1-regular text-text-tertiary">
                 <th scope="col" className="py-1.5 pe-3 text-start font-normal">ITEM</th>
                 <th scope="col" className="py-1.5 pe-3 text-end font-normal">QTY</th>
                 <th scope="col" className="py-1.5 pe-3 text-end font-normal">UNIT</th>
@@ -107,9 +107,9 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
               {quote.lines.map((line, i) => (
                 <tr key={i} className="border-t border-separator-border">
                   <td className="py-1.5 pe-3"><bdi dir="auto">{line.description}</bdi></td>
-                  <td className="py-1.5 pe-3 text-end font-mono">{line.quantity}</td>
-                  <td className="py-1.5 pe-3 text-end font-mono">{line.unitPrice.toFixed(2)}</td>
-                  <td className="py-1.5 text-end font-mono">{line.lineTotal.toFixed(2)}</td>
+                  <td className="py-1.5 pe-3 text-end tabular-nums">{line.quantity}</td>
+                  <td className="py-1.5 pe-3 text-end tabular-nums">{line.unitPrice.toFixed(2)}</td>
+                  <td className="py-1.5 text-end tabular-nums">{line.lineTotal.toFixed(2)}</td>
                 </tr>
               ))}
             </tbody>
@@ -117,7 +117,7 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
               <tfoot>
                 <tr className="border-t border-separator-border text-text-secondary">
                   <td colSpan={3} className="py-1.5 pe-3">Total the document states, before VAT{quote.currency ? ` (${quote.currency})` : ""}</td>
-                  <td className="py-1.5 text-end font-mono">{quote.statedTotal.toFixed(2)}</td>
+                  <td className="py-1.5 text-end tabular-nums">{quote.statedTotal.toFixed(2)}</td>
                 </tr>
               </tfoot>
             ) : null}
@@ -161,7 +161,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
         <div className="flex items-start justify-between">
           <div className="flex flex-col gap-0.5">
             <span className="text-title-3-semibold">Purchase order</span>
-            <span className="font-mono text-text-secondary">{po.number}</span>
+            <span className="tabular-nums text-text-secondary">{po.number}</span>
           </div>
           <span className="rounded-full bg-accent-50 px-2.5 py-1 text-caption-1-medium text-accent-700">{po.status === "held" ? "Held" : "Draft"}</span>
         </div>
@@ -185,7 +185,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
         </dl>
         <table className="w-full">
           <thead>
-            <tr className="border-t border-separator-border font-mono text-caption-1-regular text-text-secondary">
+            <tr className="border-t border-separator-border tabular-nums text-caption-1-regular text-text-secondary">
               <th scope="col" className="pt-2.5 text-start font-normal">ITEM</th>
               <th scope="col" className="pt-2.5 text-start font-normal">QTY</th>
               <th scope="col" className="pt-2.5 text-start font-normal">EACH</th>
@@ -195,13 +195,13 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
           <tbody>
             <tr className="align-baseline">
               <td className="py-2 pe-2">{po.description}</td>
-              <td className="py-2 font-mono">{po.quantity}</td>
-              <td className="py-2 font-mono">{po.unitPrice.toFixed(2)}</td>
-              <td className="py-2 text-end font-mono">{formatMoney(totals.subtotal, 2)}</td>
+              <td className="py-2 tabular-nums">{po.quantity}</td>
+              <td className="py-2 tabular-nums">{po.unitPrice.toFixed(2)}</td>
+              <td className="py-2 text-end tabular-nums">{formatMoney(totals.subtotal, 2)}</td>
             </tr>
           </tbody>
         </table>
-        <div className="flex flex-col gap-1 border-t border-separator-border pt-2.5 font-mono">
+        <div className="flex flex-col gap-1 border-t border-separator-border pt-2.5 tabular-nums">
           <div className="flex justify-between text-text-secondary">
             <span>VAT {Math.round(company.vatRate * 100)}%</span>
             <span>{formatMoney(totals.vat, 2)}</span>
@@ -224,7 +224,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
       </div>
       {po.checks.length > 0 ? (
         <div className="flex flex-col gap-2.5">
-          <h3 className="font-mono text-caption-1-medium text-text-secondary">ZEKE CHECKED</h3>
+          <h3 className="tabular-nums text-caption-1-medium text-text-secondary">ZEKE CHECKED</h3>
           <ul className="flex flex-col gap-2 text-body-medium">
             {po.checks.map((check) => (
               <li key={check} className="flex items-center gap-2.5">
@@ -263,7 +263,7 @@ export function SourceView({ source, company, supplierName }: { source: QuoteSou
               {source.attachment}
             </span>
           ) : null}
-          <span className="font-mono text-caption-1-regular text-text-secondary">WHAT ZEKE READ FROM IT</span>
+          <span className="tabular-nums text-caption-1-regular text-text-secondary">WHAT ZEKE READ FROM IT</span>
           <dl className="grid grid-cols-2 gap-2 text-body-2-regular">
             {source.fields.map((f) => (
               <div key={f.label} className={cx("rounded-lg p-2", f.used ? "bg-accent-50" : "bg-background-secondary-default")}>
@@ -287,7 +287,7 @@ export function SourceView({ source, company, supplierName }: { source: QuoteSou
         <ol className="flex flex-col gap-1">
           {source.lines.map((line, i) => (
             <li key={i} className={cx("flex gap-2.5 rounded-lg px-1 py-1.5", line.used && "bg-accent-50")}>
-              <span className="w-10 shrink-0 font-mono text-caption-1-regular text-text-tertiary">{line.at}</span>
+              <span className="w-10 shrink-0 tabular-nums text-caption-1-regular text-text-tertiary">{line.at}</span>
               <span>
                 <b className="font-medium">{line.who}:</b> {line.text}
               </span>

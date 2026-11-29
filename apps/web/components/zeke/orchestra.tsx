@@ -51,7 +51,7 @@ export function StatRow({ label, value, dot, first }: StatRowProps) {
       )}
     >
       <span className="text-text-secondary">{label}</span>
-      <span className="flex items-center gap-1.5 text-end font-mono tabular-nums text-text-primary">
+      <span className="flex items-center gap-1.5 text-end font-medium tabular-nums text-text-primary">
         {dot ? (
           <span
             className={cx(

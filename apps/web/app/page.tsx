@@ -136,7 +136,7 @@ export default async function HomePage() {
                   attention={risk.atRisk}
                   footer={
                     <>
-                      <span className="font-mono text-caption-1-regular tabular-nums">
+                      <span className="font-normal text-caption-1-regular tabular-nums">
                         {r.quotes.length}/{r.supplierIds.length} quotes
                       </span>
                       <Link
@@ -175,7 +175,7 @@ export default async function HomePage() {
             <TrayCard
               footer={
                 <>
-                  <span className="font-mono text-caption-1-regular tabular-nums">Daily at 06:00 Dubai</span>
+                  <span className="font-normal text-caption-1-regular tabular-nums">Daily at 06:00 Dubai</span>
                   <Link
                     href="/stock"
                     className="inline-flex items-center gap-1 text-body-2-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
@@ -289,7 +289,7 @@ function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
         attention
         footer={
           <>
-            <span className="font-mono text-caption-1-regular tabular-nums">{r.po.number}</span>
+            <span className="font-normal text-caption-1-regular tabular-nums">{r.po.number}</span>
             <Link
               href={`/conversations/${r.id}`}
               className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"

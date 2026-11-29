@@ -106,7 +106,7 @@ export function AppRail({
               <Icon className="size-4 shrink-0" aria-hidden />
               <span>{label}</span>
               {count > 0 ? (
-                <span className="rounded-full bg-accent-500 px-1.5 py-0.5 font-mono text-caption-2-medium tabular-nums text-text-white">
+                <span className="rounded-full bg-accent-500 px-1.5 py-0.5 text-caption-2-medium tabular-nums text-text-white">
                   {count}
                 </span>
               ) : null}
@@ -181,7 +181,7 @@ export function AppRail({
                     {!collapsed && count > 0 ? (
                       <span
                         className={cx(
-                          "ms-auto rounded-full px-1.5 py-0.5 font-mono text-caption-2-medium tabular-nums",
+                          "ms-auto rounded-full px-1.5 py-0.5 text-caption-2-medium tabular-nums",
                           active ? "bg-accent-500 text-text-white" : "bg-accent-100 text-accent-700",
                         )}
                       >
@@ -255,7 +255,7 @@ export function AppRail({
             {!collapsed ? (
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-body-2-medium text-text-primary">{companyName}</span>
-                <span className="truncate font-mono text-caption-2-regular tabular-nums text-text-tertiary">
+                <span className="truncate text-caption-2-regular tabular-nums text-text-tertiary">
                   {orderLimitLabel}
                 </span>
               </div>

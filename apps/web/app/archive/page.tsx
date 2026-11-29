@@ -66,7 +66,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
                     className="flex items-center justify-between gap-4 px-5 py-4 outline-none transition-colors hover:bg-background-primary-hover focus-visible:bg-background-primary-hover"
                   >
                     <span className="truncate text-body-medium text-text-primary">{chat.title}</span>
-                    <span className="shrink-0 font-mono text-caption-1-regular tabular-nums text-text-tertiary">
+                    <span className="shrink-0 text-caption-1-regular tabular-nums text-text-tertiary">
                       {longTime(chat.at)} · {chat.messageCount} msgs
                     </span>
                   </Link>
