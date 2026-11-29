@@ -49,10 +49,25 @@ function normalize(state: ZekeState): ZekeState {
   return state;
 }
 
+/**
+ * Test-supplier phone numbers from `ZEKE_SUPPLIER_PHONES` ("al-noor=+971501234567,fresh-pack=+44…"),
+ * so a demo can reach consenting test numbers (e.g. the WhatsApp test number's allow-list) without
+ * committing anyone's number to the seed. Applied on read; nothing else changes.
+ */
+export function applySupplierPhoneOverrides(state: ZekeState, raw = process.env.ZEKE_SUPPLIER_PHONES): ZekeState {
+  if (!raw) return state;
+  for (const pair of raw.split(",")) {
+    const [id, phone] = pair.split("=").map((part) => part?.trim());
+    const supplier = id && phone ? state.suppliers.find((s) => s.id === id) : undefined;
+    if (supplier) supplier.phone = phone;
+  }
+  return state;
+}
+
 export async function readState(): Promise<ZekeState> {
-  if (databaseEnabled()) return normalize((await readWithVersion()).state);
+  if (databaseEnabled()) return applySupplierPhoneOverrides(normalize((await readWithVersion()).state));
   try {
-    return normalize(JSON.parse(await readFile(stateFile(), "utf8")) as ZekeState);
+    return applySupplierPhoneOverrides(normalize(JSON.parse(await readFile(stateFile(), "utf8")) as ZekeState));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     const fresh = seedState();
