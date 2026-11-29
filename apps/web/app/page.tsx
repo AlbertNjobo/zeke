@@ -63,19 +63,30 @@ export default async function HomePage() {
       </PageHeader>
 
       <div className="flex w-full max-w-320 flex-col gap-8 px-5 py-6 md:px-8">
+        <div
+          role="note"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-separator-border bg-background-secondary-default px-4 py-2.5 text-body-2-regular text-text-secondary"
+        >
+          <p className="min-w-0">
+            <span className="text-body-2-medium text-text-primary">Interactive Demo · Oasis Clinics (Dubai)</span>
+            {" — "}
+            Zeke is an AI procurement coworker for SMBs. It watches stock, chases supplier quotes over email, WhatsApp, and phone, and enforces your AED {formatMoney(state.company.orderLimit)} spend cap in code. Nothing is sent until you approve.
+          </p>
+        </div>
+
         <section className="flex flex-col items-center gap-4 border-b border-separator-border pt-2 pb-7 text-center">
           <div className="flex w-full max-w-184 flex-col items-center gap-4">
             <div className="flex flex-col items-center gap-2.5">
               <ZekeFace state={mood} expression={characterExpression(state)} size={46} decorative interactive />
               <div className="flex flex-col items-center gap-1">
                 <p className="text-title-2-medium text-balance tracking-tight text-text-primary">
-                  {greeting()}. {cards.length === 0 ? "Nothing waiting on you." : `${cards.length} ${cards.length === 1 ? "decision needs" : "decisions need"} your approval.`}
+                  {cards.length === 0 ? "All clear — nothing waiting on you." : `${cards.length} ${cards.length === 1 ? "decision needs" : "decisions need"} your approval.`}
                 </p>
                 <StatusInline status={status} />
               </div>
             </div>
             <div className="w-full text-start">
-              <Composer placeholder="Ask Zeke to source an item, check stock, or compare quotes…" />
+              <Composer placeholder="Ask Zeke to source an item, add stock, or compare quotes…" />
             </div>
           </div>
         </section>
@@ -123,10 +134,10 @@ export default async function HomePage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-5">
-                    <span className="font-mono text-body-2-regular tabular-nums text-text-secondary">
+                    <span className="text-body-2-regular tabular-nums text-text-secondary">
                       {r.quotes.length}/{r.supplierIds.length} quotes
                     </span>
-                    <span className="font-mono text-body-2-medium tabular-nums text-text-primary">
+                    <span className="text-body-2-medium tabular-nums text-text-primary">
                       AED {formatMoney(r.estimate)}
                     </span>
                     <span className="text-caption-1-medium text-text-tertiary">
@@ -251,7 +262,7 @@ function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
               href={`/conversations/${r.id}`}
               className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
-              Review PO
+              Review purchase order
               <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
             </Link>
           </>
@@ -264,7 +275,7 @@ function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
               Award to {winner} (best of {r.quotes.length} {r.quotes.length === 1 ? "quote" : "quotes"}).
             </p>
           </div>
-          <ReviewBadge>{r.po.status === "held" ? "Held" : "PO Ready"}</ReviewBadge>
+          <ReviewBadge>{r.po.status === "held" ? "Held" : "Order Ready"}</ReviewBadge>
         </div>
         <div className="flex flex-col">
           <StatRow first label="Total incl. VAT" value={`AED ${formatMoney(total)}`} dot="attention" />

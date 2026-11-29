@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Button } from "@/components/base/buttons/button";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
+import { ArchiveSearch } from "@/components/zeke/archive-search";
 import { NewRequestButton, ReviewBadge, TrayCard } from "@/components/zeke/orchestra";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
 import { longTime } from "@/lib/zeke/views";
@@ -22,28 +22,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
       </PageHeader>
 
       <div className="flex w-full max-w-270 flex-col gap-5 px-5 py-6 md:px-8">
-        <search>
-          <form action="/archive" method="GET" className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="flex flex-1 flex-col gap-1">
-              <label htmlFor="archive-query" className="text-body-2-medium text-text-secondary">
-                Search chats
-              </label>
-              <input
-                type="search"
-                id="archive-query"
-                name="q"
-                defaultValue={q ?? ""}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Gloves, quotes, delivery…"
-                className="min-h-10 rounded-xl border border-border-button-default bg-background-primary-default px-3.5 py-2 text-body-regular text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              />
-            </div>
-            <Button type="submit" variant="secondary">
-              Search
-            </Button>
-          </form>
-        </search>
+        <ArchiveSearch initialQuery={q ?? ""} />
 
         <p role="status" className="text-body-2-regular text-text-secondary">
           {archives.length} {archives.length === 1 ? "chat" : "chats"}

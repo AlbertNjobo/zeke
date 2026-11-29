@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SearchField } from "@/components/base/search-field/search-field";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import type { EmailThreadView } from "@/lib/zeke/email-views";
@@ -36,7 +38,9 @@ export function EmailList({
   query: string;
   channelFilter: ChannelFilter;
 }) {
+  const router = useRouter();
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [searchValue, setSearchValue] = useState(query);
   const fade = useScrollFade();
 
   const channelScoped =
@@ -64,20 +68,32 @@ export function EmailList({
     <div className="flex h-full min-h-0 flex-col bg-background-primary-default">
       <div className="flex flex-col gap-3 border-b border-separator-border p-4">
         <search>
-          <form action="/inbox" method="GET" className="flex flex-col gap-1">
-            <label htmlFor="inbox-search" className="text-caption-1-semibold text-text-secondary">
-              Search inbox
-            </label>
-            {channelFilter !== "all" ? <input type="hidden" name="c" value={channelFilter} /> : null}
-            <input
-              type="search"
-              id="inbox-search"
+          <form
+            action="/inbox"
+            method="GET"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const search = new URLSearchParams();
+              const trimmed = searchValue.trim();
+              if (trimmed) search.set("q", trimmed);
+              if (channelFilter !== "all") search.set("c", channelFilter);
+              const qs = search.toString();
+              router.push(qs ? `/inbox?${qs}` : "/inbox");
+            }}
+          >
+            <SearchField
+              label="Search inbox"
               name="q"
-              defaultValue={query}
-              autoComplete="off"
-              spellCheck={false}
+              shape="rounded"
+              value={searchValue}
+              onChange={setSearchValue}
+              onClear={() => {
+                const search = new URLSearchParams();
+                if (channelFilter !== "all") search.set("c", channelFilter);
+                const qs = search.toString();
+                router.push(qs ? `/inbox?${qs}` : "/inbox");
+              }}
               placeholder="Supplier, item, message…"
-              className="min-h-10 rounded-xl border border-border-button-default bg-background-secondary-default px-3 text-body-regular text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             />
           </form>
         </search>

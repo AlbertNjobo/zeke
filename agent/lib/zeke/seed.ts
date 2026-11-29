@@ -7,11 +7,27 @@ function dubai(hhmm: string, day = 0) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + day, h - 4, m)).toISOString();
 }
 
+/** Format a Dubai calendar date N days from today (e.g. "6 Dec"). */
+function dubaiShortDate(daysFromToday: number) {
+  const d = new Date(Date.now() + (daysFromToday * 24 + 4) * 3600_000);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
+}
+
+/** Weekday name N days from today on Dubai's calendar so demo deadlines are always upcoming. */
+function upcomingDay(daysFromToday: number) {
+  const d = new Date(Date.now() + (daysFromToday * 24 + 4) * 3600_000);
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(d);
+}
+
 /**
- * The demo clinic as it stands this morning. Fresh times on every reset, so "Today 09:40" stays true.
- * Every supplier contact is a placeholder; nothing here reaches a real business.
+ * The demo clinic as it stands today. Fresh times on every reset, so deadlines stay upcoming.
+ * Every supplier contact uses a .example address; nothing here reaches a real business.
  */
 export function seedState(): ZekeState {
+  const glovesDeadline = upcomingDay(4);
+  const tapeDeadline = upcomingDay(5);
+  const couchDeadline = upcomingDay(3);
+  const quoteValidUntil = dubaiShortDate(7);
   return {
     version: 1,
     company: {
@@ -20,9 +36,9 @@ export function seedState(): ZekeState {
       currency: "AED",
       vatRate: 0.05,
       orderLimit: 5000,
-      zekeEmail: "zeke@[yourco].com",
-      zekeWhatsapp: "+971 [ZEKE NO.]",
-      deliveryAddress: "[YOUR ADDRESS]",
+      zekeEmail: "procurement@oasisclinics.ae",
+      zekeWhatsapp: "+971 4 550 0190",
+      deliveryAddress: "Building 14, Dubai Healthcare City, Dubai, UAE",
       maxChases: 1,
     },
     poCounter: 143,
@@ -39,8 +55,8 @@ export function seedState(): ZekeState {
         name: "Gulf Medical Supplies",
         initials: "GM",
         contact: "Sana Qureshi, sales",
-        email: "lawrencenjobo9@gmail.com",
-        phone: "+971 4 [SUPPLIER]",
+        email: "sana@gulfmedical.example",
+        phone: "+971 4 555 0142",
         preferredChannel: "email",
         categories: "gloves, couch paper, cleaning",
         itemIds: ["gloves-m", "couch-paper", "cleaner", "tape"],
@@ -63,8 +79,8 @@ export function seedState(): ZekeState {
         name: "Fresh Pack Co.",
         initials: "FP",
         contact: "Rashid, sales",
-        email: "theayloe@gmail.com",
-        phone: "+971 4 [SUPPLIER]",
+        email: "rashid@freshpack.example",
+        phone: "+971 4 555 0188",
         preferredChannel: "phone",
         categories: "gloves, tape, packaging",
         itemIds: ["gloves-m", "tape", "receipt-rolls"],
@@ -80,8 +96,8 @@ export function seedState(): ZekeState {
         name: "Al Noor Trading",
         initials: "AN",
         contact: "WhatsApp desk",
-        email: "info@[alnoor]",
-        phone: "+971 50 [SUPPLIER]",
+        email: "orders@alnoortrading.example",
+        phone: "+971 50 555 0194",
         preferredChannel: "whatsapp",
         categories: "gloves, general supplies",
         itemIds: ["gloves-m", "receipt-rolls"],
@@ -101,8 +117,8 @@ export function seedState(): ZekeState {
         estimate: 3400,
         supplierIds: ["gulf-medical", "fresh-pack", "al-noor"],
         reason: "40 boxes left, reorder point 60, about 14 used a day. Runs out Saturday.",
-        deadline: "Thursday",
-        mustHaves: ["All 200 delivered by Thursday"],
+        deadline: glovesDeadline,
+        mustHaves: [`All 200 delivered by ${glovesDeadline}`],
         status: "po-review",
         createdAt: dubai("06:12"),
         approvedAt: dubai("06:20"),
@@ -112,7 +128,7 @@ export function seedState(): ZekeState {
             channel: "email",
             sentAt: dubai("06:24"),
             simulated: true,
-            message: "Hi Sana, this is Zeke for Oasis Clinics. Could you quote 200 boxes of Nitrile gloves (M), all delivered by Thursday? Please include the price per unit, delivery date and payment terms.",
+            message: `Hi Sana, this is Zeke for Oasis Clinics. Could you quote 200 boxes of Nitrile gloves (M), all delivered by ${glovesDeadline}? Please include the price per unit, delivery date and payment terms.`,
           },
           { supplierId: "al-noor", channel: "whatsapp", sentAt: dubai("06:24"), simulated: true },
           { supplierId: "fresh-pack", channel: "phone", sentAt: dubai("11:02"), simulated: true },
@@ -122,21 +138,21 @@ export function seedState(): ZekeState {
             supplierId: "gulf-medical",
             channel: "email",
             perUnit: 16.2,
-            deliveryLabel: "Thursday",
+            deliveryLabel: glovesDeadline,
             meetsDeadline: true,
             paymentTerms: "30 days",
-            validUntil: "25 Nov",
+            validUntil: quoteValidUntil,
             receivedAt: dubai("09:40"),
             source: {
               kind: "email",
-              from: "sales@[gulfmedical]",
+              from: "sana@gulfmedical.example",
               subject: "Re: Quote request · nitrile gloves (M) × 200",
               body: "Hi Zeke, please find our quotation attached. Stock is available and we can deliver within 3 working days of the PO. Regards, Sana",
               attachment: "Quote_GM-2291.pdf",
               fields: [
                 { label: "Price", value: "AED 16.20 / box", used: true },
                 { label: "Lead time", value: "3 working days", used: true },
-                { label: "Valid until", value: "25 Nov", used: false },
+                { label: "Valid until", value: quoteValidUntil, used: false },
                 { label: "Payment", value: "30 days", used: false },
               ],
             },
@@ -192,9 +208,9 @@ export function seedState(): ZekeState {
           {
             id: "in-demo-gulf",
             channel: "email",
-            from: "lawrencenjobo9@gmail.com",
+            from: "sana@gulfmedical.example",
             subject: "Re: Quote request · Nitrile gloves (M) × 200",
-            text: "Hi Zeke, please find our quotation attached. Stock is available and we can deliver all 200 boxes within 3 working days of the PO, so before Thursday. Price AED 16.20 per box, payment 30 days. Regards, Sana",
+            text: `Hi Zeke, please find our quotation attached. Stock is available and we can deliver all 200 boxes within 3 working days of the PO, so before ${glovesDeadline}. Price AED 16.20 per box, payment 30 days. Regards, Sana`,
             attachment: "Quote_GM-2291.pdf",
             providerId: "demo-gulf-2291",
             receivedAt: dubai("09:40"),
@@ -203,9 +219,9 @@ export function seedState(): ZekeState {
           {
             id: "in-demo-fresh",
             channel: "email",
-            from: "theayloe@gmail.com",
+            from: "rashid@freshpack.example",
             subject: "Re: 200 nitrile gloves (M)",
-            text: "AED 15.60 per box. We have 150 in stock now, the rest early next week. I cannot confirm all 200 by Thursday.",
+            text: `AED 15.60 per box. We have 150 in stock now, the rest early next week. I cannot confirm all 200 by ${glovesDeadline}.`,
             providerId: "demo-fresh-1602",
             receivedAt: dubai("11:02"),
           },
@@ -217,12 +233,12 @@ export function seedState(): ZekeState {
           description: "Nitrile gloves, medium, box of 100",
           quantity: 200,
           unitPrice: 16.2,
-          deliverBy: "Thursday",
+          deliverBy: glovesDeadline,
           payment: "30 days, from their quote",
           checks: [
             "Under your AED 5,000 limit for one order",
             "Price matches their quote PDF",
-            "Meets your must-have: delivered by Thursday",
+            `Meets your must-have: delivered by ${glovesDeadline}`,
             "Gulf Medical is on your approved list",
           ],
           status: "draft",
@@ -241,8 +257,8 @@ export function seedState(): ZekeState {
         estimate: 1100,
         supplierIds: ["gulf-medical", "fresh-pack"],
         reason: "30 rolls left, reorder point 50.",
-        deadline: "Monday",
-        mustHaves: ["All 120 delivered by Monday"],
+        deadline: tapeDeadline,
+        mustHaves: [`All 120 delivered by ${tapeDeadline}`],
         status: "proposed",
         createdAt: dubai("11:05"),
         rfqs: [],
@@ -260,7 +276,7 @@ export function seedState(): ZekeState {
         estimate: 5000,
         supplierIds: ["gulf-medical"],
         reason: "8 rolls left, reorder point 20.",
-        deadline: "Wednesday",
+        deadline: couchDeadline,
         mustHaves: [],
         status: "blocked",
         createdAt: dubai("07:50"),

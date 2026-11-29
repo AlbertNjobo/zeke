@@ -140,7 +140,7 @@ export function NewRequestButton({ label = "New Request", className }: NewReques
     <Link
       href="/requests/new"
       className={cx(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500 px-3.5 text-body-2-medium text-text-white shadow-xs transition-colors hover:bg-accent-600 active:scale-[0.98] outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500 px-3.5 text-body-2-medium text-text-white shadow-xs transition-colors duration-150 hover:bg-accent-600 active:bg-accent-700 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
         className,
       )}
     >

@@ -1,6 +1,6 @@
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
-import { NewRequestButton, ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
-import { StockBar } from "@/components/zeke/stock-bar";
+import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
+import { StockManager } from "@/components/zeke/stock-manager";
 import { getState } from "@/lib/zeke/server";
 
 export const dynamic = "force-dynamic";
@@ -23,40 +23,7 @@ export default async function StockPage() {
       </PageHeader>
 
       <div className="flex w-full max-w-320 flex-col gap-5 px-5 py-6 md:px-8">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {stock.map((item) => {
-            const isLow = item.onHand < item.reorderPoint;
-            return (
-              <TrayCard
-                key={item.id}
-                attention={isLow}
-                footer={
-                  <>
-                    <span className="text-caption-1-regular tabular-nums">{item.sku}</span>
-                    <span className="text-caption-1-regular">{item.unit}</span>
-                  </>
-                }
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="truncate text-headline-medium text-text-primary">{item.name}</h2>
-                  <ReviewBadge tone={isLow ? "attention" : "success"}>{isLow ? "Low Stock" : "Healthy"}</ReviewBadge>
-                </div>
-
-                <StockBar item={item} />
-
-                <div className="flex flex-col">
-                  <StatRow
-                    first
-                    label="On hand"
-                    value={`${item.onHand} ${item.unit}`}
-                    dot={isLow ? "attention" : "success"}
-                  />
-                  <StatRow label="Reorder point" value={`${item.reorderPoint} ${item.unit}`} />
-                </div>
-              </TrayCard>
-            );
-          })}
-        </div>
+        <StockManager items={stock} />
       </div>
     </AppShell>
   );

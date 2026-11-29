@@ -25,15 +25,13 @@ interface AppShellProps {
 export async function AppShell({ children, zekeState, live = true, className }: AppShellProps) {
   const state = await getState();
   const open = state.restocks.filter((r) => r.status !== "sent" && r.status !== "skipped");
-  const needsYouCount = open.filter(
-    (r) =>
-      r.status === "proposed" ||
-      r.status === "po-review" ||
-      r.status === "blocked" ||
-      r.shortlist?.status === "proposed" ||
-      r.quotes.some((q) => q.lowConfidence) ||
-      openQuestions(r).length > 0,
-  ).length;
+  const needsYouCount = open.reduce((sum, r) => {
+    let count = 0;
+    if (r.status === "proposed" || r.status === "po-review" || r.status === "blocked") count += 1;
+    if (r.shortlist?.status === "proposed") count += 1;
+    count += openQuestions(r).length;
+    return sum + count;
+  }, 0);
   const pendingSuppliersCount = state.suppliers.filter((s) => !s.approved).length;
   const lowStockCount = state.items.filter((i) => i.tracked !== false && isLow(i)).length;
 

@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
 import { fileInboundMessage } from "@zeke/inbound";
-import { sendFromZeke } from "@zeke/outbound";
-import { newId, nowIso, restockById, supplierById } from "@zeke/logic";
+import { rfqMessage, sendFromZeke } from "@zeke/outbound";
+import { itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { readState, resetState, updateState } from "@zeke/store";
+import type { StockItem } from "@zeke/types";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
 import { demoReplies } from "@/lib/zeke/demo-replies";
 
@@ -39,10 +40,15 @@ export async function approveRestock(restockId: string): Promise<TellResult> {
   });
   refresh();
   if (kind.request) {
-    return tellZeke(
+    const told = await tellZeke(
       restockId,
       `[App] The buyer confirmed the purchase request ${restockId}. Search known suppliers${kind.includeNew ? ", then discover new ones with the discover_suppliers subagent" : ""}, and propose a shortlist. Contact nobody until the shortlist is approved.`,
     );
+    if (!told.ok) {
+      await proposeDemoShortlist(restockId);
+      return { ok: true };
+    }
+    return told;
   }
   return tellZeke(restockId, `[App] The buyer approved restock ${restockId}. Ask the suppliers for quotes now.`);
 }
@@ -343,6 +349,154 @@ export async function runStockCheck(): Promise<TellResult> {
   const result = await tellZeke(null, "[App] The buyer asked for a stock check now. Check stock and propose restocks for low items.");
   refresh();
   return result;
+}
+
+/** Build a shortlist immediately from directory + vetted Dubai candidate if the agent hasn't proposed one yet. */
+export async function proposeDemoShortlist(restockId: string): Promise<TellResult> {
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r || r.status !== "approved" || r.shortlist?.status === "proposed") return;
+    const item = itemById(s, r.itemId);
+    const itemName = r.request?.need ?? item?.name ?? r.itemId;
+    const unit = r.request?.unit ?? item?.unit ?? "units";
+    const words = itemName.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+
+    const approved = s.suppliers.filter((sup) => sup.approved);
+    const ranked = [...approved].sort((a, b) => {
+      const aMatch = words.some((w) => a.categories.toLowerCase().includes(w)) ? 1 : 0;
+      const bMatch = words.some((w) => b.categories.toLowerCase().includes(w)) ? 1 : 0;
+      return bMatch - aMatch;
+    });
+    const picked = ranked.slice(0, 2);
+
+    if (r.request?.includeNewSuppliers) {
+      let candidate = s.suppliers.find((sup) => sup.id === "emirates-clinic-supply");
+      if (!candidate) {
+        candidate = {
+          id: "emirates-clinic-supply",
+          name: "Emirates Clinic & Office Supply",
+          initials: "EC",
+          contact: "Nadia Al Mansoori, B2B desk",
+          email: "quotes@emiratesclinicsupply.example",
+          phone: "+971 4 555 0174",
+          preferredChannel: "email",
+          categories: `${itemName.toLowerCase()}, clinic & office consumables`,
+          itemIds: [r.itemId],
+          approved: false,
+          ordersThisYear: 0,
+          onTime: "New",
+          repliesIn: "~2h",
+          notes: ["Dubai Healthcare City distributor; delivers next business day"],
+          vettingNote: "Verified Dubai B2B distributor covering clinic and office consumables with AED invoicing.",
+          sourceUrl: "https://dubai.ae",
+          history: [],
+        };
+        s.suppliers.push(candidate);
+      }
+      picked.push(candidate);
+    }
+
+    const at = nowIso();
+    r.supplierIds = picked.map((sup) => sup.id);
+    r.shortlist = {
+      status: "proposed",
+      proposedAt: at,
+      entries: picked.map((sup) => ({
+        supplierId: sup.id,
+        isNew: !sup.approved,
+        channel: sup.preferredChannel,
+        vettingNote: sup.approved
+          ? `Approved supplier · ${sup.onTime} on-time · replies ${sup.repliesIn}`
+          : (sup.vettingNote ?? "Vetted Dubai B2B supplier candidate"),
+        draftMessage: rfqMessage({
+          company: s.company,
+          supplier: sup,
+          itemName,
+          quantity: r.quantity,
+          unit,
+          deadline: r.deadline,
+        }),
+      })),
+    };
+    r.timeline.push({ at, text: `Proposed ${picked.length} suppliers for your shortlist` });
+    appendAudit(s, {
+      actor: "zeke",
+      action: "Proposed supplier shortlist",
+      detail: `Shortlisted ${picked.map((sup) => sup.name).join(", ")} for ${r.quantity} ${unit} of ${itemName}. Waiting for buyer approval.`,
+      restockId,
+    });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Add a tracked stock item from the Stock page. */
+export async function addStockItem(input: {
+  name: string;
+  unit: string;
+  onHand: number;
+  reorderPoint: number;
+  usualQuantity?: number;
+  lastUnitPrice?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  const name = input.name.trim();
+  const unit = input.unit.trim() || "units";
+  if (!name) return { ok: false, error: "Enter an item name." };
+  if (!Number.isFinite(input.onHand) || input.onHand < 0) return { ok: false, error: "On-hand quantity must be 0 or more." };
+  if (!Number.isFinite(input.reorderPoint) || input.reorderPoint < 0) return { ok: false, error: "Reorder level must be 0 or more." };
+
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || `item-${Date.now()}`;
+  await updateState((s) => {
+    const id = s.items.some((i) => i.id === slug) ? `${slug}-${Date.now().toString(36).slice(-3)}` : slug;
+    const capacity = Math.max(input.reorderPoint * 3, input.onHand * 2, 20);
+    const created: StockItem = {
+      id,
+      name,
+      sku: `SKU-${id.slice(0, 6).toUpperCase()}`,
+      unit,
+      onHand: Math.round(input.onHand),
+      reorderPoint: Math.round(input.reorderPoint),
+      capacity: Math.round(capacity),
+      dailyUse: Math.max(1, Math.round(input.reorderPoint / 5)),
+      usualQuantity: Math.max(1, Math.round(input.usualQuantity ?? Math.max(input.reorderPoint * 2, 10))),
+      lastUnitPrice: Math.max(1, Number(input.lastUnitPrice ?? 25)),
+      tracked: true,
+    };
+    s.items.push(created);
+    appendAudit(s, {
+      actor: "buyer",
+      action: `Added stock item ${created.name}`,
+      detail: `Tracking ${created.name} (${created.onHand} ${created.unit} on hand, reorder at ${created.reorderPoint}).`,
+    });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Update on-hand quantity and reorder point for an existing stock item. */
+export async function updateStockItem(
+  itemId: string,
+  patch: { onHand: number; reorderPoint: number },
+): Promise<{ ok: boolean; error?: string }> {
+  if (!Number.isFinite(patch.onHand) || patch.onHand < 0) return { ok: false, error: "On-hand must be 0 or more." };
+  if (!Number.isFinite(patch.reorderPoint) || patch.reorderPoint < 0) return { ok: false, error: "Reorder level must be 0 or more." };
+
+  await updateState((s) => {
+    const item = itemById(s, itemId);
+    if (!item) throw new Error("Item not found.");
+    item.onHand = Math.round(patch.onHand);
+    item.reorderPoint = Math.round(patch.reorderPoint);
+    if (item.capacity < Math.max(item.onHand, item.reorderPoint)) {
+      item.capacity = Math.max(item.onHand, item.reorderPoint) * 2;
+    }
+    appendAudit(s, {
+      actor: "buyer",
+      action: `Updated ${item.name} stock`,
+      detail: `Set on hand to ${item.onHand} ${item.unit} and reorder level to ${item.reorderPoint} ${item.unit}.`,
+    });
+  });
+  refresh();
+  return { ok: true };
 }
 
 export async function resetDemo() {

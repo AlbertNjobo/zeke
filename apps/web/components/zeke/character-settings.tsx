@@ -7,11 +7,56 @@ import { getLook, loadLook, setLook, subscribeLook, type CharacterLook } from "@
 import { COLORS, SHAPES } from "@/components/zeke/bot/skins";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 
-const label = (id: string) => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+const SHAPE_LABELS: Record<string, string> = {
+  cercle: "Circle",
+  galet: "Pebble",
+  squircle: "Squircle",
+  capsule: "Capsule",
+  triangle: "Triangle",
+  hexagone: "Hexagon",
+  nuage: "Cloud",
+  goutte: "Droplet",
+};
 
-const COLOR_OPTIONS = [{ id: "", label: "Theme accent" }, ...COLORS.map((c) => ({ id: c.id, label: label(c.id) }))];
-const SHAPE_OPTIONS = SHAPES.map((s) => ({ id: s.id, label: label(s.id) }));
-const EXPRESSION_OPTIONS = EXPRESSIONS.map((e) => ({ id: e.id, label: label(e.id) }));
+const COLOR_LABELS: Record<string, string> = {
+  encre: "Ink",
+  creme: "Cream",
+  brun: "Brown",
+  rouge: "Red",
+  orange: "Orange",
+  ambre: "Amber",
+  vert: "Green",
+  turquoise: "Turquoise",
+  bleu: "Blue",
+  violet: "Violet",
+  rose: "Rose",
+  gris: "Slate",
+};
+
+const EXPRESSION_LABELS: Record<string, string> = {
+  neutre: "Neutral",
+  attentif: "Attentive",
+  surpris: "Surprised",
+  excite: "Excited",
+  heureux: "Happy",
+  hilare: "Laughing",
+  colere: "Stern",
+  triste: "Concerned",
+  effraye: "Startled",
+  mefiant: "Skeptical",
+  confus: "Puzzled",
+  curieux: "Curious",
+  fier: "Proud",
+  timide: "Shy",
+  blase: "Calm",
+  somnolent: "Sleepy",
+};
+
+const fallbackLabel = (id: string) => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+
+const COLOR_OPTIONS = [{ id: "", label: "Theme accent" }, ...COLORS.map((c) => ({ id: c.id, label: COLOR_LABELS[c.id] ?? fallbackLabel(c.id) }))];
+const SHAPE_OPTIONS = SHAPES.map((s) => ({ id: s.id, label: SHAPE_LABELS[s.id] ?? fallbackLabel(s.id) }));
+const EXPRESSION_OPTIONS = EXPRESSIONS.map((e) => ({ id: e.id, label: EXPRESSION_LABELS[e.id] ?? fallbackLabel(e.id) }));
 
 export function CharacterSettings() {
   const [look, setLocal] = useState<CharacterLook>(() => {

@@ -304,7 +304,7 @@ function Steps({
       {steps.length === 1 ? (
         lines
       ) : (
-        <TraceCollapsible onOpenChange={setOpen} open={open ?? (working || waiting)}>
+        <TraceCollapsible onOpenChange={setOpen} open={open ?? waiting}>
           <TraceCollapsibleTrigger>
             <TraceLine status={working ? "running" : failed > 0 ? "error" : undefined}>
               <TraceTitle>
@@ -432,7 +432,7 @@ function ReasoningLine({ part }: { readonly part: Extract<Step, { type: "reasoni
   if (part.text.length === 0) return line;
 
   return (
-    <TraceCollapsible onOpenChange={setOpen} open={open ?? running}>
+    <TraceCollapsible onOpenChange={setOpen} open={open ?? false}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="whitespace-pre-wrap">{part.text}</TraceCollapsibleContent>
     </TraceCollapsible>

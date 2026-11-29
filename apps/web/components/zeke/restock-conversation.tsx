@@ -3,7 +3,7 @@
 import { RiAlertLine, RiChat3Line, RiInboxArchiveLine } from "@remixicon/react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { approvePo, approveRestock, approveShortlist, answerQuestion, confirmQuote, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, skipRestock } from "@/app/actions";
+import { approvePo, approveRestock, approveShortlist, answerQuestion, confirmQuote, deliverDemoReplies, holdPo, proposeDemoShortlist, rejectShortlist, resolveBlock, skipRestock } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelLabel } from "@/components/zeke/channel";
@@ -194,7 +194,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             </ul>
             <div className="flex flex-wrap gap-2">
               <Button disabled={pending} onClick={() => run(() => approveShortlist(r.id), "Shortlist approved. Zeke is asking suppliers.")}>
-                Approve and send RFQs
+                Approve &amp; send quote requests
               </Button>
               <Button variant="secondary" disabled={pending} onClick={() => run(() => rejectShortlist(r.id))}>
                 Reject
@@ -205,9 +205,21 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
 
         {r.status === "approved" && r.shortlist?.status !== "proposed" ? (
           <ZekeSays state="working">
-            <p className="text-body-medium text-text-secondary">
-              {r.origin === "request" && !r.shortlist ? "Confirmed. Finding suppliers for your shortlist…" : "Approved. Asking suppliers now…"}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-body-medium text-text-secondary">
+                {r.origin === "request" && !r.shortlist ? "Confirmed. Finding suppliers for your shortlist…" : "Approved. Asking suppliers now…"}
+              </p>
+              {r.origin === "request" && !r.shortlist ? (
+                <Button
+                  size="small"
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => run(() => proposeDemoShortlist(r.id), "Shortlist ready for your review.")}
+                >
+                  Build shortlist now
+                </Button>
+              ) : null}
+            </div>
           </ZekeSays>
         ) : null}
 

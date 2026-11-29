@@ -29,8 +29,9 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
     return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
   }
   const to = supplier.email;
-  // Demo suppliers have placeholder addresses like sales@[gulfmedical]. Never send to those.
-  const placeholderAddress = to.includes("[") || to.includes("]") || /@(example\.)/i.test(to);
+  // Demo suppliers have placeholder or .example addresses. Never send real email to those.
+  const placeholderAddress =
+    to.includes("[") || to.includes("]") || /@(example\.)/i.test(to) || /\.example$/i.test(to);
   const canSendEmail =
     channel === "email" &&
     process.env.ZEKE_EMAIL_ENABLED === "1" &&

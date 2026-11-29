@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -241,7 +242,10 @@ export function AppRail({
           </div>
         </nav>
 
-        <div className="border-t border-separator-border p-3">
+        <div className="flex flex-col gap-2 border-t border-separator-border p-3">
+          <div className={cx("flex", collapsed && "justify-center")}>
+            <ThemeToggle collapsed={collapsed} />
+          </div>
           <div
             className={cx(
               "flex items-center gap-2.5 rounded-xl bg-background-primary-default/70 px-2.5 py-2",
