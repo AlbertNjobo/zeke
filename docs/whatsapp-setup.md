@@ -15,6 +15,16 @@ Zeke talks to the WhatsApp Business Cloud API directly. Until the steps below ar
 
 **Optional shortcut.** If Claude Code has the `whatsapp-business-tools` MCP server connected, it can list your businesses, WhatsApp accounts and numbers, show the onboarding checklist, create the `zeke_rfq` template, configure the webhook and subscribe the account, and hand you the System User token page. It asks before every change and never sees or stores tokens. It cannot create the Meta app itself, and it does not list or send from the public test number.
 
+### Demo on the test number (free)
+
+The test number is enough to film the whole flow: it sends to, and receives from, up to five allow-listed numbers.
+
+1. On **WhatsApp → API Setup**, add the test supplier's phone (your second phone, or a consenting tester) to the **To** list and confirm the code WhatsApp sends it.
+2. Copy the test number's **Phone number ID** into `WHATSAPP_PHONE_NUMBER_ID`.
+3. Give the seeded WhatsApp supplier that number: `ZEKE_SUPPLIER_PHONES=al-noor=+9715XXXXXXXX`. Pairs are comma-separated `supplierId=phone`; it is read at runtime, so no number goes in the repo. Set `WHATSAPP_ALLOWED_NUMBERS` to the same number(s) so inbound accepts nothing else.
+4. Create the `zeke_rfq` template on the test account by hand in **WhatsApp Manager → Message templates** (the `whatsapp-business-tools` MCP server does not see test accounts). Until it is approved, have the tester message the test number first: that opens the 24-hour window and Zeke replies free-form without a template.
+5. The API Setup token lasts 24 hours. For more than one day of testing, use a System User token (role **Employee**, the zeke app assigned with full control).
+
 ## 2. The RFQ template
 
 Outside the 24-hour customer-service window, WhatsApp only delivers approved templates. Submit one in **WhatsApp Manager → Message templates**:
@@ -49,6 +59,7 @@ Set these on the Vercel project (then `vercel env pull` for local runs):
 | `WHATSAPP_RFQ_TEMPLATE` | the approved template name |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | optional, default `en` |
 | `WHATSAPP_ALLOWED_NUMBERS` | optional comma list; when set, only these numbers are filed |
+| `ZEKE_SUPPLIER_PHONES` | optional `supplierId=phone` pairs that replace directory numbers at runtime, for test suppliers |
 
 Each supplier's `phone` in the directory must be the real WhatsApp number in international format. Demo placeholders such as `+971 [gulf]` are never contacted.
 
