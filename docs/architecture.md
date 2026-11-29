@@ -123,7 +123,7 @@ See `evals/README.md` for isolation and cost notes.
 | --- | --- |
 | `DATABASE_URL` | Local JSON file |
 | `BLOB_READ_WRITE_TOKEN` | Files in `.zeke/attachments` |
-| `GOOGLE_PLACES_API_KEY` | Discovery uses web search only |
+| `FOURSQUARE_API_KEY` / `GOOGLE_PLACES_API_KEY` | Discovery uses web search only |
 | `ZEKE_EMAIL_ENABLED`, `RESEND_API_KEY`, `ZEKE_FROM_EMAIL`, `RESEND_WEBHOOK_SECRET`, `ALLOWED_SENDERS` | Email simulated, inbound off |
 | `ZEKE_WHATSAPP_ENABLED`, `WHATSAPP_*` | WhatsApp simulated, inbound off |
 | `ZEKE_PHONE_ENABLED`, `TWILIO_*` | Phone RFQs simulated, the Twilio line rejects every request |
