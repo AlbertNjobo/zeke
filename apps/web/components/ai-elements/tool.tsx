@@ -1,13 +1,16 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 import { isValidElement } from "react";
 
 import { CodeBlock } from "./code-block";
+import { cx } from "@/utils/cx";
 
 const compactCodeBlockClassName =
-  "rounded-none border-0 bg-transparent [&_pre]:!bg-transparent [&_pre]:px-3 [&_pre]:pt-2 [&_pre]:pb-3 [&_pre]:text-xs [&_code]:text-xs";
+  "rounded-none border-0 bg-transparent [&_pre]:!bg-transparent [&_pre]:px-3 [&_pre]:pt-2 [&_pre]:pb-3 [&_pre]:text-body-regular [&_code]:text-body-regular";
+
+/** Small uppercase caption above a tool's parameters, output or error. */
+const toolLabelClassName = "block px-3 pt-3 text-caption-2-medium text-text-tertiary uppercase";
 
 export type BashToolContentProps = ComponentProps<"div"> & {
   input: unknown;
@@ -29,25 +32,25 @@ export const BashToolContent = ({
   const hasResult = Boolean(stdout || stderr || (typeof exitCode === "number" && exitCode !== 0));
 
   return (
-    <div className={cn("space-y-2", className)} {...props}>
-      <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+    <div className={cx("space-y-2", className)} {...props}>
+      <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-background-tertiary-default p-3 font-mono text-body-regular leading-relaxed">
         <code>
-          <span className="text-muted-foreground">$ </span>
+          <span className="text-text-tertiary">$ </span>
           {command ?? "…"}
         </code>
       </pre>
       {hasResult ? (
-        <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+        <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-background-tertiary-default p-3 font-mono text-body-regular leading-relaxed">
           <code>
-            <span className="mb-2 block font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
+            <span className="mb-2 block text-caption-2-medium text-text-tertiary uppercase">
               Output
             </span>
             {stdout ? <span className="block">{String(stdout).trimEnd()}</span> : null}
             {stderr ? (
-              <span className="block text-destructive">{String(stderr).trimEnd()}</span>
+              <span className="block text-text-error-primary">{String(stderr).trimEnd()}</span>
             ) : null}
             {typeof exitCode === "number" && exitCode !== 0 ? (
-              <span className="block text-muted-foreground">Exited with code {exitCode}</span>
+              <span className="block text-text-tertiary">Exited with code {exitCode}</span>
             ) : null}
           </code>
         </pre>
@@ -70,10 +73,8 @@ export type ToolInputProps = ComponentProps<"div"> & {
 };
 
 export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
-  <div className={cn("overflow-hidden rounded-md bg-muted/50", className)} {...props}>
-    <span className="block px-3 pt-3 font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
-      Parameters
-    </span>
+  <div className={cx("overflow-hidden rounded-xl bg-background-tertiary-default", className)} {...props}>
+    <span className={toolLabelClassName}>Parameters</span>
     <div>
       <CodeBlock
         className={compactCodeBlockClassName}
@@ -110,16 +111,16 @@ export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutpu
 
   return (
     <div
-      className={cn(
-        "overflow-x-auto rounded-md text-xs [&_table]:w-full",
-        errorText ? "bg-destructive/10 text-destructive" : "bg-muted/50 text-foreground",
+      className={cx(
+        "overflow-x-auto rounded-xl text-body-regular [&_table]:w-full",
+        errorText
+          ? "bg-notification-error-background text-notification-error-foreground"
+          : "bg-background-tertiary-default text-text-primary",
         className,
       )}
       {...props}
     >
-      <span className="block px-3 pt-3 font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
-        {errorText ? "Error" : "Result"}
-      </span>
+      <span className={toolLabelClassName}>{errorText ? "Error" : "Result"}</span>
       {errorText && <div className="px-3 pt-2 pb-3">{errorText}</div>}
       {Output}
     </div>

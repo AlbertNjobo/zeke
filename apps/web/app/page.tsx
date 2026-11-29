@@ -1,4 +1,4 @@
-import { RiArrowRightLine, RiMailLine, RiRepeatLine } from "@remixicon/react";
+import { RiAlertLine, RiArrowRightLine, RiCheckboxCircleLine, RiMailLine, RiRepeatLine, RiTimeLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
@@ -17,8 +17,11 @@ import {
   itemById,
   openQuestions,
   poTotals,
+  purchaseRisk,
+  statusLine,
   supplierById,
   type Restock,
+  type StatusLine,
   type ZekeState,
 } from "@/lib/zeke/views";
 
@@ -40,9 +43,11 @@ export default async function HomePage() {
   const cards = open.flatMap((r) => needsYouCards(state, r));
   const working = open.filter((r) => r.status === "approved" || (r.status === "collecting" && openQuestions(r).length === 0));
   const onCall = working.find((r) => r.rfqs.some((q) => q.channel === "phone" && !r.quotes.some((x) => x.supplierId === q.supplierId)));
-  const lowItems = state.items.filter(isLow);
-  const watch = [...lowItems, ...state.items.filter((i) => !isLow(i))].slice(0, 3);
+  const stocked = state.items.filter((i) => i.tracked !== false);
+  const lowItems = stocked.filter(isLow);
+  const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 3);
   const mood = appMood(state);
+  const status = statusLine(state);
 
   return (
     <AppShell>
@@ -55,9 +60,7 @@ export default async function HomePage() {
         <h1 className="text-display-3-semibold tracking-tight text-balance">
           {greeting()}. {cards.length === 0 ? "All clear." : `${COUNT_WORDS[cards.length] ?? `${cards.length} things need`} you.`}
         </h1>
-        <p className="text-headline-regular text-text-secondary">
-          {state.activity[0] ? `Latest: ${state.activity[0].text}.` : "Zeke checks stock every morning at 06:00."}
-        </p>
+        <StatusStrip status={status} />
         <Composer className="w-full max-w-160" placeholder="Restock receipt rolls, or ask what we spent on gloves" />
       </section>
 
@@ -89,9 +92,7 @@ export default async function HomePage() {
                     <span key={id} className={r.quotes.some((q) => q.supplierId === id) ? "h-1 rounded-full bg-text-primary" : "h-1 rounded-full bg-background-tertiary-default"} />
                   ))}
                 </div>
-                <span className="text-body-2-regular text-text-secondary">
-                  {r.status === "approved" ? "Asking suppliers now" : `${r.quotes.length} of ${r.supplierIds.length} replied`}
-                </span>
+                <WorkLine state={state} restock={r} />
               </WorkRow>
             ))}
             <WorkRow icon={<RiRepeatLine className="size-4" aria-hidden />} title="Stock check" divided={working.length > 0}>
@@ -119,6 +120,48 @@ export default async function HomePage() {
         </Column>
       </div>
     </AppShell>
+  );
+}
+
+/** The board-level line: how many are open, the worst state, and what Zeke did without being asked. */
+function StatusStrip({ status }: { status: StatusLine }) {
+  const Icon = status.tone === "at-risk" ? RiAlertLine : status.tone === "needs-you" ? RiTimeLine : RiCheckboxCircleLine;
+  return (
+    <div
+      role="status"
+      className="flex w-full max-w-160 flex-col gap-1 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-3 text-start"
+    >
+      <span
+        className={
+          status.tone === "at-risk"
+            ? "flex items-center gap-2 text-body-semibold text-text-error-primary"
+            : status.tone === "needs-you"
+              ? "flex items-center gap-2 text-body-semibold text-accent-700"
+              : "flex items-center gap-2 text-body-semibold text-state-success-text"
+        }
+      >
+        <Icon className="size-4.5 shrink-0" aria-hidden />
+        {status.headline}
+      </span>
+      <span className="text-body-2-regular text-text-secondary">{status.detail ?? "Nothing new from Zeke today. Stock is checked every morning at 06:00."}</span>
+    </div>
+  );
+}
+
+function WorkLine({ state, restock: r }: { state: ZekeState; restock: Restock }) {
+  const risk = purchaseRisk(state, r);
+  if (risk.atRisk) {
+    return (
+      <span className="flex items-start gap-1.5 text-body-2-medium text-text-error-primary">
+        <RiAlertLine className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        {risk.reasons[0]}
+      </span>
+    );
+  }
+  return (
+    <span className="text-body-2-regular text-text-secondary">
+      {r.status === "approved" ? (r.shortlist ? "Asking suppliers now" : "Finding suppliers") : `${r.quotes.length} of ${r.supplierIds.length} replied`}
+    </span>
   );
 }
 

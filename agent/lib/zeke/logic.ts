@@ -63,7 +63,15 @@ export function needsBuyer(r: Restock) {
 }
 
 export function suppliersFor(state: ZekeState, itemId: string): Supplier[] {
-  return state.suppliers.filter((s) => s.approved && s.itemIds.includes(itemId));
+  const carriers = state.suppliers.filter((s) => s.approved && s.itemIds.includes(itemId));
+  const item = itemById(state, itemId);
+  if (item?.tracked !== false || !item.category) return carriers;
+  // A requested item nobody carries yet: also match directory suppliers by category words.
+  const want = new Set(item.category.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3));
+  const byCategory = state.suppliers.filter(
+    (s) => s.approved && !carriers.includes(s) && s.categories.toLowerCase().split(/[^a-z0-9]+/).some((w) => want.has(w)),
+  );
+  return [...carriers, ...byCategory];
 }
 
 /** Known suppliers that carry the item, best fit first. Read-only; no one is contacted. */

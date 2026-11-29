@@ -12,20 +12,20 @@ import type {
 import { signInEnding } from "eve/events";
 import { useState, type FormEvent } from "react";
 import {
-  BotIcon,
-  BrainIcon,
-  CheckCircleIcon,
-  ExternalLinkIcon,
-  FileIcon,
-  ImageIcon,
-  KeyRoundIcon,
-  TerminalIcon,
-  WrenchIcon,
-  XCircleIcon,
-} from "lucide-react";
+  RiBrainLine,
+  RiCheckboxCircleLine,
+  RiCloseCircleLine,
+  RiExternalLinkLine,
+  RiFileLine,
+  RiImageLine,
+  RiKeyLine,
+  RiRobotLine,
+  RiTerminalBoxLine,
+  RiWrenchLine,
+} from "@remixicon/react";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { BashToolContent, ToolInput, ToolOutput } from "@/components/ai-elements/tool";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/base/buttons/button";
 import {
   Questionnaire,
   QuestionnaireActions,
@@ -48,7 +48,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { cn } from "@/lib/utils";
+import { cx } from "@/utils/cx";
 
 export type AgentAnswer = {
   readonly optionId?: string;
@@ -270,7 +270,7 @@ function ToolLine({
     state === "approval" && part.interaction?.answer !== undefined
       ? "Response submitted"
       : undefined;
-  const Icon = part.name === "bash" ? TerminalIcon : part.kind === "agent" ? BotIcon : WrenchIcon;
+  const Icon = part.name === "bash" ? RiTerminalBoxLine : part.kind === "agent" ? RiRobotLine : RiWrenchLine;
   const line = (
     <TraceLine status={status}>
       <TraceIcon>
@@ -286,7 +286,7 @@ function ToolLine({
   return (
     <TraceCollapsible>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="space-y-2 text-foreground">
+      <TraceCollapsibleContent className="space-y-2 text-text-primary">
         {part.name === "bash" ? (
           <BashToolContent
             errorText={part.error?.message}
@@ -310,7 +310,7 @@ function ReasoningLine({ part }: { readonly part: Extract<Step, { type: "reasoni
   const line = (
     <TraceLine status={running ? "running" : undefined}>
       <TraceIcon>
-        <BrainIcon />
+        <RiBrainLine />
       </TraceIcon>
       <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
     </TraceLine>
@@ -357,7 +357,7 @@ function QuestionRequest({
 
   return (
     <Questionnaire
-      className="gap-4 rounded-xl border bg-card p-4"
+      className="gap-4 rounded-2xl border border-border-button-default bg-background-primary-default p-4"
       // Validation reads disabled answers as missing, so locking a submitted form in place would
       // flag it invalid. Remounting restores the answer from the response instead.
       key={disabled ? "locked" : "open"}
@@ -365,13 +365,11 @@ function QuestionRequest({
       shortcuts="numbers"
     >
       <QuestionnaireItem name={interaction.interactionId} required>
-        <QuestionnaireTitle className="text-sm font-medium">
-          {interaction.request.prompt}
-        </QuestionnaireTitle>
+        <QuestionnaireTitle>{interaction.request.prompt}</QuestionnaireTitle>
         <QuestionnaireChoices>
           {options.map((option) => (
             <QuestionnaireChoice
-              className={cn(answer?.optionId === option.id && "data-disabled:opacity-100")}
+              className={cx(answer?.optionId === option.id && "data-disabled:opacity-100")}
               defaultChecked={answer?.optionId === option.id}
               disabled={disabled}
               key={option.id}
@@ -388,7 +386,7 @@ function QuestionRequest({
           {acceptsFreeform ? (
             <QuestionnaireInput
               aria-label="Answer"
-              className={cn(answer?.text !== undefined && "disabled:opacity-100")}
+              className={cx(answer?.text !== undefined && "disabled:opacity-100")}
               defaultValue={answer?.text}
               disabled={disabled}
               placeholder="Type your answer…"
@@ -399,7 +397,7 @@ function QuestionRequest({
       </QuestionnaireItem>
       {disabled ? null : (
         <QuestionnaireActions>
-          <QuestionnaireSubmit size="sm">Answer</QuestionnaireSubmit>
+          <QuestionnaireSubmit size="small">Answer</QuestionnaireSubmit>
         </QuestionnaireActions>
       )}
     </Questionnaire>
@@ -410,21 +408,23 @@ function AttachmentPart({ part }: { readonly part: EveFilePart }) {
   const label = part.filename ?? "Attachment";
   const detail = [part.mediaType, formatBytes(part.size)].filter(Boolean).join(" - ");
   const isImage = part.mediaType.startsWith("image/") && part.url !== undefined;
-  const Icon = isImage ? ImageIcon : FileIcon;
+  const Icon = isImage ? RiImageLine : RiFileLine;
   const body = (
-    <span className="flex max-w-sm items-center gap-3 rounded-md border bg-background/60 p-2 text-sm">
+    <span className="flex max-w-sm items-center gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-2 text-body-regular">
       {isImage ? (
-        <img alt={label} className="size-12 shrink-0 rounded-sm object-cover" src={part.url} />
+        <img alt={label} className="size-12 shrink-0 rounded-md object-cover" src={part.url} />
       ) : (
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-background-tertiary-default text-foreground-icon-tertiary">
           <Icon className="size-4" />
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{label}</span>
-        {detail ? <span className="block truncate text-muted-foreground">{detail}</span> : null}
+        <span className="block truncate text-body-medium">{label}</span>
+        {detail ? <span className="block truncate text-text-tertiary">{detail}</span> : null}
       </span>
-      {part.url ? <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" /> : null}
+      {part.url ? (
+        <RiExternalLinkLine className="size-4 shrink-0 text-foreground-icon-tertiary" />
+      ) : null}
     </span>
   );
 
@@ -465,7 +465,12 @@ function SignInPrompt({ part }: { readonly part: EveInteractionPart }) {
   const name = signIn?.displayName ?? signIn?.name ?? "the service";
   const isAuthorized = part.outcome === "accepted";
   const isCompleted = part.status === "settled";
-  const Icon = isAuthorized ? CheckCircleIcon : isCompleted ? XCircleIcon : KeyRoundIcon;
+  const Icon = isAuthorized ? RiCheckboxCircleLine : isCompleted ? RiCloseCircleLine : RiKeyLine;
+  const tone = isAuthorized
+    ? "bg-notification-success-background text-notification-success-foreground"
+    : isCompleted
+      ? "bg-notification-error-background text-notification-error-foreground"
+      : "bg-notification-information-background text-notification-information-foreground";
   const instructions = signIn?.instructions;
   const description = isCompleted
     ? isAuthorized
@@ -476,56 +481,35 @@ function SignInPrompt({ part }: { readonly part: EveInteractionPart }) {
     : part.request.prompt;
 
   return (
-    <div
-      className={cn(
-        "space-y-3 rounded-md border p-3",
-        isAuthorized
-          ? "border-emerald-500/30 bg-emerald-500/5"
-          : isCompleted
-            ? "border-destructive/30 bg-destructive/5"
-            : "border-blue-500/30 bg-blue-500/5",
-      )}
-    >
+    <div className="space-y-3 rounded-2xl border border-border-button-default bg-background-primary-default p-3">
       <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",
-            isAuthorized
-              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : isCompleted
-                ? "bg-destructive/10 text-destructive"
-                : "bg-blue-500/10 text-blue-700 dark:text-blue-300",
-          )}
-        >
-          <Icon className="size-4" />
+        <span className={cx("mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full", tone)}>
+          <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="font-medium text-sm">
+          <p className="text-body-medium text-text-primary">
             {isCompleted
               ? isAuthorized
                 ? `${name} connected`
                 : `${name} authorization ${signInEnding(part.outcome ?? "withdrawn")}`
               : `Connect ${name}`}
           </p>
-          <p className="text-muted-foreground text-sm">{description}</p>
+          <p className="text-body-regular text-text-secondary">{description}</p>
           {!isCompleted && instructions !== undefined && instructions !== description ? (
-            <p className="text-muted-foreground text-sm">{instructions}</p>
+            <p className="text-body-regular text-text-secondary">{instructions}</p>
           ) : null}
           {!isCompleted && signIn?.userCode ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Code</span>
-              <code className="rounded-md bg-background px-2 py-1 font-mono">
+            <div className="flex flex-wrap items-center gap-2 text-body-regular">
+              <span className="text-text-tertiary">Code</span>
+              <code className="rounded-md bg-background-tertiary-default px-2 py-1 font-mono">
                 {signIn.userCode}
               </code>
             </div>
           ) : null}
           {!isCompleted && signIn?.url ? (
-            <Button asChild size="sm">
-              <a href={signIn.url} rel="noreferrer" target="_blank">
-                <ExternalLinkIcon className="size-4" />
-                Sign in with {name}
-              </a>
-            </Button>
+            <ButtonLink href={signIn.url} leadingIcon={RiExternalLinkLine} rel="noreferrer" size="small" target="_blank">
+              Sign in with {name}
+            </ButtonLink>
           ) : null}
         </div>
       </div>
@@ -561,10 +545,10 @@ function InteractionActions({
   );
 
   return (
-    <div className="space-y-3 rounded-md border border-yellow-500/30 bg-yellow-500/5 p-3">
-      <p className="text-muted-foreground text-sm">{interaction.request.prompt}</p>
+    <div className="space-y-3 rounded-2xl border border-status-yellow-text/30 bg-background-primary-default p-3">
+      <p className="text-body-regular text-text-secondary">{interaction.request.prompt}</p>
       {answer ? (
-        <p className="font-medium text-sm">
+        <p className="text-body-medium text-text-primary">
           Responded: {selectedOption?.label ?? answer.text ?? answer.optionId}
         </p>
       ) : (
@@ -581,11 +565,9 @@ function InteractionActions({
                   },
                 ]);
               }}
-              size="sm"
+              size="small"
               type="button"
-              variant={
-                option.style === "danger" ? "destructive" : index === 0 ? "default" : "outline"
-              }
+              variant={option.style === "danger" ? "danger" : index === 0 ? "primary" : "secondary"}
             >
               {option.label}
             </Button>

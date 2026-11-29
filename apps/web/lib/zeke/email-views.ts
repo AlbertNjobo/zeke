@@ -86,7 +86,11 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
     for (const m of r.inbound.filter((message) => message.channel === "email")) {
       const supplierId = supplierById(state, m.from)?.id;
       const thread = ensure(r.id, supplierId, m.from);
-      const attachments = m.attachments ?? (m.attachment ? [{ filename: m.attachment }] : []);
+      // Stored files are served by the app; old entries only had a provider URL, which expires.
+      const attachments = (m.attachments ?? (m.attachment ? [{ filename: m.attachment }] : [])).map((a) => ({
+        filename: a.filename,
+        url: a.id ? `/api/attachments/${a.id}` : undefined,
+      }));
       thread.messages.push({
         id: `in-${r.id}-${m.id}`,
         direction: "in",

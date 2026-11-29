@@ -24,6 +24,9 @@ export default defineTool({
       if (winner.supplierId !== supplierId) {
         throw new Error(`compare_quotes picked ${supplierById(state, winner.supplierId)?.name ?? winner.supplierId}. Do not draft a PO for a different supplier; ask the buyer with ask_buyer first.`);
       }
+      if (quote.lowConfidence) {
+        throw new Error(`${quote.lowConfidence} The buyer must confirm this quote in the app before a PO is drafted.`);
+      }
       const supplier = supplierById(state, supplierId);
       const item = itemById(state, r.itemId);
       const { total } = poTotals({ quantity: r.quantity, unitPrice: quote.perUnit }, state.company.vatRate);

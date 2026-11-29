@@ -5,7 +5,8 @@ import { getState } from "@/lib/zeke/server";
 export const dynamic = "force-dynamic";
 
 export default async function StockPage() {
-  const stock = (await getState()).items;
+  // One-off requested items live in the catalog but aren't stock Zeke watches.
+  const stock = (await getState()).items.filter((i) => i.tracked !== false);
   const low = stock.filter((i) => i.onHand < i.reorderPoint).length;
   return (
     <AppShell>

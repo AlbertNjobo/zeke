@@ -20,12 +20,14 @@
     "@streamdown/mermaid": "^1.0.2",
     "@tailwindcss/postcss": "^4.3.0",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/blob": "2.9.0",
     "@vercel/connect": "2.7.0",
     "@vercel/oidc": "^4.0.9",
     "ai": "^7.0.172",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "eve": "^1.0.2",
+    "exceljs": "4.4.0",
     "lucide-react": "^1.16.0",
     "motion": "^12.43.0",
     "nanoid": "^5.1.11",
@@ -52,7 +54,11 @@
     "build:web": "next build apps/web",
     "dev": "eve dev",
     "dev:eve": "eve dev",
-    "dev:all": "vercel dev --local"
+    "dev:all": "vercel dev --local",
+    "eval": "node scripts/eval.mjs",
+    "eval:list": "node scripts/eval.mjs --list",
+    "eval:fast": "node scripts/eval.mjs --tag fast",
+    "eval:strict": "node scripts/eval.mjs --strict"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

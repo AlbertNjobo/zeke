@@ -1,13 +1,15 @@
 "use client";
 
-import { RiChat3Line, RiInboxArchiveLine } from "@remixicon/react";
+import { RiAlertLine, RiChat3Line, RiInboxArchiveLine } from "@remixicon/react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { approvePo, approveRestock, approveShortlist, answerQuestion, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, skipRestock } from "@/app/actions";
+import { approvePo, approveRestock, approveShortlist, answerQuestion, confirmQuote, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, skipRestock } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelLabel } from "@/components/zeke/channel";
 import { ConversationColumn, ConversationHeader, EventLine, Indented, LetteredOptions, ZekeSays } from "@/components/zeke/conversation-parts";
+import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
+import { RequestForm } from "@/components/zeke/request-form";
 import { PurchaseOrderView, QuoteTable } from "@/components/zeke/restock-parts";
 import {
   formatMoney,
@@ -16,6 +18,8 @@ import {
   poTotals,
   shortTime,
   type Company,
+  type PurchaseTimeline,
+  type Risk,
   type Restock,
   type StockItem,
   type Supplier,
@@ -26,9 +30,11 @@ interface Props {
   item?: StockItem;
   suppliers: Supplier[];
   company: Company;
+  timeline: PurchaseTimeline;
+  risk: Risk;
 }
 
-export function RestockConversation({ restock: r, item, suppliers, company }: Props) {
+export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk }: Props) {
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
   const supplierName = (id: string) => suppliers.find((s) => s.id === id)?.name ?? id;
@@ -54,7 +60,7 @@ export function RestockConversation({ restock: r, item, suppliers, company }: Pr
   return (
     <>
       <ConversationHeader
-        title={`Restock · ${item?.name ?? r.itemId}`}
+        title={`${r.origin === "request" ? "Request" : "Restock"} · ${item?.name ?? r.itemId}`}
         aside={
           r.sessionId ? (
             <Link
@@ -76,7 +82,79 @@ export function RestockConversation({ restock: r, item, suppliers, company }: Pr
           <p>{r.reason}</p>
         </ZekeSays>
 
-        {r.status === "proposed" ? (
+        {risk.atRisk ? (
+          <Indented>
+            <div role="status" className="flex flex-col gap-1 rounded-3xl border border-border-error-default bg-background-primary-default px-4.5 py-3">
+              <span className="flex items-center gap-2 text-body-semibold text-text-error-primary">
+                <RiAlertLine className="size-4.5 shrink-0" aria-hidden />
+                At risk of missing {r.deadline}
+              </span>
+              <ul className="flex flex-col gap-0.5 text-body-2-regular text-text-secondary">
+                {risk.reasons.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </div>
+          </Indented>
+        ) : null}
+
+        {r.status === "proposed" && r.origin === "request" && r.request ? (
+          <Indented className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+            <span className="font-mono text-caption-1-medium uppercase text-accent-700">Request · needs you</span>
+            <p className="text-headline-medium">Is this what you want Zeke to buy?</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body-2-regular">
+              <dt className="text-text-secondary">What</dt>
+              <dd><bdi dir="auto">{r.request.need}</bdi></dd>
+              <dt className="text-text-secondary">How many</dt>
+              <dd>{r.request.quantity} {r.request.unit}</dd>
+              <dt className="text-text-secondary">Spec</dt>
+              <dd><bdi dir="auto">{r.request.spec}</bdi></dd>
+              <dt className="text-text-secondary">Deliver to</dt>
+              <dd>{r.request.deliveryCity} by {r.request.deliverBy}</dd>
+              {r.request.budget ? (
+                <>
+                  <dt className="text-text-secondary">Budget</dt>
+                  <dd className="font-mono">{r.request.currency} {formatMoney(r.request.budget)}</dd>
+                </>
+              ) : null}
+              {r.request.mustHaves.length ? (
+                <>
+                  <dt className="text-text-secondary">Must-haves</dt>
+                  <dd>{r.request.mustHaves.join(" · ")}</dd>
+                </>
+              ) : null}
+              <dt className="text-text-secondary">Suppliers</dt>
+              <dd>
+                {r.supplierIds.length ? `${r.supplierIds.length} from your directory` : "None in your directory yet"}
+                {r.request.includeNewSuppliers ? ", plus new ones Zeke finds" : ""}
+              </dd>
+            </dl>
+            <p className="text-body-regular text-text-secondary">Confirming lets Zeke look for suppliers. Nobody is contacted until you approve the shortlist.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={pending} onClick={() => run(() => approveRestock(r.id), "Confirmed. Zeke is finding suppliers.")}>
+                Confirm request
+              </Button>
+              <DrawerTrigger>
+                <Button variant="secondary" disabled={pending}>Edit spec</Button>
+                <Drawer size="lg" aria-label="Edit the request">
+                  {({ close }) => (
+                    <>
+                      <DrawerHeader title="Edit the request" description="Zeke works from this spec once you confirm it." />
+                      <DrawerBody>
+                        <RequestForm restockId={r.id} initial={r.request} currency={company.currency} onSaved={close} />
+                      </DrawerBody>
+                    </>
+                  )}
+                </Drawer>
+              </DrawerTrigger>
+              <Button variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id))}>
+                Drop it
+              </Button>
+            </div>
+          </Indented>
+        ) : null}
+
+        {r.status === "proposed" && r.origin !== "request" ? (
           <Indented className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
             <p className="text-headline-medium">
               Ask {r.supplierIds.length} suppliers for {r.quantity} {unit}, about AED {formatMoney(r.estimate)} incl. VAT?
@@ -127,7 +205,9 @@ export function RestockConversation({ restock: r, item, suppliers, company }: Pr
 
         {r.status === "approved" && r.shortlist?.status !== "proposed" ? (
           <ZekeSays state="working">
-            <p className="text-body-medium text-text-secondary">Approved. Asking suppliers now…</p>
+            <p className="text-body-medium text-text-secondary">
+              {r.origin === "request" && !r.shortlist ? "Confirmed. Finding suppliers for your shortlist…" : "Approved. Asking suppliers now…"}
+            </p>
           </ZekeSays>
         ) : null}
 
@@ -166,9 +246,15 @@ export function RestockConversation({ restock: r, item, suppliers, company }: Pr
                 >
                   Deliver demo replies
                 </Button>
-                <span className="text-caption-1-regular text-text-tertiary">Stands in for Zeke&apos;s inbox and phone line until they&apos;re connected.</span>
+                <span className="text-caption-1-regular text-text-tertiary">Demo only: stands in for supplier replies. Real email and WhatsApp replies arrive here on their own.</span>
               </div>
             ) : null}
+          </Indented>
+        ) : null}
+
+        {r.rfqs.length > 0 || r.shortlist ? (
+          <Indented>
+            <PurchaseTimelineView timeline={timeline} deadline={r.deadline} />
           </Indented>
         ) : null}
 
@@ -208,7 +294,14 @@ export function RestockConversation({ restock: r, item, suppliers, company }: Pr
             ) : (
               <p>Quotes so far:</p>
             )}
-            <QuoteTable quotes={r.quotes} suppliers={suppliers} quantity={r.quantity} company={company} chosen={r.po?.supplierId} />
+            <QuoteTable
+              quotes={r.quotes}
+              suppliers={suppliers}
+              quantity={r.quantity}
+              company={company}
+              chosen={r.po?.supplierId}
+              onConfirm={(supplierId) => run(() => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
+            />
             {r.recommendation?.winner ? (
               <p className="text-body-2-regular text-text-secondary">
                 Compared in code: {supplierName(r.recommendation.winner.supplierId)} is the cheapest quote meeting every must-have · AED{" "}

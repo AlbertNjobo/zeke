@@ -1,6 +1,6 @@
 "use client";
 
-import { RiCheckLine, RiFilePdf2Line, RiPlayFill } from "@remixicon/react";
+import { RiAlertLine, RiCheckLine, RiExternalLinkLine, RiFilePdf2Line, RiPlayFill } from "@remixicon/react";
 import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
@@ -16,12 +16,15 @@ export function QuoteTable({
   quantity,
   company,
   chosen,
+  onConfirm,
 }: {
   quotes: Quote[];
   suppliers: Supplier[];
   quantity: number;
   company: Company;
   chosen?: string;
+  /** Called when the buyer confirms a flagged quote after checking its file. */
+  onConfirm?: (supplierId: string) => void;
 }) {
   const [active, setActive] = useState<string>();
   const name = (id: string) => suppliers.find((s) => s.id === id)?.name ?? id;
@@ -41,7 +44,17 @@ export function QuoteTable({
             const Icon = channelIcon[q.source.kind];
             return (
               <tr key={q.supplierId} className={cx("border-t border-border-table", active === q.supplierId && "bg-accent-50")}>
-                <td className={cx("px-3.5 py-2", chosen === q.supplierId && "font-medium")}>{name(q.supplierId)}</td>
+                <td className={cx("px-3.5 py-2", chosen === q.supplierId && "font-medium")}>
+                  <span className="flex flex-col gap-0.5">
+                    {name(q.supplierId)}
+                    {q.lowConfidence ? (
+                      <span className="flex items-center gap-1 text-caption-1-medium text-accent-700">
+                        <RiAlertLine className="size-3.5 shrink-0" aria-hidden />
+                        Needs your check
+                      </span>
+                    ) : null}
+                  </span>
+                </td>
                 <td className="px-3.5 py-2 font-mono">{q.perUnit.toFixed(2)}</td>
                 <td className={cx("px-3.5 py-2", q.meetsDeadline === true && "text-state-success-text", q.meetsDeadline === null && "text-accent-700")}>
                   {q.deliveryLabel}
@@ -53,7 +66,8 @@ export function QuoteTable({
                     </Button>
                     <Drawer size="lg" aria-label={`Source for ${name(q.supplierId)}'s quote`}>
                       <DrawerHeader title={`Source · ${name(q.supplierId)}`} description="Where the numbers in the comparison came from." />
-                      <DrawerBody>
+                      <DrawerBody className="flex flex-col gap-4">
+                        {q.lines?.length || q.attachmentId ? <ParsedQuoteView quote={q} onConfirm={onConfirm} /> : null}
                         <SourceView source={q.source} company={company} supplierName={name(q.supplierId)} />
                       </DrawerBody>
                     </Drawer>
@@ -65,6 +79,77 @@ export function QuoteTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** What parse_quote read from the supplier's file, checked in code, with a link to the file itself. */
+export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?: (supplierId: string) => void }) {
+  return (
+    <section aria-label="Read from the quote file" className="flex flex-col gap-3 rounded-xl border border-border-button-default p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-caption-1-regular text-text-secondary">READ FROM THE FILE</span>
+        {quote.confidence != null ? (
+          <span className="text-caption-1-medium text-text-secondary">Parser confidence {Math.round(quote.confidence * 100)}%</span>
+        ) : null}
+      </div>
+      {quote.lines?.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-96 text-body-2-regular">
+            <thead>
+              <tr className="font-mono text-caption-1-regular text-text-tertiary">
+                <th scope="col" className="py-1.5 pe-3 text-start font-normal">ITEM</th>
+                <th scope="col" className="py-1.5 pe-3 text-end font-normal">QTY</th>
+                <th scope="col" className="py-1.5 pe-3 text-end font-normal">UNIT</th>
+                <th scope="col" className="py-1.5 text-end font-normal">TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quote.lines.map((line, i) => (
+                <tr key={i} className="border-t border-separator-border">
+                  <td className="py-1.5 pe-3"><bdi dir="auto">{line.description}</bdi></td>
+                  <td className="py-1.5 pe-3 text-end font-mono">{line.quantity}</td>
+                  <td className="py-1.5 pe-3 text-end font-mono">{line.unitPrice.toFixed(2)}</td>
+                  <td className="py-1.5 text-end font-mono">{line.lineTotal.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+            {quote.statedTotal != null ? (
+              <tfoot>
+                <tr className="border-t border-separator-border text-text-secondary">
+                  <td colSpan={3} className="py-1.5 pe-3">Total the document states, before VAT{quote.currency ? ` (${quote.currency})` : ""}</td>
+                  <td className="py-1.5 text-end font-mono">{quote.statedTotal.toFixed(2)}</td>
+                </tr>
+              </tfoot>
+            ) : null}
+          </table>
+        </div>
+      ) : null}
+      {quote.lowConfidence ? (
+        <div role="alert" className="flex flex-col gap-2 rounded-lg bg-accent-50 p-2.5">
+          <span className="flex items-start gap-1.5 text-body-2-medium text-accent-700">
+            <RiAlertLine className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {quote.lowConfidence}
+          </span>
+          <span className="text-caption-1-regular text-text-secondary">Zeke won&apos;t draft a PO from this quote until you&apos;ve checked it against the file.</span>
+          {onConfirm ? (
+            <Button size="small" className="self-start" leadingIcon={RiCheckLine} onClick={() => onConfirm(quote.supplierId)}>
+              I checked it, the numbers are right
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {quote.attachmentId ? (
+        <a
+          href={`/api/attachments/${quote.attachmentId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1.5 self-start rounded-md text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <RiExternalLinkLine className="size-4" aria-hidden />
+          Open the original file
+        </a>
+      ) : null}
+    </section>
   );
 }
 

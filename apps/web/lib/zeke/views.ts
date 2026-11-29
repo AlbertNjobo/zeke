@@ -1,8 +1,10 @@
 import { isOpen, itemById, needsBuyer, openQuestions, poTotals, formatMoney } from "@zeke/logic";
+import { purchaseRisk } from "@zeke/timeline";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 export type { Channel, Company, PurchaseOrder, Question, Quote, QuoteSource, Restock, StockItem, Supplier, SupplierEvent, ZekeState } from "@zeke/types";
 export { formatMoney, isLow, itemById, needsBuyer, openQuestions, poTotals, supplierById } from "@zeke/logic";
+export { purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
 
 export type ZekeMood =
   | "idle"
@@ -15,7 +17,7 @@ export type ZekeMood =
   | "notify"
   | "celebrate"
   | "curious";
-export type ThreadStatus = "needs-you" | "working" | "blocked" | "done";
+export type ThreadStatus = "needs-you" | "at-risk" | "working" | "blocked" | "done";
 
 export interface ThreadView {
   id: string;
@@ -34,7 +36,7 @@ export function threadStatus(r: Restock): ThreadStatus {
   return "working";
 }
 
-const FACE: Record<ThreadStatus, ZekeMood> = { "needs-you": "waiting", working: "working", blocked: "blocked", done: "done" };
+const FACE: Record<ThreadStatus, ZekeMood> = { "needs-you": "waiting", "at-risk": "alert", working: "working", blocked: "blocked", done: "done" };
 
 export function restockLine(state: ZekeState, r: Restock) {
   const item = itemById(state, r.itemId);
@@ -65,20 +67,23 @@ export function lastActivity(r: Restock) {
 
 export function threadView(state: ZekeState, r: Restock): ThreadView {
   const item = itemById(state, r.itemId);
-  const status = threadStatus(r);
+  // At risk is decided in code from the deadline; it outranks "working" but never hides "needs you".
+  const risk = purchaseRisk(state, r);
+  const base = threadStatus(r);
+  const status: ThreadStatus = base === "working" && risk.atRisk ? "at-risk" : base;
   return {
     id: r.id,
-    title: `Restock · ${item?.name ?? r.itemId}`,
+    title: `${r.origin === "request" ? "Request" : "Restock"} · ${item?.name ?? r.itemId}`,
     status,
     face: FACE[status],
-    line: restockLine(state, r),
+    line: status === "at-risk" ? risk.reasons[0] : restockLine(state, r),
     channels: [...new Set(r.rfqs.map((q) => q.channel))],
     at: lastActivity(r),
   };
 }
 
 export function threads(state: ZekeState): ThreadView[] {
-  const order: Record<ThreadStatus, number> = { "needs-you": 0, blocked: 1, working: 2, done: 3 };
+  const order: Record<ThreadStatus, number> = { "needs-you": 0, "at-risk": 1, blocked: 2, working: 3, done: 4 };
   return state.restocks
     .map((r) => threadView(state, r))
     .sort((a, b) => order[a.status] - order[b.status] || b.at.localeCompare(a.at));

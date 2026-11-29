@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { appendAudit } from "../lib/zeke/audit";
 import { itemById, nowIso, restockById, supplierById } from "../lib/zeke/logic";
+import { windowOpen } from "../lib/zeke/whatsapp";
 import { sendFromZeke } from "../lib/zeke/outbound";
 import { readState, updateState } from "../lib/zeke/store";
 
@@ -21,7 +22,7 @@ export default defineTool({
     if (r.rfqs.length === 0) throw new Error("No RFQs have been sent on this restock yet.");
     const item = itemById(state, r.itemId);
     const targets = supplierIds ?? r.rfqs.map((q) => q.supplierId);
-    const sent: Array<{ supplierId: string; supplier: string; channel: "email" | "whatsapp" | "phone"; at: string; note: string }> = [];
+    const sent: Array<{ supplierId: string; supplier: string; channel: "email" | "whatsapp" | "phone"; at: string; note: string; simulated: boolean }> = [];
     const skipped: Array<{ supplierId: string; reason: string }> = [];
 
     for (const supplierId of targets) {
@@ -40,14 +41,15 @@ export default defineTool({
         skipped.push({ supplierId, reason: `Chase cap of ${state.company.maxChases} reached.` });
         continue;
       }
-      if (rfq.channel === "whatsapp" && !r.inbound.some((m) => m.channel === "whatsapp" && m.from === supplier.name)) {
-        skipped.push({ supplierId, reason: "WhatsApp window is not open; no approved template on this demo." });
+      // A reminder is free-form text, which WhatsApp allows only inside the 24-hour window.
+      if (rfq.channel === "whatsapp" && !windowOpen(supplier)) {
+        skipped.push({ supplierId, reason: "WhatsApp window is closed (no message from them in 24 hours). Chase by email or wait." });
         continue;
       }
       const first = supplier.contact.split(/[ ,]/)[0];
       const message = `Hi ${first}, following up on Zeke's quote request for ${r.quantity} ${item?.unit ?? "units"} of ${item?.name ?? r.itemId}, all by ${r.deadline}. Could you send the price per unit, delivery date and payment terms?`;
       const result = await sendFromZeke(supplier, rfq.channel, message, state.company);
-      sent.push({ supplierId, supplier: supplier.name, channel: result.channel, at: nowIso(), note: message });
+      sent.push({ supplierId, supplier: supplier.name, channel: result.channel, at: nowIso(), note: message, simulated: result.simulated });
     }
 
     if (sent.length > 0) {
@@ -57,11 +59,11 @@ export default defineTool({
         for (const x of sent) {
           const already = rr.chases.filter((c) => c.supplierId === x.supplierId).length;
           if (already >= s.company.maxChases) throw new Error(`${x.supplier} was chased during this turn. Stop to avoid a duplicate.`);
-          rr.chases.push({ supplierId: x.supplierId, channel: x.channel, sentAt: x.at, simulated: true, note: x.note });
+          rr.chases.push({ supplierId: x.supplierId, channel: x.channel, sentAt: x.at, simulated: x.simulated, note: x.note });
           supplierById(s, x.supplierId)?.history.unshift({
             channel: x.channel,
             title: `Chase · ${item?.name ?? rr.itemId}`,
-            meta: "Simulated reminder on an approved RFQ",
+            meta: x.simulated ? "Simulated reminder on an approved RFQ" : "Reminder on an approved RFQ",
             at: x.at,
           });
         }

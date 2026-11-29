@@ -7,6 +7,8 @@ let ready: Promise<void> | undefined;
 export default defineHook({
   events: {
     async "*"(event, ctx) {
+      // No-op in local dev and evals: no Neon URL means no transcript store.
+      if (!process.env.DATABASE_URL) return;
       try {
         ready ??= ensureTranscriptTable();
         await ready;

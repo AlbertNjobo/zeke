@@ -9,6 +9,7 @@ import { cx } from "@/utils/cx";
 
 const STATUS: Record<ThreadStatus, { label: string; pill: string }> = {
   "needs-you": { label: "Needs you", pill: "bg-accent-50 text-accent-700" },
+  "at-risk": { label: "At risk", pill: "border border-border-error-default text-text-error-primary" },
   working: { label: "Working", pill: "bg-background-secondary-default text-text-secondary" },
   blocked: { label: "Blocked", pill: "bg-background-tertiary-default text-text-primary" },
   done: { label: "Done", pill: "bg-state-success-base text-state-success-text" },
@@ -17,6 +18,7 @@ const STATUS: Record<ThreadStatus, { label: string; pill: string }> = {
 const FILTERS: { key: "all" | ThreadStatus; label: string }[] = [
   { key: "all", label: "All" },
   { key: "needs-you", label: "Needs you" },
+  { key: "at-risk", label: "At risk" },
   { key: "working", label: "Working" },
   { key: "blocked", label: "Blocked" },
   { key: "done", label: "Done" },

@@ -6,7 +6,9 @@ import { SupplierApproval } from "@/components/zeke/supplier-approval";
 import { SupplierHistory } from "@/components/zeke/supplier-history";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
-import { supplierById } from "@/lib/zeke/views";
+import { isOpen } from "@zeke/logic";
+import { supplierLanes } from "@zeke/timeline";
+import { itemById, supplierById } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +16,16 @@ const GLOVE_PRICES = [70, 74, 80, 78, 86, 84];
 
 export default async function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supplier = supplierById(await getState(), id);
+  const state = await getState();
+  const supplier = supplierById(state, id);
   if (!supplier) notFound();
+  // Where this supplier stands on every open purchase, and why, from the same rules as the thread view.
+  const onOpen = state.restocks
+    .filter(isOpen)
+    .flatMap((r) => {
+      const lane = supplierLanes(state, r).find((l) => l.supplierId === supplier.id);
+      return lane ? [{ restockId: r.id, item: itemById(state, r.itemId)?.name ?? r.itemId, lane }] : [];
+    });
 
   const contacts = [
     { icon: channelIcon.email, label: supplier.email },
@@ -53,6 +63,35 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             ))}
           </ul>
         </div>
+
+        {onOpen.length > 0 ? (
+          <section aria-label="On open purchases" className="flex flex-col gap-2">
+            <h2 className="text-body-semibold">On open purchases</h2>
+            <ul className="overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
+              {onOpen.map(({ restockId, item, lane }, i) => (
+                <li key={restockId} className={i > 0 ? "border-t border-separator-border" : undefined}>
+                  <Link
+                    href={`/conversations/${restockId}`}
+                    className="flex flex-col gap-0.5 px-4.5 py-3 outline-none hover:bg-background-primary-hover focus-visible:bg-background-primary-hover"
+                  >
+                    <span className="text-body-medium">{item}</span>
+                    <span
+                      className={
+                        lane.state === "blocked" || lane.state === "late"
+                          ? "text-body-2-regular text-text-error-primary"
+                          : lane.state === "flagged"
+                            ? "text-body-2-regular text-accent-700"
+                            : "text-body-2-regular text-text-secondary"
+                      }
+                    >
+                      {lane.reason}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {!supplier.approved ? (
           <div className="flex flex-col gap-2 rounded-3xl border border-accent-200 bg-accent-50 p-4.5">
