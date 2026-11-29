@@ -12,6 +12,7 @@ document describes where things live and which invariants must hold.
 | `agent/subagents/discover_suppliers/` | Finds and vets candidate suppliers with web search and Google Places. Read only. |
 | `agent/tools/` | One tool per file. Gate-keeping lives here, not only in the prompt. |
 | `agent/channels/eve.ts` | eve channel and its authenticators. |
+| `agent/channels/twilio.ts` | Zeke's phone line for suppliers: texts and call transcripts are filed as untrusted data. See `docs/voice-setup.md`. |
 | `agent/schedules/` | The 06:00 Asia/Dubai stock check. |
 | `agent/lib/zeke/` | Shared domain: state, store, logic, audit, inbound/outbound, requests, attachments, WhatsApp, Places, types, seed. |
 | `apps/web/` | Buyer app, server actions, and webhook routes. |
@@ -125,3 +126,6 @@ See `evals/README.md` for isolation and cost notes.
 | `GOOGLE_PLACES_API_KEY` | Discovery uses web search only |
 | `ZEKE_EMAIL_ENABLED`, `RESEND_API_KEY`, `ZEKE_FROM_EMAIL`, `RESEND_WEBHOOK_SECRET`, `ALLOWED_SENDERS` | Email simulated, inbound off |
 | `ZEKE_WHATSAPP_ENABLED`, `WHATSAPP_*` | WhatsApp simulated, inbound off |
+| `ZEKE_PHONE_ENABLED`, `TWILIO_*` | Phone RFQs simulated, the Twilio line rejects every request |
+| `ZEKE_VOICE_ENABLED` | `/talk` refuses to start a call |
+| `ZEKE_SUPPLIER_PHONES` | Directory phone numbers as seeded |

@@ -317,6 +317,8 @@ export interface ZekeState {
   character?: CharacterCue;
   /** Digests of WhatsApp messages already sent, so a retried tool call cannot send twice. */
   whatsappSent?: Record<string, { at: string; providerMessageId?: string }>;
+  /** SMS digests already sent through Twilio, so a retried tool call cannot text twice. */
+  smsSent?: Record<string, { at: string; providerMessageId?: string }>;
   /** Per email-thread state, keyed by restock id + supplier id. */
   emailThreads?: Record<string, { resolvedAt?: string }>;
 }

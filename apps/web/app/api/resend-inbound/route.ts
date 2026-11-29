@@ -42,6 +42,7 @@ export async function POST(request: Request) {
       webhookSecret: secret,
     });
   } catch {
+    console.warn("[zeke] rejected inbound email: invalid Svix signature (check RESEND_WEBHOOK_SECRET)");
     return new Response("Invalid signature", { status: 400 });
   }
 
