@@ -14,3 +14,5 @@ apps/web/.next/
 .eve/
 .taste-skill/
 .vercel
+.impeccable/config.local.json
+.impeccable/live/app-root.json
