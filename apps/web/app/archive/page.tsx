@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Button } from "@/components/base/buttons/button";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
+import { NewRequestButton, ReviewBadge, TrayCard } from "@/components/zeke/orchestra";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
 import { longTime } from "@/lib/zeke/views";
 
@@ -13,20 +15,19 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
 
   return (
     <AppShell>
-      <PageHeader>
-        <span className="text-headline-medium">Archive</span>
+      <PageHeader actions={<NewRequestButton />}>
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Chat Archive</h1>
+        <ReviewBadge tone="neutral">{archives.length} saved</ReviewBadge>
+        <span className="text-body-2-regular text-text-secondary">Search past chats with Zeke</span>
       </PageHeader>
 
-      <div className="flex w-full max-w-270 flex-col gap-5 px-5 py-7 md:px-10">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-display-4-semibold tracking-tight">Chat archive</h1>
-          <p className="text-body-regular text-text-secondary">Every conversation, saved in Neon. Search by the first thing you asked Zeke.</p>
-        </div>
-
+      <div className="flex w-full max-w-270 flex-col gap-5 px-5 py-6 md:px-8">
         <search>
           <form action="/archive" method="GET" className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex flex-1 flex-col gap-1">
-              <label htmlFor="archive-query" className="text-body-medium">Search conversations</label>
+              <label htmlFor="archive-query" className="text-body-2-medium text-text-secondary">
+                Search chats
+              </label>
               <input
                 type="search"
                 id="archive-query"
@@ -34,43 +35,45 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
                 defaultValue={q ?? ""}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="gloves, quotes, delivery…"
-                className="min-h-11 rounded-xl border border-border-button-default bg-background-primary-default px-3.5 py-2.5 text-body-regular text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                placeholder="Gloves, quotes, delivery…"
+                className="min-h-10 rounded-xl border border-border-button-default bg-background-primary-default px-3.5 py-2 text-body-regular text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
               />
             </div>
-            <button
-              type="submit"
-              className="min-h-11 rounded-xl border border-border-button-default bg-background-secondary-default px-4 text-body-medium outline-none hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-            >
+            <Button type="submit" variant="secondary">
               Search
-            </button>
+            </Button>
           </form>
         </search>
 
         <p role="status" className="text-body-2-regular text-text-secondary">
-          {archives.length} conversation{archives.length === 1 ? "" : "s"}{query ? ` matching “${q}”` : ""}
+          {archives.length} {archives.length === 1 ? "chat" : "chats"}
+          {query ? ` matching “${q}”` : ""}
         </p>
 
         {archives.length === 0 ? (
-          <p className="rounded-3xl border border-border-button-default bg-background-primary-default p-4.5 text-body-regular text-text-secondary">
-            No saved conversations yet. Chat messages appear here as soon as Zeke replies.
-          </p>
+          <TrayCard>
+            <p className="text-body-regular text-text-secondary">
+              No saved chats yet. Ask Zeke something on Overview and it will appear here.
+            </p>
+          </TrayCard>
         ) : (
-          <ul className="flex flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
-            {archives.map((chat, i) => (
-              <li key={chat.sessionId} className={i > 0 ? "border-t border-separator-border" : undefined}>
-                <Link
-                  href={`/s/${chat.sessionId}`}
-                  className="flex flex-col gap-1 px-5 py-4 outline-none hover:bg-background-primary-hover focus-visible:bg-background-primary-hover"
-                >
-                  <span className="text-headline-medium">{chat.title}</span>
-                  <span className="font-mono text-caption-1-regular text-text-tertiary">
-                    {longTime(chat.at)} · {chat.messageCount} messages
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <TrayCard bodyClassName="gap-0 p-0 overflow-hidden">
+            <ul className="flex flex-col divide-y divide-separator-border">
+              {archives.map((chat) => (
+                <li key={chat.sessionId}>
+                  <Link
+                    href={`/s/${chat.sessionId}`}
+                    className="flex items-center justify-between gap-4 px-5 py-4 outline-none transition-colors hover:bg-background-primary-hover focus-visible:bg-background-primary-hover"
+                  >
+                    <span className="truncate text-body-medium text-text-primary">{chat.title}</span>
+                    <span className="shrink-0 font-mono text-caption-1-regular tabular-nums text-text-tertiary">
+                      {longTime(chat.at)} · {chat.messageCount} msgs
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </TrayCard>
         )}
       </div>
     </AppShell>

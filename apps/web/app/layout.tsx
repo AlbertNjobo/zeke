@@ -17,6 +17,12 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
   return (
     <html className={cx(sans.variable, mono.variable)} lang="en-US" dir="ltr">
       <body className="font-sans">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-background-primary-default focus:px-4 focus:py-2 focus:text-body-2-medium focus:text-text-primary focus:shadow-md focus:ring-2 focus:ring-border-focus-ring"
+        >
+          Skip to main content
+        </a>
         <DirectionProvider locale="en-US">{children}</DirectionProvider>
       </body>
     </html>

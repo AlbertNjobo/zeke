@@ -21,8 +21,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   return (
     <AppShell className="min-h-0">
       <PageHeader>
-        <span className="text-headline-medium">Email inbox</span>
-        <span className="text-body-2-regular text-text-secondary">Zeke&apos;s mailbox</span>
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Email Inbox</h1>
+        <span className="text-body-2-regular text-text-secondary">Zeke&apos;s mailbox for RFQs and supplier quotes</span>
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">

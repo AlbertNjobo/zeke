@@ -29,7 +29,7 @@ export function Composer({ placeholder, hint, className }: ComposerProps) {
   return (
     <form
       className={cx(
-        "flex flex-col gap-2 rounded-3xl border border-border-button-default bg-background-primary-default p-2 ps-4 shadow-sm",
+        "flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 ps-4 shadow-xs transition-colors focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring",
         className,
       )}
       onSubmit={(event) => {
@@ -41,7 +41,7 @@ export function Composer({ placeholder, hint, className }: ComposerProps) {
         <InputBase
           placeholder={placeholder}
           fieldClassName="border-0 bg-transparent shadow-none px-0 focus-within:ring-0"
-          className="text-headline-regular"
+          className="text-body-regular"
           trailingAddon={<Button type="submit" iconOnly leadingIcon={RiArrowUpLine} aria-label="Send to Zeke" />}
         />
       </TextField>

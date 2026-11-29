@@ -1,10 +1,11 @@
-import { RiAlertLine, RiArrowRightLine, RiCheckboxCircleLine, RiMailLine, RiRepeatLine, RiTimeLine } from "@remixicon/react";
+import { RiAlertLine, RiArrowRightLine, RiCheckboxCircleLine, RiRepeatLine, RiTimeLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { LiveScreenCard } from "@/components/zeke/live-screen";
+import { ChannelIcons, NewRequestButton, ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
 import { ProposalCard } from "@/components/zeke/proposal-card";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { ZekeFace } from "@/components/zeke/zeke-face";
@@ -20,6 +21,7 @@ import {
   purchaseRisk,
   statusLine,
   supplierById,
+  type Channel,
   type Restock,
   type StatusLine,
   type ZekeState,
@@ -30,12 +32,10 @@ export const dynamic = "force-dynamic";
 
 function greeting() {
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Dubai" }).format(new Date()));
-  if (hour < 12) return "Morning";
-  if (hour < 18) return "Afternoon";
-  return "Evening";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
 }
-
-const COUNT_WORDS = ["Nothing needs", "One thing needs", "Two things need", "Three things need", "Four things need", "Five things need"];
 
 export default async function HomePage() {
   const state = await getState();
@@ -45,123 +45,220 @@ export default async function HomePage() {
   const onCall = working.find((r) => r.rfqs.some((q) => q.channel === "phone" && !r.quotes.some((x) => x.supplierId === q.supplierId)));
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
-  const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 3);
+  const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 4);
   const mood = appMood(state);
   const status = statusLine(state);
 
   return (
     <AppShell>
-      <PageHeader actions={<HomeActions />}>
-        <span className="text-headline-medium">Home</span>
+      <PageHeader
+        actions={
+          <>
+            <HomeActions />
+            <NewRequestButton />
+          </>
+        }
+      >
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Overview</h1>
+        {cards.length > 0 ? (
+          <ReviewBadge>{cards.length} to Review</ReviewBadge>
+        ) : (
+          <ReviewBadge tone="success">All clear</ReviewBadge>
+        )}
       </PageHeader>
 
-      <section className="flex flex-col items-center gap-4 px-5 pt-2 text-center md:px-8">
-        <ZekeFace state={mood} expression={characterExpression(state)} size={68} decorative interactive />
-        <h1 className="text-display-3-semibold tracking-tight text-balance">
-          {greeting()}. {cards.length === 0 ? "All clear." : `${COUNT_WORDS[cards.length] ?? `${cards.length} things need`} you.`}
-        </h1>
-        <StatusStrip status={status} />
-        <Composer className="w-full max-w-160" placeholder="Restock receipt rolls, or ask what we spent on gloves" />
-      </section>
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4.5 px-5 py-8 md:px-8">
-        <Column title="Needs you" count={cards.length} attention={cards.length > 0}>
-          {cards.length === 0 ? (
-            <p className="rounded-3xl border border-border-button-default bg-background-primary-default p-4.5 text-body-regular text-text-secondary">
-              Nothing waiting on you. Zeke will put proposals and purchase orders here.
-            </p>
-          ) : (
-            cards
-          )}
-        </Column>
-
-        <Column title="Zeke is working on">
-          {onCall ? (
-            <LiveScreenCard
-              supplier={supplierById(state, onCall.rfqs.find((q) => q.channel === "phone")!.supplierId)?.name ?? "Supplier"}
-              elapsed="live"
-              line={`Could you quote ${onCall.quantity} ${itemById(state, onCall.itemId)?.unit ?? "units"} of ${itemById(state, onCall.itemId)?.name ?? ""}?`}
-              title={`Calling about ${itemById(state, onCall.itemId)?.name ?? "a restock"}`}
-            />
-          ) : null}
-          <div className="overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
-            {working.map((r, i) => (
-              <WorkRow key={r.id} href={`/conversations/${r.id}`} icon={<RiMailLine className="size-4" aria-hidden />} title={`Quotes for ${itemById(state, r.itemId)?.name ?? r.itemId}`} divided={i > 0}>
-                <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${r.supplierIds.length}, minmax(0, 1fr))` }} aria-hidden>
-                  {r.supplierIds.map((id) => (
-                    <span key={id} className={r.quotes.some((q) => q.supplierId === id) ? "h-1 rounded-full bg-text-primary" : "h-1 rounded-full bg-background-tertiary-default"} />
-                  ))}
-                </div>
-                <WorkLine state={state} restock={r} />
-              </WorkRow>
-            ))}
-            <WorkRow icon={<RiRepeatLine className="size-4" aria-hidden />} title="Stock check" divided={working.length > 0}>
-              <span className="text-body-2-regular text-text-secondary">Every day at 06:00 · {lowItems.length} items below reorder point</span>
-            </WorkRow>
+      <div className="flex w-full max-w-320 flex-col gap-7 px-5 py-6 md:px-8">
+        {/* Compact coworker greeting + prompt bar */}
+        <section className="flex flex-col gap-3 rounded-3xl bg-background-secondary-default p-1.5">
+          <div className="flex flex-col gap-4 rounded-[20px] border border-border-button-default bg-background-primary-default p-5">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <ZekeFace state={mood} expression={characterExpression(state)} size={48} decorative interactive />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="text-title-3-semibold text-balance text-text-primary">
+                  {greeting()}. {cards.length === 0 ? "Nothing waiting on you." : `${cards.length} ${cards.length === 1 ? "decision needs" : "decisions need"} your approval.`}
+                </p>
+                <StatusInline status={status} />
+              </div>
+            </div>
+            <Composer placeholder="Ask Zeke to source an item, check stock, or compare quotes…" />
           </div>
-        </Column>
+        </section>
 
-        <Column
-          title="Stock watch"
+        {/* Needs your approval */}
+        <Section
+          title="Needs Your Approval"
+          badge={cards.length > 0 ? <ReviewBadge>{cards.length} to Review</ReviewBadge> : undefined}
+        >
+          {cards.length === 0 ? (
+            <TrayCard>
+              <p className="text-body-regular text-text-secondary">
+                All clear. Restock proposals, supplier shortlists, and draft purchase orders will appear here before anything leaves the building.
+              </p>
+            </TrayCard>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{cards}</div>
+          )}
+        </Section>
+
+        {/* Active purchases */}
+        <Section
+          title="Active Purchases"
           action={
-            <Link href="/stock" className="text-body-2-regular text-text-secondary hover:text-text-primary">
-              All items
+            <Link
+              href="/conversations"
+              className="text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              View all purchases
             </Link>
           }
         >
-          <div className="flex flex-col divide-y divide-separator-border rounded-3xl border border-border-button-default bg-background-primary-default px-4.5">
-            {watch.map((item) => (
-              <div key={item.id} className="py-3">
-                <StockBar item={item} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {onCall ? (
+              <LiveScreenCard
+                supplier={supplierById(state, onCall.rfqs.find((q) => q.channel === "phone")!.supplierId)?.name ?? "Supplier"}
+                elapsed="live"
+                line={`Could you quote ${onCall.quantity} ${itemById(state, onCall.itemId)?.unit ?? "units"} of ${itemById(state, onCall.itemId)?.name ?? ""}?`}
+                title={`Calling about ${itemById(state, onCall.itemId)?.name ?? "a purchase"}`}
+              />
+            ) : null}
+
+            {working.map((r) => {
+              const item = itemById(state, r.itemId);
+              const risk = purchaseRisk(state, r);
+              const channels: Channel[] = r.rfqs.length > 0
+                ? r.rfqs.map((q) => q.channel)
+                : r.supplierIds
+                    .map((id) => supplierById(state, id)?.preferredChannel)
+                    .filter((c): c is Channel => Boolean(c));
+              return (
+                <TrayCard
+                  key={r.id}
+                  attention={risk.atRisk}
+                  footer={
+                    <>
+                      <span className="font-mono text-caption-1-regular tabular-nums">
+                        {r.quotes.length}/{r.supplierIds.length} quotes
+                      </span>
+                      <Link
+                        href={`/conversations/${r.id}`}
+                        className="inline-flex items-center gap-1 text-body-2-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                      >
+                        Open purchase
+                        <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+                      </Link>
+                    </>
+                  }
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <h3 className="truncate text-headline-medium text-text-primary">{item?.name ?? r.itemId}</h3>
+                      <p className="text-body-2-regular text-text-secondary">
+                        {r.quantity} {item?.unit ?? "units"} · {r.origin === "request" ? "On-demand request" : "Auto restock"}
+                      </p>
+                    </div>
+                    <ReviewBadge tone={risk.atRisk ? "attention" : "success"}>
+                      {risk.atRisk ? "At risk" : r.status === "approved" ? "Preparing" : "Collecting"}
+                    </ReviewBadge>
+                  </div>
+
+                  <div className="flex flex-col">
+                    <StatRow first label="Deadline" value={r.deadline} dot={risk.atRisk ? "attention" : "success"} />
+                    <StatRow label="Replies" value={`${r.quotes.length} of ${r.supplierIds.length}`} />
+                    <StatRow label="Est. spend" value={`AED ${formatMoney(r.estimate)}`} />
+                  </div>
+
+                  <ChannelIcons channels={channels} label="Supplier Channels" />
+                </TrayCard>
+              );
+            })}
+
+            <TrayCard
+              footer={
+                <>
+                  <span className="font-mono text-caption-1-regular tabular-nums">Daily at 06:00 Dubai</span>
+                  <Link
+                    href="/stock"
+                    className="inline-flex items-center gap-1 text-body-2-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                  >
+                    View stock
+                    <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+                  </Link>
+                </>
+              }
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h3 className="flex items-center gap-2 text-headline-medium text-text-primary">
+                    <RiRepeatLine className="size-4 text-foreground-icon-secondary" aria-hidden />
+                    Morning Stock Watch
+                  </h3>
+                  <p className="text-body-2-regular text-text-secondary">Checks tracked items and proposes restocks before stockouts.</p>
+                </div>
+                <ReviewBadge tone={lowItems.length > 0 ? "attention" : "success"}>
+                  {lowItems.length > 0 ? `${lowItems.length} low` : "Healthy"}
+                </ReviewBadge>
               </div>
-            ))}
+              <div className="flex flex-col">
+                <StatRow first label="Tracked items" value={stocked.length} />
+                <StatRow label="Below reorder" value={lowItems.length} dot={lowItems.length > 0 ? "attention" : "success"} />
+              </div>
+            </TrayCard>
           </div>
+        </Section>
+
+        {/* Stock watch + Spend summary */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <TrayCard
+            className="lg:col-span-2"
+            footer={
+              <>
+                <span className="text-caption-1-regular">Showing top {watch.length} tracked items</span>
+                <Link
+                  href="/stock"
+                  className="inline-flex items-center gap-1 text-body-2-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                >
+                  All stock items
+                  <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+                </Link>
+              </>
+            }
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-headline-medium text-text-primary">Stock Watch</h2>
+              {lowItems.length > 0 ? <ReviewBadge>{lowItems.length} below reorder</ReviewBadge> : null}
+            </div>
+            <div className="flex flex-col divide-y divide-separator-border">
+              {watch.map((item) => (
+                <div key={item.id} className="py-2.5 first:pt-0 last:pb-0">
+                  <StockBar item={item} />
+                </div>
+              ))}
+            </div>
+          </TrayCard>
+
           <SpendCard state={state} />
-        </Column>
+        </div>
       </div>
     </AppShell>
   );
 }
 
-/** The board-level line: how many are open, the worst state, and what Zeke did without being asked. */
-function StatusStrip({ status }: { status: StatusLine }) {
+function StatusInline({ status }: { status: StatusLine }) {
   const Icon = status.tone === "at-risk" ? RiAlertLine : status.tone === "needs-you" ? RiTimeLine : RiCheckboxCircleLine;
   return (
-    <div
-      role="status"
-      className="flex w-full max-w-160 flex-col gap-1 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-3 text-start"
-    >
-      <span
+    <p role="status" className="flex flex-wrap items-center gap-1.5 text-body-2-regular text-text-secondary">
+      <Icon
         className={
           status.tone === "at-risk"
-            ? "flex items-center gap-2 text-body-semibold text-text-error-primary"
+            ? "size-4 shrink-0 text-text-error-primary"
             : status.tone === "needs-you"
-              ? "flex items-center gap-2 text-body-semibold text-accent-700"
-              : "flex items-center gap-2 text-body-semibold text-state-success-text"
+              ? "size-4 shrink-0 text-accent-700"
+              : "size-4 shrink-0 text-state-success-mark"
         }
-      >
-        <Icon className="size-4.5 shrink-0" aria-hidden />
-        {status.headline}
-      </span>
-      <span className="text-body-2-regular text-text-secondary">{status.detail ?? "Nothing new from Zeke today. Stock is checked every morning at 06:00."}</span>
-    </div>
-  );
-}
-
-function WorkLine({ state, restock: r }: { state: ZekeState; restock: Restock }) {
-  const risk = purchaseRisk(state, r);
-  if (risk.atRisk) {
-    return (
-      <span className="flex items-start gap-1.5 text-body-2-medium text-text-error-primary">
-        <RiAlertLine className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        {risk.reasons[0]}
-      </span>
-    );
-  }
-  return (
-    <span className="text-body-2-regular text-text-secondary">
-      {r.status === "approved" ? (r.shortlist ? "Asking suppliers now" : "Finding suppliers") : `${r.quotes.length} of ${r.supplierIds.length} replied`}
-    </span>
+        aria-hidden
+      />
+      <span>{status.detail ?? status.headline}</span>
+    </p>
   );
 }
 
@@ -179,110 +276,151 @@ function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
         unit={item.unit}
         quantity={r.quantity}
         supplierCount={r.supplierIds.length}
-        estimate={`About AED ${formatMoney(r.estimate)} incl. VAT`}
+        estimate={`AED ${formatMoney(r.estimate)} incl. VAT`}
       />,
     );
   }
   if (r.status === "po-review" && r.po) {
     const total = poTotals(r.po, state.company.vatRate).total;
+    const winner = supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId;
     cards.push(
-      <LinkCard
+      <TrayCard
         key={`${r.id}-po`}
-        href={`/conversations/${r.id}`}
-        tag={`Purchase order · ${r.po.number}`}
-        title={`Send ${r.po.quantity} ${item?.name ?? ""} to ${supplierById(state, r.po.supplierId)?.name} for AED ${formatMoney(total)} incl. VAT?`}
-        body={`Best of ${r.quotes.length} quotes, sources attached. ${r.po.deliverBy}.${r.po.status === "held" ? " You held it." : ""}`}
-        cta="Review the PO"
         attention
-      />,
+        footer={
+          <>
+            <span className="font-mono text-caption-1-regular tabular-nums">{r.po.number}</span>
+            <Link
+              href={`/conversations/${r.id}`}
+              className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              Review PO
+              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            </Link>
+          </>
+        }
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="truncate text-headline-medium text-text-primary">{item?.name ?? r.itemId}</h3>
+            <p className="text-body-2-regular text-text-secondary">
+              Award to {winner} (best of {r.quotes.length} {r.quotes.length === 1 ? "quote" : "quotes"}).
+            </p>
+          </div>
+          <ReviewBadge>{r.po.status === "held" ? "Held" : "PO Ready"}</ReviewBadge>
+        </div>
+        <div className="flex flex-col">
+          <StatRow first label="Total incl. VAT" value={`AED ${formatMoney(total)}`} dot="attention" />
+          <StatRow label="Quantity" value={`${r.po.quantity} ${item?.unit ?? "units"}`} />
+          <StatRow label="Deliver by" value={r.po.deliverBy} />
+        </div>
+      </TrayCard>,
     );
   }
   if (r.status === "blocked" && r.block) {
     cards.push(
-      <LinkCard
+      <TrayCard
         key={`${r.id}-blocked`}
-        href={`/conversations/${r.id}`}
-        tag={`Blocked · ${item?.name ?? r.itemId}`}
-        title={`Best quote is AED ${formatMoney(r.block.total)}, over your AED ${formatMoney(state.company.orderLimit)} limit. How should Zeke continue?`}
-        cta="Choose"
-      />,
+        attention
+        footer={
+          <>
+            <span className="text-caption-1-regular text-text-error-primary">Over spend cap</span>
+            <Link
+              href={`/conversations/${r.id}`}
+              className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              Choose how to proceed
+              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            </Link>
+          </>
+        }
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="truncate text-headline-medium text-text-primary">{item?.name ?? r.itemId}</h3>
+            <p className="text-body-2-regular text-text-secondary">Best quote exceeds your per-order spend limit.</p>
+          </div>
+          <ReviewBadge>Blocked</ReviewBadge>
+        </div>
+        <div className="flex flex-col">
+          <StatRow first label="Best quote" value={`AED ${formatMoney(r.block.total)}`} dot="attention" />
+          <StatRow label="Order limit" value={`AED ${formatMoney(state.company.orderLimit)}`} />
+        </div>
+      </TrayCard>,
     );
   }
   for (const q of openQuestions(r)) {
     cards.push(
-      <LinkCard key={q.id} href={`/conversations/${r.id}`} tag={`Question · ${item?.name ?? r.itemId}`} title={q.text} cta="Answer" />,
+      <TrayCard
+        key={q.id}
+        attention
+        footer={
+          <>
+            <span className="text-caption-1-regular">Waiting on your answer</span>
+            <Link
+              href={`/conversations/${r.id}`}
+              className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              Answer
+              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            </Link>
+          </>
+        }
+      >
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="truncate text-headline-medium text-text-primary">{item?.name ?? r.itemId}</h3>
+          <ReviewBadge>Question</ReviewBadge>
+        </div>
+        <p className="text-body-regular text-text-secondary">{q.text}</p>
+      </TrayCard>,
     );
   }
   return cards;
-}
-
-function LinkCard({ href, tag, title, body, cta, attention }: { href: string; tag: string; title: string; body?: string; cta: string; attention?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={
-        attention
-          ? "group flex flex-col gap-2.5 rounded-3xl border border-accent-200 bg-background-primary-default p-4.5 outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-          : "group flex flex-col gap-2.5 rounded-3xl border border-border-button-default bg-background-primary-default p-4.5 outline-none hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-      }
-    >
-      <span className={attention ? "font-mono text-caption-1-medium uppercase text-accent-700" : "font-mono text-caption-1-medium uppercase text-text-secondary"}>{tag}</span>
-      <span className="text-title-3-medium">{title}</span>
-      {body ? <span className="text-body-regular text-text-secondary">{body}</span> : null}
-      <span className={attention ? "flex items-center gap-1.5 text-body-medium text-accent-700" : "flex items-center gap-1.5 text-body-medium text-text-primary"}>
-        {cta}
-        <RiArrowRightLine className="size-4 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100" aria-hidden />
-      </span>
-    </Link>
-  );
 }
 
 function SpendCard({ state }: { state: ZekeState }) {
   const sent = state.restocks.filter((r) => r.po?.status === "sent");
   const total = sent.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
   return (
-    <div className="flex flex-col gap-2 rounded-3xl border border-border-button-default bg-background-primary-default p-4.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-body-medium">Sent through Zeke</span>
-        <span className="font-mono text-title-2-regular">AED {formatMoney(total)}</span>
+    <TrayCard
+      footer={
+        <>
+          <span className="text-caption-1-regular">Guardrail enforced in code</span>
+          <Link
+            href="/audit"
+            className="inline-flex items-center gap-1 text-body-2-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            Audit log
+            <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+          </Link>
+        </>
+      }
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-headline-medium text-text-primary">Spend &amp; Guardrails</h2>
+          <p className="text-body-2-regular text-text-secondary">Approved purchase orders sent by Zeke.</p>
+        </div>
+        <ReviewBadge tone="success">Active</ReviewBadge>
       </div>
-      <span className="text-body-2-regular text-text-secondary">
-        {sent.length} purchase {sent.length === 1 ? "order" : "orders"} · limit AED {formatMoney(state.company.orderLimit)} per order
-      </span>
-    </div>
+      <div className="flex flex-col">
+        <StatRow first label="Sent through Zeke" value={`AED ${formatMoney(total)}`} dot="success" />
+        <StatRow label="Purchase orders" value={sent.length} />
+        <StatRow label="Per-order limit" value={`AED ${formatMoney(state.company.orderLimit)}`} />
+      </div>
+    </TrayCard>
   );
 }
 
-function Column({ title, count, attention, action, children }: { title: string; count?: number; attention?: boolean; action?: ReactNode; children: ReactNode }) {
+function Section({ title, badge, action, children }: { title: string; badge?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-body-semibold">
-        {attention ? <span className="size-2 rounded-full bg-accent-500" aria-hidden /> : null}
-        {title}
-        {count !== undefined ? <span className="font-mono font-medium text-accent-700">{count}</span> : null}
-        {action ? <span className="ms-auto font-normal">{action}</span> : null}
-      </h2>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h2 className="text-headline-semibold text-text-primary">{title}</h2>
+        {badge}
+        {action ? <span className="ms-auto">{action}</span> : null}
+      </div>
       {children}
     </section>
-  );
-}
-
-function WorkRow({ icon, title, divided, href, children }: { icon: ReactNode; title: string; divided?: boolean; href?: string; children: ReactNode }) {
-  const className = divided ? "flex items-start gap-3 border-t border-separator-border px-4.5 py-4" : "flex items-start gap-3 px-4.5 py-4";
-  const body = (
-    <>
-      <span className="flex size-8.5 shrink-0 items-center justify-center rounded-xl bg-background-secondary-default text-foreground-icon-primary">{icon}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <span className="text-headline-medium">{title}</span>
-        {children}
-      </div>
-    </>
-  );
-  return href ? (
-    <Link href={href} className={`${className} outline-none hover:bg-background-primary-hover focus-visible:bg-background-primary-hover`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={className}>{body}</div>
   );
 }

@@ -4,6 +4,7 @@ import { RiCheckLine } from "@remixicon/react";
 import { useState, useTransition } from "react";
 import { approveRestock, skipRestock } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
+import { ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
 
 interface ProposalCardProps {
   restockId: string;
@@ -16,54 +17,77 @@ interface ProposalCardProps {
   estimate: string;
 }
 
-/** A restock proposal answered right on Home. Asking for quotes spends nothing; the PO still waits for its own review. */
+/** A restock proposal answered right on Overview. Asking for quotes spends nothing; the PO still waits for its own review. */
 export function ProposalCard(p: ProposalCardProps) {
   const [pending, start] = useTransition();
+  const [busyAction, setBusyAction] = useState<"approve" | "skip" | null>(null);
   const [done, setDone] = useState<string>();
   const [error, setError] = useState<string>();
 
   function act(kind: "approve" | "skip") {
     setError(undefined);
+    setBusyAction(kind);
     start(async () => {
       try {
         const result = kind === "approve" ? await approveRestock(p.restockId) : await skipRestock(p.restockId);
-        if (!result.ok) setError(result.error);
-        setDone(kind === "approve" ? "Zeke is asking suppliers now." : "Skipped. Nothing was sent.");
+        if (!result.ok) {
+          setError(result.error ?? "Action failed. Try again.");
+        } else {
+          setDone(kind === "approve" ? "Approved — Zeke is preparing the shortlist." : "Skipped. Nothing was sent.");
+        }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "That didn't work. Try again.");
+        setError(e instanceof Error ? e.message : "Could not save your decision. Try again.");
+      } finally {
+        setBusyAction(null);
       }
     });
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-3xl border border-accent-200 bg-background-primary-default p-4.5">
-      <span className="font-mono text-caption-1-medium uppercase text-accent-700">Restock proposal · {p.itemName}</span>
-      <p className="text-title-3-medium">
-        Down to {p.onHand} {p.unit}, reorder point is {p.reorderPoint}. Ask your {p.supplierCount} suppliers for {p.quantity} {p.unit}?
-      </p>
-      {done ? (
-        <p className="flex items-center gap-2 text-body-medium text-state-success-text" role="status">
-          <RiCheckLine className="size-4.5 text-state-success-mark" aria-hidden />
-          {done}
-        </p>
-      ) : (
-        <>
-          <p className="text-body-regular text-text-secondary">{p.estimate}. Asking costs nothing. You approve the PO later.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={pending} onClick={() => act("approve")}>
-              Ask for quotes
-            </Button>
-            <Button variant="secondary" disabled={pending} onClick={() => act("skip")}>
-              Skip this time
-            </Button>
-          </div>
-        </>
-      )}
+    <TrayCard
+      attention={!done}
+      footer={
+        done ? (
+          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status" aria-live="polite">
+            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          <>
+            <span className="text-caption-1-regular text-text-secondary">Asking costs nothing · PO waits for approval</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="small" disabled={pending} onClick={() => act("skip")}>
+                {busyAction === "skip" ? "Skipping…" : "Skip"}
+              </Button>
+              <Button size="small" disabled={pending} onClick={() => act("approve")}>
+                {busyAction === "approve" ? "Approving…" : "Ask for quotes"}
+              </Button>
+            </div>
+          </>
+        )
+      }
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="truncate text-headline-medium text-text-primary">{p.itemName}</h3>
+          <p className="text-body-2-regular text-text-secondary">
+            Restock {p.quantity} {p.unit} from {p.supplierCount} {p.supplierCount === 1 ? "supplier" : "suppliers"}.
+          </p>
+        </div>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Handled" : "To Review"}</ReviewBadge>
+      </div>
+
+      <div className="flex flex-col">
+        <StatRow first label="On hand" value={`${p.onHand} ${p.unit}`} dot="attention" />
+        <StatRow label="Reorder point" value={`${p.reorderPoint} ${p.unit}`} />
+        <StatRow label="Est. total" value={p.estimate} />
+      </div>
+
       {error ? (
         <p role="alert" className="text-body-2-regular text-text-error-primary">
           {error}
         </p>
       ) : null}
-    </div>
+    </TrayCard>
   );
 }
