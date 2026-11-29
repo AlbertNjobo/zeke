@@ -41,6 +41,8 @@ export async function POST(request: Request) {
   }
   const raw = await request.text(); // raw body is required for signature verification
   if (!verifyWhatsappSignature(raw, request.headers.get("x-hub-signature-256"), secret)) {
+    // Usually WHATSAPP_APP_SECRET doesn't match App settings → Basic → App secret.
+    console.warn(`[zeke] rejected inbound WhatsApp: invalid X-Hub-Signature-256 (${request.headers.get("x-hub-signature-256") ? "signature present" : "no signature header"})`);
     return new Response("Invalid signature", { status: 401 });
   }
 
