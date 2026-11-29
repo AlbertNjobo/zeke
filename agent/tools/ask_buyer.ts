@@ -18,10 +18,11 @@ export default defineTool({
       const r = restockById(state, restockId);
       if (!r) throw new Error(`No restock "${restockId}".`);
       const at = nowIso();
-      r.questions.push({ id: newId("q"), text: question, options, askedAt: at });
+      const questionId = newId("q");
+      r.questions.push({ id: questionId, text: question, options, askedAt: at });
       r.timeline.push({ at, text: `Asked you: ${question}` });
       appendAudit(state, { actor: "zeke", action: "Asked buyer", detail: question, restockId });
-      return { asked: true, next: "Wait for the buyer's answer in an [App] message." };
+      return { asked: true, questionId, restockId, question, options, next: "Wait for the buyer's answer in an [App] message." };
     });
   },
 });

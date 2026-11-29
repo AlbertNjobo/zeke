@@ -48,7 +48,16 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { InlineRequestForm, SavedRequestCard, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
+import {
+  InlinePoCard,
+  InlineQuestionCard,
+  InlineRequestForm,
+  InlineRestockProposalCard,
+  InlineShortlistCard,
+  SavedRequestCard,
+  type ClarifyDraftInput,
+} from "@/components/zeke/chat-request-card";
+import type { Channel } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 export type AgentAnswer = {
@@ -80,18 +89,101 @@ export function AgentMessage({
   readonly isLatest?: boolean;
   readonly onSendText?: (text: string) => void | Promise<void>;
 }) {
-  const clarifyPart =
+  const toolParts =
     message.role === "assistant"
-      ? [...message.parts]
-          .reverse()
-          .find((p): p is EveToolPart => p.type === "tool" && p.name === "clarify_or_structure_request" && p.output !== undefined)
-      : undefined;
-  const clarifyOutput = clarifyPart?.output as
-    | { saved?: boolean; missing?: string[]; restockId?: string; request?: ClarifyDraftInput }
-    | undefined;
-  const showInlineForm =
-    Boolean(isLatest && onSendText && clarifyOutput && clarifyOutput.saved === false && (clarifyOutput.missing?.length ?? 0) > 0);
-  const showSavedCard = Boolean(clarifyOutput?.saved === true && clarifyOutput.restockId);
+      ? message.parts.filter((p): p is EveToolPart => p.type === "tool" && p.output !== undefined)
+      : [];
+
+  const interactiveCards = toolParts.flatMap((p) => {
+    if (p.name === "clarify_or_structure_request") {
+      const out = p.output as { saved?: boolean; missing?: string[]; restockId?: string; request?: ClarifyDraftInput };
+      if (isLatest && onSendText && out.saved === false && (out.missing?.length ?? 0) > 0) {
+        return [
+          <InlineRequestForm
+            key={`clarify-${p.callId}`}
+            draft={p.input as ClarifyDraftInput | undefined}
+            onSubmit={onSendText}
+          />,
+        ];
+      }
+      if (out.saved === true && out.restockId) {
+        return [<SavedRequestCard key={`saved-${p.callId}`} restockId={out.restockId} request={out.request} />];
+      }
+    }
+    if (p.name === "ask_buyer" && isLatest) {
+      const inp = p.input as { restockId?: string; question?: string; options?: string[] } | undefined;
+      const out = p.output as { questionId?: string; restockId?: string; question?: string; options?: string[] };
+      const question = out.question ?? inp?.question;
+      const options = out.options ?? inp?.options ?? [];
+      if (question && options.length > 0) {
+        return [
+          <InlineQuestionCard
+            key={`ask-${p.callId}`}
+            restockId={out.restockId ?? inp?.restockId}
+            questionId={out.questionId}
+            question={question}
+            options={options}
+            onSendText={onSendText}
+          />,
+        ];
+      }
+    }
+    if (p.name === "propose_restock" && isLatest) {
+      const out = p.output as {
+        restockId?: string;
+        status?: string;
+        quantity?: number;
+        estimateInclVat?: string;
+        suppliers?: string[];
+      };
+      if (out.restockId && out.status === "proposed") {
+        return [
+          <InlineRestockProposalCard
+            key={`restock-${p.callId}`}
+            restockId={out.restockId}
+            quantity={out.quantity}
+            estimateInclVat={out.estimateInclVat}
+            suppliers={out.suppliers}
+          />,
+        ];
+      }
+    }
+    if (p.name === "propose_shortlist" && isLatest) {
+      const out = p.output as {
+        restockId?: string;
+        entries?: Array<{ supplier?: string; channel?: Channel; isNew?: boolean }>;
+      };
+      if (out.restockId && out.entries?.length) {
+        return [<InlineShortlistCard key={`shortlist-${p.callId}`} restockId={out.restockId} entries={out.entries} />];
+      }
+    }
+    if (p.name === "draft_po" && isLatest) {
+      const inp = p.input as { restockId?: string } | undefined;
+      const out = p.output as {
+        poNumber?: string;
+        supplier?: string;
+        totalInclVat?: string | number;
+        blocked?: boolean;
+        limit?: number;
+        largestQuantityUnderLimit?: number;
+      };
+      if (inp?.restockId && (out.poNumber || out.blocked)) {
+        return [
+          <InlinePoCard
+            key={`po-${p.callId}`}
+            restockId={inp.restockId}
+            poNumber={out.poNumber}
+            supplier={out.supplier}
+            totalInclVat={out.totalInclVat}
+            blocked={out.blocked}
+            limit={out.limit}
+            largestQuantityUnderLimit={out.largestQuantityUnderLimit}
+          />,
+        ];
+      }
+    }
+    return [];
+  });
 
   return (
     <Message
@@ -106,16 +198,7 @@ export function AgentMessage({
             <AgentMessagePart asks={asks} key={partKey(block, index)} part={block} />
           ),
         )}
-        {showInlineForm && onSendText ? (
-          <InlineRequestForm
-            key={clarifyPart?.callId}
-            draft={clarifyPart?.input as ClarifyDraftInput | undefined}
-            onSubmit={onSendText}
-          />
-        ) : null}
-        {showSavedCard && clarifyOutput?.restockId ? (
-          <SavedRequestCard restockId={clarifyOutput.restockId} request={clarifyOutput.request} />
-        ) : null}
+        {interactiveCards}
       </MessageContent>
     </Message>
   );

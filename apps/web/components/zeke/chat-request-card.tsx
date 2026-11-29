@@ -3,14 +3,25 @@
 import { parseDate, type CalendarDate } from "@internationalized/date";
 import { RiArrowRightLine, RiCheckLine } from "@remixicon/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import {
+  answerQuestion,
+  approvePo,
+  approveRestock,
+  approveShortlist,
+  holdPo,
+  rejectShortlist,
+  resolveBlock,
+  skipRestock,
+} from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { Input } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
+import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
-import { formatMoney } from "@/lib/zeke/views";
+import { formatMoney, type Channel } from "@/lib/zeke/views";
 
 export interface ClarifyDraftInput {
   need?: string;
@@ -250,20 +261,43 @@ export function SavedRequestCard({
   restockId: string;
   request?: ClarifyDraftInput;
 }) {
+  const [pending, start] = useTransition();
+  const [done, setDone] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  function handleConfirm() {
+    setError(undefined);
+    start(async () => {
+      const res = await approveRestock(restockId);
+      if (!res.ok) setError(res.error ?? "Could not confirm request.");
+      else setDone("Confirmed — Zeke is building the supplier shortlist.");
+    });
+  }
+
   return (
     <TrayCard
       className="mt-3"
+      attention={!done}
       footer={
-        <>
-          <span className="text-caption-1-regular text-text-secondary">Saved as draft — awaiting your confirmation</span>
-          <Link
-            href={`/conversations/${restockId}`}
-            className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-          >
-            Review &amp; confirm
-            <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-          </Link>
-        </>
+        done ? (
+          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          <>
+            <Link
+              href={`/conversations/${restockId}`}
+              className="inline-flex items-center gap-1 text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              Edit in purchase view
+              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            </Link>
+            <Button size="small" disabled={pending} onClick={handleConfirm}>
+              {pending ? "Confirming…" : "Confirm & find suppliers"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="flex items-start justify-between gap-2">
@@ -271,7 +305,7 @@ export function SavedRequestCard({
           <h3 className="truncate text-headline-medium text-text-primary">{request?.need ?? "Purchase request"}</h3>
           {request?.spec ? <p className="text-body-2-regular text-text-secondary">{request.spec}</p> : null}
         </div>
-        <ReviewBadge tone="success">Saved</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Confirmed" : "To Confirm"}</ReviewBadge>
       </div>
       <div className="flex flex-col">
         {request?.quantity && request?.unit ? (
@@ -284,6 +318,411 @@ export function SavedRequestCard({
           <StatRow label="Budget" value={`${request.currency ?? "AED"} ${formatMoney(request.budget)}`} />
         ) : null}
       </div>
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
+    </TrayCard>
+  );
+}
+
+/** Interactive multiple-choice + custom answer card for ask_buyer tool calls. */
+export function InlineQuestionCard({
+  restockId,
+  questionId,
+  question,
+  options,
+  onSendText,
+}: {
+  restockId?: string;
+  questionId?: string;
+  question: string;
+  options: string[];
+  onSendText?: (text: string) => void | Promise<void>;
+}) {
+  const [pending, start] = useTransition();
+  const [custom, setCustom] = useState("");
+  const [answered, setAnswered] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  function pick(choice: string) {
+    const clean = choice.trim();
+    if (!clean) return;
+    setError(undefined);
+    start(async () => {
+      if (restockId && questionId) {
+        const res = await answerQuestion(restockId, questionId, clean);
+        if (!res.ok) {
+          setError(res.error ?? "Could not send your answer.");
+          return;
+        }
+        setAnswered(clean);
+      } else if (onSendText) {
+        await onSendText(clean);
+        setAnswered(clean);
+      }
+    });
+  }
+
+  return (
+    <TrayCard className="mt-3" attention={!answered}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-headline-medium text-text-primary">{question}</h3>
+        <ReviewBadge tone={answered ? "success" : "attention"}>{answered ? "Answered" : "Question"}</ReviewBadge>
+      </div>
+
+      {answered ? (
+        <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+          <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+          Selected: {answered}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={opt}
+                type="button"
+                size="small"
+                variant={idx === 0 ? "primary" : "secondary"}
+                disabled={pending}
+                onClick={() => pick(opt)}
+              >
+                {opt}
+              </Button>
+            ))}
+          </div>
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              pick(custom);
+            }}
+          >
+            <div className="flex-1">
+              <Input
+                name="customAnswer"
+                autoComplete="off"
+                aria-label="Or type your own answer"
+                placeholder="Or type another answer…"
+                value={custom}
+                onChange={setCustom}
+              />
+            </div>
+            <Button type="submit" size="small" variant="secondary" disabled={pending || !custom.trim()}>
+              {pending ? "Sending…" : "Send"}
+            </Button>
+          </form>
+        </div>
+      )}
+
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
+    </TrayCard>
+  );
+}
+
+/** Interactive Approve / Skip card for propose_restock tool calls. */
+export function InlineRestockProposalCard({
+  restockId,
+  quantity,
+  estimateInclVat,
+  suppliers,
+}: {
+  restockId: string;
+  quantity?: number;
+  estimateInclVat?: string;
+  suppliers?: string[];
+}) {
+  const [pending, start] = useTransition();
+  const [done, setDone] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  function act(kind: "approve" | "skip") {
+    setError(undefined);
+    start(async () => {
+      const res = kind === "approve" ? await approveRestock(restockId) : await skipRestock(restockId);
+      if (!res.ok) setError(res.error ?? "Action failed.");
+      else setDone(kind === "approve" ? "Approved — Zeke is preparing the shortlist." : "Skipped. Nothing was sent.");
+    });
+  }
+
+  return (
+    <TrayCard
+      className="mt-3"
+      attention={!done}
+      footer={
+        done ? (
+          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          <>
+            <Link
+              href={`/conversations/${restockId}`}
+              className="text-body-2-medium text-text-secondary hover:text-text-primary"
+            >
+              Open purchase
+            </Link>
+            <div className="flex items-center gap-2">
+              <Button size="small" variant="secondary" disabled={pending} onClick={() => act("skip")}>
+                Skip
+              </Button>
+              <Button size="small" disabled={pending} onClick={() => act("approve")}>
+                {pending ? "Working…" : "Approve & ask for quotes"}
+              </Button>
+            </div>
+          </>
+        )
+      }
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-headline-medium text-text-primary">Restock proposal</h3>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : "To Review"}</ReviewBadge>
+      </div>
+      <div className="flex flex-col">
+        {quantity ? <StatRow first label="Quantity" value={quantity} /> : null}
+        {estimateInclVat ? <StatRow label="Est. total" value={estimateInclVat} /> : null}
+        {suppliers?.length ? <StatRow label="Suppliers" value={suppliers.length} /> : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
+    </TrayCard>
+  );
+}
+
+/** Interactive Approve / Reject card for propose_shortlist tool calls. */
+export function InlineShortlistCard({
+  restockId,
+  entries,
+}: {
+  restockId: string;
+  entries: Array<{ supplier?: string; channel?: Channel; isNew?: boolean }>;
+}) {
+  const [pending, start] = useTransition();
+  const [done, setDone] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  function act(kind: "approve" | "reject") {
+    setError(undefined);
+    start(async () => {
+      const res = kind === "approve" ? await approveShortlist(restockId) : await rejectShortlist(restockId);
+      if (!res.ok) setError(res.error ?? "Action failed.");
+      else setDone(kind === "approve" ? "Shortlist approved — Zeke is sending RFQs." : "Shortlist rejected. Nothing sent.");
+    });
+  }
+
+  return (
+    <TrayCard
+      className="mt-3"
+      attention={!done}
+      footer={
+        done ? (
+          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          <>
+            <Link
+              href={`/conversations/${restockId}`}
+              className="text-body-2-medium text-text-secondary hover:text-text-primary"
+            >
+              Inspect RFQ copy
+            </Link>
+            <div className="flex items-center gap-2">
+              <Button size="small" variant="secondary" disabled={pending} onClick={() => act("reject")}>
+                Reject
+              </Button>
+              <Button size="small" disabled={pending} onClick={() => act("approve")}>
+                {pending ? "Approving…" : "Approve & send RFQs"}
+              </Button>
+            </div>
+          </>
+        )
+      }
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-headline-medium text-text-primary">Supplier shortlist</h3>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : `${entries.length} suppliers`}</ReviewBadge>
+      </div>
+      <ul className="flex flex-col divide-y divide-separator-border">
+        {entries.map((e, i) => {
+          const Icon = e.channel ? channelIcon[e.channel] : null;
+          return (
+            <li key={`${e.supplier ?? i}`} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+              <span className="flex min-w-0 items-center gap-2 text-body-2-medium text-text-primary">
+                <span className="truncate">{e.supplier ?? "Supplier"}</span>
+                {e.isNew ? <ReviewBadge>New</ReviewBadge> : null}
+              </span>
+              {e.channel && Icon ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-caption-1-regular text-text-secondary">
+                  <Icon className="size-3.5" aria-hidden />
+                  {channelLabel[e.channel]}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
+    </TrayCard>
+  );
+}
+
+/** Interactive PO approval or over-limit resolution card for draft_po tool calls. */
+export function InlinePoCard({
+  restockId,
+  poNumber,
+  supplier,
+  totalInclVat,
+  blocked,
+  limit,
+  largestQuantityUnderLimit,
+}: {
+  restockId: string;
+  poNumber?: string;
+  supplier?: string;
+  totalInclVat?: string | number;
+  blocked?: boolean;
+  limit?: number;
+  largestQuantityUnderLimit?: number;
+}) {
+  const [pending, start] = useTransition();
+  const [done, setDone] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  function handlePo(kind: "approve" | "hold") {
+    setError(undefined);
+    start(async () => {
+      const res = kind === "approve" ? await approvePo(restockId) : await holdPo(restockId);
+      if (!res.ok) setError(res.error ?? "Action failed.");
+      else setDone(kind === "approve" ? `${poNumber ?? "PO"} approved — Zeke is sending it.` : "PO held. Nothing sent.");
+    });
+  }
+
+  function handleBlockChoice(choice: string) {
+    setError(undefined);
+    start(async () => {
+      const res = await resolveBlock(restockId, choice);
+      if (!res.ok) setError(res.error ?? "Action failed.");
+      else setDone(`Choice sent: ${choice}`);
+    });
+  }
+
+  if (blocked) {
+    const choices = [
+      largestQuantityUnderLimit ? `Cut quantity to ${largestQuantityUnderLimit} to stay under limit` : "Cut quantity to fit limit",
+      "Ask the owner to approve this order",
+      "Ask more suppliers for quotes",
+    ];
+    return (
+      <TrayCard className="mt-3" attention={!done}>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-headline-medium text-text-primary">Order exceeds spend cap</h3>
+          <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Resolved" : "Blocked"}</ReviewBadge>
+        </div>
+        <div className="flex flex-col">
+          {totalInclVat !== undefined ? (
+            <StatRow
+              first
+              label="Best quote"
+              value={typeof totalInclVat === "number" ? `AED ${formatMoney(totalInclVat)}` : totalInclVat}
+              dot="attention"
+            />
+          ) : null}
+          {limit !== undefined ? <StatRow label="Order limit" value={`AED ${formatMoney(limit)}`} /> : null}
+        </div>
+        {done ? (
+          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {choices.map((c, idx) => (
+              <Button
+                key={c}
+                size="small"
+                variant={idx === 0 ? "primary" : "secondary"}
+                disabled={pending}
+                onClick={() => handleBlockChoice(c)}
+              >
+                {c}
+              </Button>
+            ))}
+          </div>
+        )}
+        {error ? (
+          <p role="alert" className="text-body-2-regular text-text-error-primary">
+            {error}
+          </p>
+        ) : null}
+      </TrayCard>
+    );
+  }
+
+  return (
+    <TrayCard
+      className="mt-3"
+      attention={!done}
+      footer={
+        done ? (
+          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          <>
+            <Link
+              href={`/conversations/${restockId}`}
+              className="text-body-2-medium text-text-secondary hover:text-text-primary"
+            >
+              Review full PO
+            </Link>
+            <div className="flex items-center gap-2">
+              <Button size="small" variant="secondary" disabled={pending} onClick={() => handlePo("hold")}>
+                Hold PO
+              </Button>
+              <Button size="small" disabled={pending} onClick={() => handlePo("approve")}>
+                {pending ? "Approving…" : "Approve & send PO"}
+              </Button>
+            </div>
+          </>
+        )
+      }
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-headline-medium text-text-primary">{poNumber ?? "Draft purchase order"}</h3>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : "PO Ready"}</ReviewBadge>
+      </div>
+      <div className="flex flex-col">
+        {supplier ? <StatRow first label="Supplier" value={supplier} /> : null}
+        {totalInclVat !== undefined ? (
+          <StatRow
+            label="Total incl. VAT"
+            value={typeof totalInclVat === "number" ? `AED ${formatMoney(totalInclVat)}` : totalInclVat}
+            dot="attention"
+          />
+        ) : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
     </TrayCard>
   );
 }
