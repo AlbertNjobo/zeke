@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/zeke/app-shell";
 import { channelIcon } from "@/components/zeke/channel";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
+import { SupplierEditor } from "@/components/zeke/supplier-editor";
 import { SupplierHistory } from "@/components/zeke/supplier-history";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
@@ -54,14 +55,17 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               {supplier.contact} · {supplier.categories}
             </span>
           </div>
-          <ul className="flex flex-wrap gap-2 md:ms-auto">
-            {contacts.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex h-8.5 items-center gap-1.5 rounded-full border border-border-button-default bg-background-primary-default px-3 text-body-2-regular">
-                <Icon className="size-3.5 text-foreground-icon-primary" aria-hidden />
-                <bdi dir="ltr">{label}</bdi>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-wrap items-center gap-2 md:ms-auto">
+            <ul className="flex flex-wrap gap-2">
+              {contacts.map(({ icon: Icon, label }) => (
+                <li key={label} className="flex h-8.5 items-center gap-1.5 rounded-full border border-border-button-default bg-background-primary-default px-3 text-body-2-regular">
+                  <Icon className="size-3.5 text-foreground-icon-primary" aria-hidden />
+                  <bdi dir="ltr">{label}</bdi>
+                </li>
+              ))}
+            </ul>
+            <SupplierEditor supplier={supplier} />
+          </div>
         </div>
 
         {onOpen.length > 0 ? (
@@ -113,7 +117,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               ].map(([label, value]) => (
                 <div key={label} className="flex flex-col gap-1 rounded-2xl border border-border-button-default bg-background-primary-default p-3.5">
                   <dt className="text-caption-1-regular text-text-secondary">{label}</dt>
-                  <dd className="font-mono text-title-2-regular">{value}</dd>
+                  <dd className="text-title-2-regular tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -122,7 +126,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               <div className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4.5">
                 <div className="flex items-baseline justify-between">
                   <span className="text-body-medium">Nitrile gloves (M), per box</span>
-                  <span className="font-mono text-headline-regular">16.20</span>
+                  <span className="text-headline-regular tabular-nums">16.20</span>
                 </div>
                 <div className="flex h-15 items-end gap-1.5" role="img" aria-label="Glove price over six months, from 14.80 to 16.20">
                   {GLOVE_PRICES.map((h, i) => (

@@ -172,6 +172,59 @@ export async function approveSupplier(supplierId: string) {
   refresh();
 }
 
+export interface SupplierUpdateInput {
+  name: string;
+  contact: string;
+  email: string;
+  phone: string;
+  preferredChannel: "email" | "whatsapp" | "phone";
+  categories: string;
+  notes: string[];
+}
+
+export async function updateSupplier(
+  supplierId: string,
+  input: SupplierUpdateInput,
+): Promise<{ ok: boolean; error?: string }> {
+  const name = input.name.trim();
+  const contact = input.contact.trim();
+  const email = input.email.trim();
+  const phone = input.phone.trim();
+  const categories = input.categories.trim();
+  if (!name) return { ok: false, error: "Supplier name is required." };
+  if (!email && !phone) return { ok: false, error: "Provide at least an email address or a phone number." };
+
+  const words = name.split(/\s+/).filter(Boolean);
+  const initials =
+    words.length >= 2
+      ? `${words[0]![0]}${words[1]![0]}`.toUpperCase()
+      : name.slice(0, 2).toUpperCase();
+
+  let found = false;
+  await updateState((s) => {
+    const supplier = supplierById(s, supplierId);
+    if (!supplier) return;
+    found = true;
+    supplier.name = name;
+    supplier.initials = initials;
+    supplier.contact = contact || supplier.contact;
+    supplier.email = email;
+    supplier.phone = phone;
+    supplier.preferredChannel = input.preferredChannel;
+    supplier.categories = categories || supplier.categories;
+    supplier.notes = input.notes.map((n) => n.trim()).filter(Boolean);
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated supplier",
+      detail: `${supplier.name} (${supplier.preferredChannel}, ${supplier.email || supplier.phone})`,
+      supplierId,
+    });
+  });
+  if (!found) return { ok: false, error: "Supplier not found." };
+  refresh();
+  return { ok: true };
+}
+
 export async function approveShortlist(restockId: string): Promise<TellResult> {
   const count = await updateState((s) => {
     const r = restockById(s, restockId);
