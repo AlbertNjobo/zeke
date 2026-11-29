@@ -33,6 +33,10 @@ credits. Skip them with `npm run eval -- --exclude-tag gemini` until then.
 
 ## Model and cost
 
-The agent runs on `google/gemini-3.8-flash` through the AI Gateway (paid path).
-A run that fails with `GatewayRateLimitError` or `MODEL_CALL_FAILED` is an
-infrastructure failure, not a behaviour regression: rerun the affected eval.
+The agent's model is `DEFAULT_MODEL` in `agent/lib/zeke/models.ts`. It is
+`tencent/hy4-flash` on the AI Gateway free tier for now (about 5 requests a
+minute), and switches to `google/gemini-3.8-flash` once the Gateway team has
+credits. On the free tier, runs often time out or hit rate limits the first
+time. A run that fails with `GatewayRateLimitError`, `MODEL_CALL_FAILED` or a
+timeout is an infrastructure failure, not a behaviour regression: rerun the
+affected eval before reading anything into it.

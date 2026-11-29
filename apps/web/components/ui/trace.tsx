@@ -81,12 +81,12 @@ function TraceDescription({ className, ...props }: React.ComponentProps<"span">)
 function TraceCollapsible({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof Collapsible>, "asChild" | "open"> &
+}: Omit<React.ComponentProps<typeof Collapsible>, "open" | "onOpenChange"> &
   (
     | { open?: undefined }
     | {
         open: boolean;
-        onOpenChange: NonNullable<React.ComponentProps<typeof Collapsible>["onOpenChange"]>;
+        onOpenChange: (open: boolean) => void;
       }
   )) {
   return (
@@ -102,12 +102,12 @@ function TraceCollapsibleTrigger({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof CollapsibleTrigger>, "asChild">) {
+}: React.ComponentProps<typeof CollapsibleTrigger>) {
   return (
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cx(
-        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left text-text-secondary transition-colors outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring has-[[data-status=error]]:text-text-error-primary",
+        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-start text-text-secondary transition-colors outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring has-[[data-status=error]]:text-text-error-primary",
         className,
       )}
       {...props}
@@ -124,17 +124,17 @@ function TraceCollapsibleContent({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof CollapsibleContent>, "asChild">) {
+}: React.ComponentProps<typeof CollapsibleContent>) {
   return (
     <CollapsibleContent
       data-slot="trace-collapsible-content"
-      className="min-w-0 overflow-hidden duration-200 [--radix-accordion-content-height:var(--radix-collapsible-content-height)] data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="min-w-0 overflow-hidden"
       {...props}
     >
       <div
         data-slot="trace-collapsible-content-inner"
         className={cx(
-          "mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-l pr-1 pl-4 leading-relaxed wrap-break-word text-text-secondary",
+          "mt-2 mb-1 ms-[calc(--spacing(2)-1px)] min-w-0 border-s border-separator-border pe-1 ps-4 leading-relaxed wrap-break-word text-text-secondary",
           className,
         )}
       >
