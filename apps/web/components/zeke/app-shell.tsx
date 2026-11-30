@@ -44,7 +44,7 @@ export async function AppShell({ children, zekeState, live = true, className }: 
         companyName={state.company.name}
         orderLimitLabel={`AED ${formatMoney(state.company.orderLimit)} cap`}
       />
-      <main id="main" className={cx("flex min-w-0 flex-1 flex-col", className)}>
+      <main id="main" className={cx("flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0", className)}>
         {children}
       </main>
       {live ? <LiveRefresh /> : null}
