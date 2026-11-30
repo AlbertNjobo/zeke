@@ -158,7 +158,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         status={statusChip}
         due={r.status === "sent" || r.status === "skipped" ? undefined : deadline}
       />
-      <div className="mx-auto grid w-full max-w-300 flex-1 items-start gap-6 px-5 pb-10 md:px-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mx-auto grid w-full max-w-300 flex-1 items-start gap-6 px-5 pb-10 md:px-7 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-4.5">
         {decision ? <ActionBanner text={bannerText(decision.kind)} href={`#decision-${decision.kind}`} /> : null}
         <EventLine>
@@ -171,7 +171,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
 
         {risk.atRisk ? (
           <Indented>
-            <div role="status" className="flex flex-col gap-1 rounded-3xl border border-border-error-default bg-background-primary-default px-4.5 py-3">
+            <div role="status" className="flex flex-col gap-1 rounded-xl border border-border-error-default bg-background-primary-default px-4.5 py-3">
               <span className="flex items-center gap-2 text-body-semibold text-text-error-primary">
                 <RiAlertLine className="size-4.5 shrink-0" aria-hidden />
                 At risk of missing {deadline}
@@ -186,7 +186,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.status === "proposed" && r.origin === "request" && r.request ? (
-          <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-xl border border-accent-200 bg-background-primary-default p-4">
             <span className="font-mono text-caption-1-medium uppercase text-accent-700">Request · needs you</span>
             <p className="text-headline-medium">Is this what you want Zeke to buy?</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body-2-regular">
@@ -248,7 +248,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.status === "proposed" && r.origin !== "request" ? (
-          <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-xl border border-accent-200 bg-background-primary-default p-4">
             <p className="text-headline-medium">
               Ask {r.supplierIds.length} supplier{r.supplierIds.length === 1 ? "" : "s"} for {r.quantity} {unit}, about AED {formatMoney(r.estimate)} incl. VAT?
             </p>
@@ -267,7 +267,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.status === "approved" && r.shortlist?.status === "proposed" ? (
-          <Indented id="decision-shortlist" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-shortlist" className="flex flex-col gap-3 rounded-xl border border-accent-200 bg-background-primary-default p-4">
             <span className="font-mono text-caption-1-medium uppercase text-accent-700">Shortlist · needs you</span>
             <p className="text-headline-medium">Who should Zeke ask for quotes?</p>
             <ul className="flex flex-col gap-3">
@@ -327,7 +327,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.rfqs.length > 0 ? (
-          <Indented className="flex flex-col gap-2.5 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-3.5">
+          <Indented className="flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-4.5 py-3.5">
             <div className="flex items-center gap-3">
               <span
                 className={
@@ -384,7 +384,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.inbound.length > 0 ? (
-          <Indented className="flex flex-col gap-2.5 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-3.5">
+          <Indented className="flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-4.5 py-3.5">
             <span className="text-body-medium">Supplier replies filed on this thread</span>
             <ul className="flex flex-col gap-2">
               {r.inbound.map((m) => (
@@ -452,7 +452,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ))}
 
         {r.status === "po-review" && r.po ? (
-          <Indented id="decision-po" className="flex flex-col gap-3.5 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-po" className="flex flex-col gap-3.5 rounded-xl border border-accent-200 bg-background-primary-default p-4">
             <span className="flex items-center gap-1.5 text-caption-1-medium text-accent-700">
               <RiSparkling2Line className="size-3.5" aria-hidden />
               Drafted by Zeke · winner and cap checked in code
@@ -568,8 +568,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         </details>
         </div>
 
-        <aside aria-label="Purchase details" className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-4 lg:grid-cols-1">
+        <aside aria-label="Purchase details" className="flex flex-col gap-4 xl:sticky xl:top-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-4.5 py-4 md:grid-cols-3 xl:grid-cols-1">
             <Fact label="What">
               <bdi dir="auto">{title}</bdi>
               {r.request?.spec && r.request.spec !== "No particular spec" ? (
@@ -583,7 +583,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               {r.po ? `AED ${formatMoney(poTotal)} incl. VAT` : r.estimate > 0 ? `About AED ${formatMoney(r.estimate)} incl. VAT` : "After quotes"}
             </Fact>
             <Fact label="Spend cap">AED {formatMoney(company.orderLimit)} per order</Fact>
-            <div className="col-span-2 flex flex-col gap-1 lg:col-span-1">
+            <div className="col-span-2 flex flex-col gap-1 md:col-span-3 xl:col-span-1">
               <dt className="text-caption-1-regular text-text-tertiary">Suppliers</dt>
               <dd className="flex flex-col gap-1">
                 {sideSuppliers.length ? (
@@ -638,7 +638,7 @@ function Blocked({
     <>
       <ZekeSays state="blocked">
         <p>I&apos;ve stopped here. {block.reason} Nothing has been sent.</p>
-        <div className="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-4">
+        <div className="flex flex-col gap-3 rounded-lg border border-border-button-default bg-background-primary-default p-4">
           <div className="flex justify-between text-body-2-regular text-text-secondary">
             <span>This order</span>
             <span>Your limit per order</span>

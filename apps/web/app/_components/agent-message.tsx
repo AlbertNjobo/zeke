@@ -475,7 +475,7 @@ function QuestionRequest({
 
   return (
     <Questionnaire
-      className="gap-4 rounded-2xl border border-border-button-default bg-background-primary-default p-4"
+      className="gap-4 rounded-lg border border-border-button-default bg-background-primary-default p-4"
       // Validation reads disabled answers as missing, so locking a submitted form in place would
       // flag it invalid. Remounting restores the answer from the response instead.
       key={disabled ? "locked" : "open"}
@@ -599,7 +599,7 @@ function SignInPrompt({ part }: { readonly part: EveInteractionPart }) {
     : part.request.prompt;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border-button-default bg-background-primary-default p-3">
+    <div className="space-y-3 rounded-lg border border-border-button-default bg-background-primary-default p-3">
       <div className="flex items-start gap-3">
         <span className={cx("mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full", tone)}>
           <Icon className="size-5" />
@@ -663,7 +663,7 @@ function InteractionActions({
   );
 
   return (
-    <div className="space-y-3 rounded-2xl border border-status-yellow-text/30 bg-background-primary-default p-3">
+    <div className="space-y-3 rounded-lg border border-status-yellow-text/30 bg-background-primary-default p-3">
       <p className="text-body-regular text-text-secondary">{interaction.request.prompt}</p>
       {answer ? (
         <p className="text-body-medium text-text-primary">

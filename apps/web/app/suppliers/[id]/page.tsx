@@ -71,7 +71,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         {onOpen.length > 0 ? (
           <section aria-label="On open purchases" className="flex flex-col gap-2">
             <h2 className="text-body-semibold">On open purchases</h2>
-            <ul className="overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
+            <ul className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
               {onOpen.map(({ restockId, item, lane }, i) => (
                 <li key={restockId} className={i > 0 ? "border-t border-separator-border" : undefined}>
                   <Link
@@ -98,7 +98,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         ) : null}
 
         {!supplier.approved ? (
-          <div className="flex flex-col gap-2 rounded-3xl border border-accent-200 bg-accent-50 p-4.5">
+          <div className="flex flex-col gap-2 rounded-xl border border-accent-200 bg-accent-50 p-4.5">
             <span className="text-body-semibold">New supplier · not approved</span>
             <span className="text-body-2-regular text-text-secondary">{supplier.vettingNote ?? "Check the source before letting Zeke contact them."}</span>
             <SupplierApproval supplierId={supplier.id} name={supplier.name} />
@@ -115,7 +115,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
                 ["On time", supplier.onTime],
                 ["Replies in", supplier.repliesIn],
               ].map(([label, value]) => (
-                <div key={label} className="flex flex-col gap-1 rounded-2xl border border-border-button-default bg-background-primary-default p-3.5">
+                <div key={label} className="flex flex-col gap-1 rounded-lg border border-border-button-default bg-background-primary-default p-3.5">
                   <dt className="text-caption-1-regular text-text-secondary">{label}</dt>
                   <dd className="text-title-2-regular tabular-nums">{value}</dd>
                 </div>
@@ -123,7 +123,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             </dl>
 
             {supplier.id === "gulf-medical" ? (
-              <div className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4.5">
+              <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4.5">
                 <div className="flex items-baseline justify-between">
                   <span className="text-body-medium">Nitrile gloves (M), per box</span>
                   <span className="text-headline-regular tabular-nums">16.20</span>
@@ -137,7 +137,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               </div>
             ) : null}
 
-            <div className="flex flex-col gap-2.5 rounded-3xl border border-accent-200 bg-accent-50 p-4.5">
+            <div className="flex flex-col gap-2.5 rounded-xl border border-accent-200 bg-accent-50 p-4.5">
               <div className="flex items-center gap-2.5">
                 <ZekeFace size={22} hole="var(--color-accent-50)" decorative />
                 <h2 className="text-body-semibold">What Zeke knows about them</h2>

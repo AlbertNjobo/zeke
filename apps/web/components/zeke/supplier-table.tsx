@@ -45,7 +45,7 @@ export function SupplierTable({ rows }: { rows: SupplierRowData[] }) {
   }, [rows, sort]);
 
   return (
-    <Table aria-label="Approved suppliers" size="sm" sortDescriptor={sort} onSortChange={setSort} containerClassName="rounded-3xl border border-border-button-default bg-background-primary-default">
+    <Table aria-label="Approved suppliers" size="sm" sortDescriptor={sort} onSortChange={setSort} containerClassName="rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
       <TableHeader>
         <Column id="name" isRowHeader allowsSorting>
           Supplier

@@ -51,7 +51,7 @@ export function EmailComposer({
   return (
     <form
       onSubmit={send}
-      className="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-4"
+      className="flex flex-col gap-3 rounded-lg border border-border-button-default bg-background-primary-default p-4"
     >
       <Textarea
         label={`Reply to ${supplierName} via ${channelName}`}

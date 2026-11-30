@@ -39,9 +39,9 @@ export function LiveScreenCard({ supplier, elapsed, line, title }: LiveScreenCar
   return (
     <Link
       href="/screen"
-      className="group flex flex-col gap-2.5 rounded-3xl border border-border-button-default bg-background-primary-default p-2.5 outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="group flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-2.5 outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
-      <Wallpaper className="h-36 rounded-2xl">
+      <Wallpaper className="h-36 rounded-lg">
         <span className="absolute left-3 top-2.5 flex items-center gap-1.5 font-mono text-caption-2-medium text-wallpaper-ink">
           <span className="size-1.5 rounded-full bg-accent-500" />
           LIVE

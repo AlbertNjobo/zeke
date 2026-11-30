@@ -47,14 +47,14 @@ export default function ScreenPage() {
             </span>
           </div>
 
-          <Wallpaper className="flex min-h-140 items-center justify-center rounded-3xl px-4 pb-24 pt-12">
+          <Wallpaper className="flex min-h-140 items-center justify-center rounded-xl px-4 pb-24 pt-12">
             <span className="absolute start-5 top-4 text-caption-1-regular tabular-nums text-wallpaper-ink">
               11:03 · SAMPLE CALL
             </span>
 
             <section
               aria-label="Sample call with Fresh Pack Co."
-              className="relative flex w-full max-w-230 flex-wrap overflow-hidden rounded-3xl bg-background-primary-default shadow-xl"
+              className="relative flex w-full max-w-230 flex-wrap overflow-hidden rounded-xl bg-background-primary-default shadow-xl"
               dir="auto"
             >
               <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-4.5 p-6">
@@ -79,7 +79,7 @@ export default function ScreenPage() {
                   ))}
                 </ol>
 
-                <p className="mt-auto flex items-center gap-2.5 rounded-2xl bg-background-secondary-default px-3.5 py-3 text-body-2-regular text-text-secondary">
+                <p className="mt-auto flex items-center gap-2.5 rounded-lg bg-background-secondary-default px-3.5 py-3 text-body-2-regular text-text-secondary">
                   <RiLockLine className="size-4 shrink-0 text-foreground-icon-primary" aria-hidden />
                   Zeke can ask for prices and dates. It can&apos;t agree to buy anything on a call.
                 </p>
@@ -117,7 +117,7 @@ export default function ScreenPage() {
               </div>
             </section>
 
-            <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-2.5 rounded-2xl bg-background-primary-default/70 px-3 py-2" aria-hidden>
+            <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-2.5 rounded-lg bg-background-primary-default/70 px-3 py-2" aria-hidden>
               {DOCK_CHANNELS.map(({ id, Icon, active }) => (
                 <span
                   key={id}

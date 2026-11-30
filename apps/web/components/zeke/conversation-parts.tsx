@@ -73,7 +73,7 @@ export interface LetteredOption {
  */
 export function LetteredOptions({ question, options }: { question: string; options: LetteredOption[] }) {
   return (
-    <fieldset className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
+    <fieldset className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4">
       <legend className="sr-only">{question}</legend>
       <p className="text-headline-medium" aria-hidden>
         {question}
@@ -138,7 +138,7 @@ export function RecordHeader({
         {id ? <span className="font-mono text-caption-1-medium text-text-tertiary">{id}</span> : null}
         <span
           className={cx(
-            "rounded-full px-2.5 py-1 text-caption-1-medium",
+            "rounded-md px-2.5 py-1 text-caption-1-medium",
             status.tone === "attention" && "bg-accent-50 text-accent-700",
             status.tone === "error" && "border border-border-error-default text-text-error-primary",
             status.tone === "success" && "bg-state-success-base text-state-success-text",
@@ -159,7 +159,7 @@ export function ActionBanner({ text, href }: { text: string; href: string }) {
   return (
     <a
       href={href}
-      className="flex items-center gap-2.5 rounded-2xl border border-accent-200 bg-accent-50 px-4 py-3 text-body-2-regular text-text-primary outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="flex items-center gap-2.5 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-body-2-regular text-text-primary outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <span className="size-2 shrink-0 rounded-full bg-accent-500" aria-hidden />
       <span className="min-w-0 flex-1">

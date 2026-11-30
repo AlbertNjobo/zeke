@@ -17,7 +17,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
             Tell Zeke what to buy. You&apos;ll confirm the spec, then approve who Zeke asks before anyone is contacted. You can also just ask Zeke in chat.
           </p>
         </div>
-        <section className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
+        <section className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
           <RequestForm currency={company.currency} initial={need ? { need: need.slice(0, 120) } : undefined} />
         </section>
       </div>

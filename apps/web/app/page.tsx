@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
-import { ReviewBadge, StatRow } from "@/components/zeke/orchestra";
+import { ReviewBadge } from "@/components/zeke/orchestra";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
@@ -46,6 +46,11 @@ export default async function HomePage() {
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
   const lowNotOrdered = lowItems.filter((i) => !open.some((r) => r.itemId === i.id));
+  const sentRestocks = state.restocks.filter((r) => r.po?.status === "sent");
+  const spent = sentRestocks.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
+  const sentPos = sentRestocks.length;
+  const waitingPurchases = open.filter((r) => pendingDecisions(r).length > 0).length;
+  const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
   const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 4);
   const mood = appMood(state);
   const status = statusLine(state);
@@ -97,18 +102,55 @@ export default async function HomePage() {
           </div>
         </section>
 
+        <section aria-label="At a glance" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+            href="#needs-you"
+            label="Needs your approval"
+            value={String(cards.length)}
+            badge={cards.length ? { text: "Waiting on you", tone: "attention" } : { text: "All clear", tone: "success" }}
+            foot={cards.length ? `${new Set(cards.map((c) => c.href)).size} purchase${new Set(cards.map((c) => c.href)).size === 1 ? "" : "s"} affected` : "Nothing waiting"}
+            sub="Nothing is sent until you approve"
+          />
+          <KpiCard
+            href="/conversations"
+            label="Open purchases"
+            value={String(open.length)}
+            badge={risky ? { text: `${risky} at risk`, tone: "attention" } : { text: "On track", tone: "success" }}
+            foot={`${open.length - waitingPurchases} moving with Zeke · ${waitingPurchases} waiting on you`}
+            sub="Across email, WhatsApp and phone"
+          />
+          <KpiCard
+            href="/audit"
+            label="Sent through Zeke"
+            value={`AED ${formatMoney(spent)}`}
+            badge={{ text: `${sentPos} PO${sentPos === 1 ? "" : "s"}`, tone: "neutral" }}
+            foot={`Cap AED ${formatMoney(state.company.orderLimit)} per order`}
+            sub="Enforced in code, every order"
+          />
+          <KpiCard
+            href="/stock"
+            label="Below reorder point"
+            value={`${lowItems.length}`}
+            valueSuffix={`of ${stocked.length}`}
+            badge={lowNotOrdered.length ? { text: `${lowNotOrdered.length} not ordered`, tone: "attention" } : { text: "All handled", tone: "success" }}
+            foot={`${lowItems.length - lowNotOrdered.length} already on order`}
+            sub="Checked daily at 06:00 Dubai"
+          />
+        </section>
+
         <Section
-          title="Needs Your Approval"
+          id="needs-you"
+          title="Needs your approval"
           badge={cards.length > 0 ? <span className="text-body-2-regular tabular-nums text-text-tertiary">{cards.length} pending</span> : undefined}
         >
           {cards.length === 0 ? (
-            <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
+            <div className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
               <p className="text-body-regular text-text-secondary">
                 All clear. Restock proposals, supplier shortlists, and draft purchase orders will appear here before anything leaves the building.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-separator-border overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
+            <ul className="divide-y divide-separator-border overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
               {cards.map((row) => (
                 <DecisionRow key={row.key} row={row} />
               ))}
@@ -127,7 +169,7 @@ export default async function HomePage() {
             </Link>
           }
         >
-          <div className="divide-y divide-separator-border overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
+          <div className="divide-y divide-separator-border overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
             {working.map((r) => {
               const item = itemById(state, r.itemId);
               const risk = purchaseRisk(state, r);
@@ -173,54 +215,67 @@ export default async function HomePage() {
           </div>
         </Section>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-5 lg:col-span-2">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-headline-medium text-text-primary">Stock Watch</h2>
-              <Link
-                href="/stock"
-                className="inline-flex items-center gap-1 text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              >
-                All stock items
-                <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-              </Link>
-            </div>
-            <div className="flex flex-col divide-y divide-separator-border">
-              {watch.map((item) => (
-                <div key={item.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <StockBar item={item} />
-                </div>
-              ))}
-            </div>
+        <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-headline-medium text-text-primary">Stock watch</h2>
+            <Link
+              href="/stock"
+              className="inline-flex items-center gap-1 text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              All stock items
+              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            </Link>
           </div>
-
-          <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5">
-            <div className="flex flex-col gap-3">
-              <h2 className="text-headline-medium text-text-primary">Spend &amp; Guardrails</h2>
-              <div className="flex flex-col">
-                <StatRow
-                  first
-                  label="Sent through Zeke"
-                  value={`AED ${formatMoney(state.restocks.filter((r) => r.po?.status === "sent").reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0))}`}
-                />
-                <StatRow label="Purchase orders" value={state.restocks.filter((r) => r.po?.status === "sent").length} />
-                <StatRow label="Per-order limit" value={`AED ${formatMoney(state.company.orderLimit)}`} />
-              </div>
-            </div>
-            <div className="flex items-center justify-between border-t border-separator-border pt-3">
-              <span className="text-caption-1-regular text-text-tertiary">Enforced in code</span>
-              <Link
-                href="/audit"
-                className="inline-flex items-center gap-1 text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              >
-                Audit log
-                <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-              </Link>
-            </div>
+          <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
+            {watch.map((item) => (
+              <StockBar key={item.id} item={item} />
+            ))}
           </div>
         </div>
       </div>
     </AppShell>
+  );
+}
+
+/**
+ * shadcn "section card": a muted label, one large number, a small outline badge for its state, and a
+ * two-line footer. A stat tile, not a chart: there isn't enough history yet for an honest trend.
+ */
+function KpiCard({
+  href,
+  label,
+  value,
+  valueSuffix,
+  badge,
+  foot,
+  sub,
+}: {
+  href: string;
+  label: string;
+  value: string;
+  valueSuffix?: string;
+  badge: { text: string; tone: "attention" | "success" | "neutral" };
+  foot: string;
+  sub: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card outline-none transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-body-2-regular text-text-secondary">{label}</span>
+        <ReviewBadge tone={badge.tone}>{badge.text}</ReviewBadge>
+      </div>
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-title-1-semibold tabular-nums tracking-tight text-text-primary">{value}</span>
+        {valueSuffix ? <span className="text-body-regular text-text-tertiary">{valueSuffix}</span> : null}
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-body-2-medium text-text-primary">{foot}</span>
+        <span className="text-caption-1-regular text-text-secondary">{sub}</span>
+      </span>
+    </Link>
   );
 }
 
@@ -342,7 +397,7 @@ function QuickChip({ href, icon: Icon, children }: { href: string; icon: typeof 
   return (
     <Link
       href={href}
-      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-button-default bg-background-primary-default px-3 text-body-2-medium text-text-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-3 text-body-2-medium text-text-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <Icon className="size-3.5 text-foreground-icon-tertiary" aria-hidden />
       {children}
@@ -350,9 +405,9 @@ function QuickChip({ href, icon: Icon, children }: { href: string; icon: typeof 
   );
 }
 
-function Section({ title, badge, action, children }: { title: string; badge?: ReactNode; action?: ReactNode; children: ReactNode }) {
+function Section({ id, title, badge, action, children }: { id?: string; title: string; badge?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section id={id} className="flex scroll-mt-6 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="text-headline-semibold text-text-primary">{title}</h2>
         {badge}

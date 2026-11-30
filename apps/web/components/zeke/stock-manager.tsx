@@ -99,7 +99,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
       {adding ? (
         <form
           onSubmit={handleAdd}
-          className="flex flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5"
+          className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5"
         >
           <h2 className="text-headline-medium text-text-primary">Track a new item</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -179,7 +179,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
   }
 
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5">
+    <div className="flex flex-col justify-between gap-4 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
       <div className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-0.5">

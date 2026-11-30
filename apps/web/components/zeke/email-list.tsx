@@ -113,7 +113,7 @@ export function EmailList({
                 href={hrefWith({ c: key })}
                 aria-current={on ? "true" : undefined}
                 className={cx(
-                  "flex h-8 items-center gap-1.5 rounded-full px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                  "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                   on
                     ? "border border-accent-200 bg-accent-50 text-accent-700"
                     : "border border-border-button-default text-text-secondary hover:border-border-button-hover hover:text-text-primary",
@@ -144,7 +144,7 @@ export function EmailList({
                 aria-pressed={on}
                 onClick={() => setFilter(key)}
                 className={cx(
-                  "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                  "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                   on
                     ? "bg-text-primary text-text-white"
                     : "bg-background-secondary-default text-text-secondary hover:text-text-primary",
@@ -227,5 +227,5 @@ function threadStatus(thread: EmailThreadView): { label: string; className: stri
 
 function ThreadChip({ thread }: { thread: EmailThreadView }) {
   const status = threadStatus(thread);
-  return <span className={cx("rounded-full px-2 py-0.5 text-caption-2-medium", status.className)}>{status.label}</span>;
+  return <span className={cx("rounded-md px-2 py-0.5 text-caption-2-medium", status.className)}>{status.label}</span>;
 }
