@@ -1,17 +1,41 @@
-import { RiArrowRightLine, RiExternalLinkLine } from "@remixicon/react";
-import Link from "next/link";
+import { RiExternalLinkLine } from "@remixicon/react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { ChannelIcons, NewRequestButton, ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
 import { getState } from "@/lib/zeke/server";
-import { longTime } from "@/lib/zeke/views";
+import { SupplierTable, type SupplierRowData } from "@/components/zeke/supplier-table";
+import { formatMoney, longTime, poTotals } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
 export default async function SuppliersPage() {
-  const { suppliers } = await getState();
+  const state = await getState();
+  const { suppliers } = state;
   const pending = suppliers.filter((s) => !s.approved);
   const approved = suppliers.filter((s) => s.approved);
+  const rows: SupplierRowData[] = approved.map((s) => {
+    const [done, total] = s.onTime.split("/").map(Number);
+    const hours = s.repliesIn.match(/(\d+(?:\.\d+)?)\s*(h|m)/);
+    const spend = state.restocks
+      .filter((r) => r.po?.status === "sent" && r.po.supplierId === s.id)
+      .reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
+    return {
+      id: s.id,
+      name: s.name,
+      initials: s.initials,
+      contact: s.contact,
+      categories: s.categories,
+      onTime: s.onTime,
+      onTimeRate: total > 0 ? done / total : undefined,
+      repliesIn: s.repliesIn,
+      replyHours: hours ? Number(hours[1]) / (hours[2] === "m" ? 60 : 1) : undefined,
+      ordersThisYear: s.ordersThisYear,
+      spend,
+      spendLabel: spend ? `AED ${formatMoney(spend)}` : "—",
+      channel: s.preferredChannel,
+      lastContact: s.history[0] ? longTime(s.history[0].at) : "Never",
+    };
+  });
 
   return (
     <AppShell>
@@ -83,46 +107,7 @@ export default async function SuppliersPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {approved.map((s) => (
-              <TrayCard
-                key={s.id}
-                footer={
-                  <>
-                    <span className="text-caption-1-regular tabular-nums">
-                      {s.history.length} {s.history.length === 1 ? "event" : "events"}
-                    </span>
-                    <Link
-                      href={`/suppliers/${s.id}`}
-                      className="inline-flex items-center gap-1 text-body-2-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-                    >
-                      View history
-                      <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-                    </Link>
-                  </>
-                }
-              >
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-text-primary text-body-2-semibold text-text-white">
-                    {s.initials}
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <h3 className="truncate text-headline-medium text-text-primary">{s.name}</h3>
-                    <p className="truncate text-body-2-regular text-text-secondary">
-                      {s.contact} · {s.categories}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col">
-                  <StatRow first label="On-time rate" value={s.onTime} dot="success" />
-                  <StatRow label="Last contact" value={s.history[0] ? longTime(s.history[0].at) : "Never"} />
-                </div>
-
-                <ChannelIcons channels={[s.preferredChannel]} label="Preferred Channel" />
-              </TrayCard>
-            ))}
-          </div>
+          <SupplierTable rows={rows} />
         </section>
       </div>
     </AppShell>

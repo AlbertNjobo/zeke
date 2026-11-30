@@ -189,13 +189,13 @@ export function EmailList({
                   <span className="truncate text-body-2-medium">{thread.subject}</span>
                   <span className="truncate text-body-2-regular text-text-secondary">{thread.preview}</span>
                   <span className="flex flex-wrap items-center gap-2 text-caption-1-regular text-text-tertiary">
+                    <ThreadChip thread={thread} />
                     <span className="inline-flex items-center gap-1 text-text-secondary">
                       <PrimaryIcon className="size-3.5" aria-hidden />
                       {channelLabel[thread.primaryChannel]}
                     </span>
                     {thread.hasAttachment ? <span>Attachment</span> : null}
-                    {thread.actions.length ? <span className="text-accent-700">Needs approval</span> : null}
-                    {thread.resolvedAt ? <span>Resolved</span> : null}
+                    {thread.actions.length ? <span className="text-accent-700">Purchase needs you</span> : null}
                   </span>
                 </Link>
               </li>
@@ -211,4 +211,21 @@ export function EmailList({
       </div>
     </div>
   );
+}
+
+/**
+ * What a thread needs, in one word, the way shared inboxes (Front, Missive) label rows: your decision,
+ * a quote that came in, a reply owed, or Zeke waiting on the supplier.
+ */
+function threadStatus(thread: EmailThreadView): { label: string; className: string } {
+  if (thread.resolvedAt) return { label: "Resolved", className: "bg-background-secondary-default text-text-secondary" };
+  const last = thread.messages.at(-1);
+  if (last?.direction === "in" && last.kind === "quote") return { label: "Quote in", className: "bg-state-success-base text-state-success-text" };
+  if (last?.direction === "in") return { label: "Needs reply", className: "bg-accent-50 text-accent-700" };
+  return { label: "Waiting on supplier", className: "bg-background-secondary-default text-text-secondary" };
+}
+
+function ThreadChip({ thread }: { thread: EmailThreadView }) {
+  const status = threadStatus(thread);
+  return <span className={cx("rounded-full px-2 py-0.5 text-caption-2-medium", status.className)}>{status.label}</span>;
 }
