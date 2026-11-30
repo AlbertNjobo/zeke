@@ -9,6 +9,7 @@ import { isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke
 import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
+import { sendRfqs } from "@zeke/rfqs";
 import { readState, resetState, updateState } from "@zeke/store";
 import type { StockItem } from "@zeke/types";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
@@ -47,7 +48,7 @@ export async function approveRestock(restockId: string): Promise<TellResult> {
   });
   refresh();
   if (!kind.request) {
-    return tellZeke(restockId, `[App] The buyer approved restock ${restockId}. Ask the suppliers for quotes now.`);
+    return sendAndTell(restockId, `[App] The buyer approved restock ${restockId}.`);
   }
   if (!kind.discover) {
     // Nothing for the agent to research; it only needs to know where things stand.
@@ -335,7 +336,28 @@ export async function approveShortlist(restockId: string): Promise<TellResult> {
     return r.shortlist.entries.length;
   });
   refresh();
-  return tellZeke(restockId, `[App] The buyer approved the shortlist of ${count} suppliers for restock ${restockId}. Ask them for quotes now, using the approved copy.`);
+  // The buyer's click is the approval, so the app sends straight away instead of waiting on a model turn.
+  return sendAndTell(restockId, `[App] The buyer approved the shortlist of ${count} suppliers for restock ${restockId}.`);
+}
+
+/**
+ * Send quote requests now (the same gated, claimed send the agent's send_rfqs uses), then tell Zeke
+ * what went out so it follows up instead of sending again. If the send can't run, Zeke is asked to.
+ */
+async function sendAndTell(restockId: string, approval: string): Promise<TellResult> {
+  try {
+    const result = await sendRfqs(restockId);
+    refresh();
+    if (result.kind === "sent") {
+      const who = result.sent.map((x) => `${x.supplier} (${x.channel}${x.simulated ? ", simulated" : ""})`).join(", ");
+      await tellZeke(restockId, `${approval} The app already sent the quote requests: ${who}. Don't call send_rfqs. Watch for replies and chase only within the cap.`);
+      return { ok: true };
+    }
+    return tellZeke(restockId, `${approval} The app didn't send (${result.reason}). Check the purchase and send the quote requests if it's allowed.`);
+  } catch (error) {
+    refresh();
+    return { ok: false, error: error instanceof Error ? error.message : "Couldn't send the quote requests." };
+  }
 }
 
 export async function rejectShortlist(restockId: string): Promise<TellResult> {

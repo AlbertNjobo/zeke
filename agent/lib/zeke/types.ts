@@ -302,6 +302,8 @@ export interface Restock {
   /** Cheapest quote that met every must-have, computed by compare_quotes. */
   recommendation?: QuoteComparison;
   shortlist?: Shortlist;
+  /** Set while quote requests are being sent, so the app and the agent never both send. */
+  rfqClaimAt?: string;
   /** Background search for new suppliers. Runs beside the shortlist; never blocks the buyer. */
   discovery?: Discovery;
   chases: ChaseRecord[];
