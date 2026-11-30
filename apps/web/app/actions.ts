@@ -470,6 +470,15 @@ export async function reorderAllLow(): Promise<{ ok: boolean; created: number; s
   return { ok: true, ...counts };
 }
 
+/** The buyer's own words about one purchase, sent to its session. Zeke's tools still enforce every gate. */
+export async function messageZeke(restockId: string, text: string): Promise<TellResult> {
+  const message = text.trim().slice(0, 1000);
+  if (!message) return { ok: false, error: "Type a message first." };
+  const state = await readState();
+  if (!restockById(state, restockId)) return { ok: false, error: "This purchase no longer exists." };
+  return tellZeke(restockId, `The buyer, about purchase ${restockId}: ${message}`);
+}
+
 export async function runStockCheck(): Promise<TellResult> {
   const result = await tellZeke(null, "[App] The buyer asked for a stock check now. Check stock and propose restocks for low items.");
   refresh();

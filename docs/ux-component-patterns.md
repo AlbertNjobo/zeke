@@ -84,3 +84,18 @@ I looked directly at official product screenshots: Omnea (intake, request page, 
 6. **Consistency pass:** cards `rounded-3xl` with `border-border-button-default` (Stock cards use `rounded-xl` today), one status-chip set, then dark mode, 375px and 100% zoom checks.
 
 Sources for this section: official screenshots on [omnea.co](https://www.omnea.co/) (intake, request page, status page), [Zycus Merlin intake](https://media.zycus.com/wp-content/uploads/2026/11/17042930/how-it-works-screen-merlin-intake-2-request-captured.jpg), [Tonkean requester transparency](https://cdn.prod.website-files.com/63c62ed19dd93382b24b4825/654441b3aada5a5cfcd16cdf_4.%20Requester%20Transparency.png), [Ramp Procurement](https://ramp.com/procurement), [Vendr Ruth](https://www.vendr.com/ruth), [inFlow reorder stock](https://inflowinventory.com/support/cloud/is-there-a-way-to-reorder-items-that-are-low-in-stock) and [inFlow vendor suggestions](https://inflowinventory.com/support/cloud/can-inflow-suggest-items-to-reorder-from-a-vendor).
+
+## Inboxes and supplier dashboards (added 30 Nov 2026)
+
+**Multi-channel inbox.** Front, Missive, Trengo and HubSpot all converge on the same layout:
+- **Three panes:** thread list · conversation · context sidebar. The sidebar is the record the thread belongs to (for HubSpot, the customer and their history). For Zeke, that means the supplier card plus the purchase the thread is about, with that purchase's next action.
+- **One thread per person, every channel inside it.** Each message carries a small channel icon. The reply box has a **"Reply via Email / WhatsApp / SMS"** switch, and channel rules are shown, not hidden. Trengo treats a WhatsApp conversation as closed after its window, so Zeke should show "WhatsApp window closed · template only" right in the composer.
+- **List rows say what's needed:** sender, the purchase, a one-line summary ("Quoted AED 16.20, 3 days"), a status chip (Needs reply · Quote in · Waiting), and the time. Filter by status first and channel second.
+- Didero, the closest AI-procurement comparison, runs supplier follow-ups inside email and the ERP and logs every update to the record. That matches Zeke filing replies on the purchase thread.
+
+**Supplier dashboard.** Scorecard practice (Ramp's guide, Ivalua, Infor, UiPath) is 5–10 KPIs, compared across suppliers and trended over time:
+- **Directory as a table:** supplier · categories · on-time % · median reply time · orders this year · spend · preferred channel · status. Sortable, with "needs approval" pinned on top. Card grids hide the comparison.
+- **The profile page** follows Zip's vendor 360: a header (name, contact, preferred channel, approved state), a KPI strip (on time, reply time, orders, spend), then Activity (every message and quote, by channel), Purchases, Notes and Documents.
+- **Top and bottom performers** (Infor) on the dashboard: one small "Best on time / Slowest to reply" pair is enough for an SMB.
+
+Sources: [Missive and Front compared](https://front.com/compare/front-vs-missive), [Trengo omnichannel inbox](https://trengo.com/products/omnichannel-inbox), [HubSpot shared inbox](https://www.hubspot.com/products/crm/conversations), [Didero coverage](https://techcrunch.com/?p=3092627), [Ramp supplier scorecard metrics](https://ramp.com/blog/supplier-scorecard-metrics), [Ivalua vendor scorecard](https://www.ivalua.com/blog/vendor-scorecard/), [Infor supplier performance](https://docs.infor.com/m3analytics/2023.x/en-us/maug_chemicals/zcf1555991721954.html), [Zip vendor management](https://zip.com/capabilities/vendor-management).

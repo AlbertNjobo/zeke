@@ -1,13 +1,15 @@
 "use client";
 
-import { RiAlertLine, RiChat3Line, RiInboxArchiveLine } from "@remixicon/react";
+import { RiAlertLine, RiInboxArchiveLine } from "@remixicon/react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, skipRestock, stopDiscovery } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelLabel } from "@/components/zeke/channel";
-import { ConversationColumn, ConversationHeader, EventLine, Indented, LetteredOptions, ZekeSays } from "@/components/zeke/conversation-parts";
+import { ActionBanner, EventLine, Fact, Indented, LetteredOptions, RecordHeader, ZekeSays } from "@/components/zeke/conversation-parts";
+import { AskZeke } from "@/components/zeke/ask-zeke";
+import { channelIcon } from "@/components/zeke/channel";
 import { ProgressChecklist } from "@/components/zeke/progress-checklist";
 import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
 import { RequestForm } from "@/components/zeke/request-form";
@@ -17,6 +19,7 @@ import {
   formatMoney,
   longTime,
   openQuestions,
+  pendingDecisions,
   poTotals,
   shortTime,
   type Company,
@@ -52,6 +55,37 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const poSupplier = r.po ? suppliers.find((s) => s.id === r.po?.supplierId) : undefined;
   const poTotal = r.po ? poTotals(r.po, company.vatRate).total : 0;
   const deadline = formatDeadline(r.deadline, r.createdAt);
+  const title = r.request?.need ?? item?.name ?? r.itemId;
+  const recordId = r.po?.number ?? `${r.origin === "request" ? "REQ" : "RST"}-${r.id.slice(-4).toUpperCase()}`;
+  const decision = pendingDecisions(r)[0];
+  const statusChip: { label: string; tone: "attention" | "error" | "success" | "neutral" } =
+    r.status === "sent"
+      ? { label: "PO sent", tone: "success" }
+      : r.status === "skipped"
+        ? { label: "Dropped", tone: "neutral" }
+        : r.status === "blocked"
+          ? { label: "Over your cap", tone: "error" }
+          : decision
+            ? { label: "Needs you", tone: "attention" }
+            : risk.atRisk
+              ? { label: "At risk", tone: "error" }
+              : { label: progress.find((p) => p.state !== "done")?.label ?? "With Zeke", tone: "neutral" };
+  const sideIds = [...new Set([...(r.shortlist?.entries.map((e) => e.supplierId) ?? []), ...r.supplierIds])];
+  const sideSuppliers = sideIds.map((id) => suppliers.find((s) => s.id === id)).filter((s): s is Supplier => Boolean(s));
+  function bannerText(kind: string) {
+    switch (kind) {
+      case "confirm":
+        return r.origin === "request" ? "check the request and confirm it." : `approve asking ${r.supplierIds.length} suppliers for quotes.`;
+      case "shortlist":
+        return `approve who Zeke asks (${r.shortlist?.entries.length ?? 0} suppliers).`;
+      case "po":
+        return `review and approve ${r.po?.number ?? "the purchase order"}.`;
+      case "blocked":
+        return "the best quote is over your spend cap. Choose how to continue.";
+      default:
+        return questions[0]?.text ?? "a supplier reply needs your answer.";
+    }
+  }
   const searching = r.discovery?.status === "running";
   const noShortlist = r.status === "approved" && r.origin === "request" && !r.shortlist && !searching;
   const rejected = r.status === "approved" && r.shortlist?.status === "rejected" && r.rfqs.length === 0;
@@ -71,23 +105,60 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
     });
   }
 
+  const checklist =
+    r.status !== "proposed" && r.status !== "skipped" ? (
+      <ProgressChecklist
+                    steps={progress}
+                    footer={
+                      searching ? (
+                        <>
+                          <span className="text-caption-1-regular text-text-secondary">
+                            {discoverySlow
+                              ? "This search is slow. Stop it and go with who's on the list, or keep waiting."
+                              : "New suppliers found are added to the shortlist below for you to approve."}
+                          </span>
+                          {discoverySlow || r.shortlist ? (
+                            <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(r.id), "Search stopped.")}>
+                              Stop searching
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : noShortlist || rejected ? (
+                        <>
+                          <span className="text-caption-1-regular text-text-secondary">
+                            {rejected ? "Nobody was contacted. What next?" : "Nobody suitable yet. Nothing was sent."}
+                          </span>
+                          <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching for new suppliers.")}>
+                            Search for new suppliers
+                          </Button>
+                          <Link
+                            href="/suppliers"
+                            className="text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                          >
+                            Add one you know
+                          </Link>
+                          <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id), "Dropped. Nothing was sent.")}>
+                            Drop it
+                          </Button>
+                        </>
+                      ) : undefined
+                    }
+                  />
+    ) : null;
+
   return (
     <>
-      <ConversationHeader
-        title={`${r.origin === "request" ? "Request" : "Restock"} · ${item?.name ?? r.itemId}`}
-        aside={
-          r.sessionId ? (
-            <Link
-              href={`/s/${r.sessionId}`}
-              className="flex h-9 items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default px-3 text-body-2-medium outline-none hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-            >
-              <RiChat3Line className="size-4" aria-hidden />
-              Zeke&apos;s live chat
-            </Link>
-          ) : null
-        }
+      <RecordHeader
+        backHref="/conversations"
+        backLabel="Purchases"
+        title={title}
+        id={recordId}
+        status={statusChip}
+        due={r.status === "sent" || r.status === "skipped" ? undefined : deadline}
       />
-      <ConversationColumn>
+      <div className="mx-auto grid w-full max-w-300 flex-1 items-start gap-6 px-5 pb-10 md:px-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-4.5">
+        {decision ? <ActionBanner text={bannerText(decision.kind)} href={`#decision-${decision.kind}`} /> : null}
         <EventLine>
           {shortTime(r.createdAt)} · {r.timeline[0]?.text ?? "Stock check"}
         </EventLine>
@@ -113,7 +184,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.status === "proposed" && r.origin === "request" && r.request ? (
-          <Indented className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
             <span className="font-mono text-caption-1-medium uppercase text-accent-700">Request · needs you</span>
             <p className="text-headline-medium">Is this what you want Zeke to buy?</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body-2-regular">
@@ -175,7 +246,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {r.status === "proposed" && r.origin !== "request" ? (
-          <Indented className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
             <p className="text-headline-medium">
               Ask {r.supplierIds.length} suppliers for {r.quantity} {unit}, about AED {formatMoney(r.estimate)} incl. VAT?
             </p>
@@ -193,50 +264,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </Indented>
         ) : null}
 
-        {r.status !== "proposed" && r.status !== "skipped" ? (
-          <Indented>
-            <ProgressChecklist
-              steps={progress}
-              footer={
-                searching ? (
-                  <>
-                    <span className="text-caption-1-regular text-text-secondary">
-                      {discoverySlow
-                        ? "This search is slow. Stop it and go with who's on the list, or keep waiting."
-                        : "New suppliers found are added to the shortlist below for you to approve."}
-                    </span>
-                    {discoverySlow || r.shortlist ? (
-                      <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(r.id), "Search stopped.")}>
-                        Stop searching
-                      </Button>
-                    ) : null}
-                  </>
-                ) : noShortlist || rejected ? (
-                  <>
-                    <span className="text-caption-1-regular text-text-secondary">
-                      {rejected ? "Nobody was contacted. What next?" : "Nobody suitable yet. Nothing was sent."}
-                    </span>
-                    <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching for new suppliers.")}>
-                      Search for new suppliers
-                    </Button>
-                    <Link
-                      href="/suppliers"
-                      className="text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-                    >
-                      Add one you know
-                    </Link>
-                    <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id), "Dropped. Nothing was sent.")}>
-                      Drop it
-                    </Button>
-                  </>
-                ) : undefined
-              }
-            />
-          </Indented>
-        ) : null}
-
         {r.status === "approved" && r.shortlist?.status === "proposed" ? (
-          <Indented className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-shortlist" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
             <span className="font-mono text-caption-1-medium uppercase text-accent-700">Shortlist · needs you</span>
             <p className="text-headline-medium">Who should Zeke ask for quotes?</p>
             <ul className="flex flex-col gap-3">
@@ -406,8 +435,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </ZekeSays>
         ) : null}
 
-        {questions.map((q) => (
-          <Indented key={q.id}>
+        {questions.map((q, i) => (
+          <Indented key={q.id} id={i === 0 ? "decision-question" : undefined}>
             <LetteredOptions
               question={q.text}
               options={q.options.map((option) => ({
@@ -419,7 +448,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ))}
 
         {r.status === "po-review" && r.po ? (
-          <Indented className="flex flex-col gap-3.5 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
+          <Indented id="decision-po" className="flex flex-col gap-3.5 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
             <div className="flex flex-col gap-0.5">
               <span className="text-headline-medium">
                 {r.po.number} · {poSupplier?.name}
@@ -490,7 +519,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </p>
         ) : null}
 
-        <details className="ms-9.5 text-body-2-regular text-text-secondary">
+        {r.status !== "sent" && r.status !== "skipped" ? <AskZeke restockId={r.id} sessionId={r.sessionId} /> : null}
+
+        <details className="text-body-2-regular text-text-secondary">
           <summary className="cursor-pointer text-text-primary">Everything that happened</summary>
           <ol className="mt-2 flex flex-col gap-1">
             {r.timeline.map((t, i) => (
@@ -501,7 +532,45 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             ))}
           </ol>
         </details>
-      </ConversationColumn>
+        </div>
+
+        <aside aria-label="Purchase details" className="flex flex-col gap-4 lg:sticky lg:top-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-4 lg:grid-cols-1">
+            <Fact label="What">
+              <bdi dir="auto">{title}</bdi>
+              {r.request?.spec && r.request.spec !== "No particular spec" ? (
+                <span className="block text-caption-1-regular text-text-secondary"><bdi dir="auto">{r.request.spec}</bdi></span>
+              ) : null}
+            </Fact>
+            <Fact label="Quantity">{r.quantity} {unit}</Fact>
+            <Fact label="Due">{deadline}</Fact>
+            <Fact label="Deliver to">{r.request?.deliveryCity ?? company.deliveryAddress}</Fact>
+            <Fact label={r.po ? "PO total" : "Estimate"}>
+              {r.po ? `AED ${formatMoney(poTotal)} incl. VAT` : r.estimate > 0 ? `About AED ${formatMoney(r.estimate)} incl. VAT` : "After quotes"}
+            </Fact>
+            <Fact label="Spend cap">AED {formatMoney(company.orderLimit)} per order</Fact>
+            <div className="col-span-2 flex flex-col gap-1 lg:col-span-1">
+              <dt className="text-caption-1-regular text-text-tertiary">Suppliers</dt>
+              <dd className="flex flex-col gap-1">
+                {sideSuppliers.length ? (
+                  sideSuppliers.map((s) => {
+                    const Icon = channelIcon[s.preferredChannel];
+                    return (
+                      <Link key={s.id} href={`/suppliers/${s.id}`} className="flex items-center gap-2 text-body-2-medium text-text-primary hover:text-accent-700">
+                        <Icon className="size-3.5 shrink-0 text-foreground-icon-tertiary" aria-hidden />
+                        <span className="truncate">{s.name}</span>
+                      </Link>
+                    );
+                  })
+                ) : (
+                  <span className="text-body-2-regular text-text-secondary">None yet</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+          {checklist}
+        </aside>
+      </div>
     </>
   );
 }
@@ -562,7 +631,7 @@ function Blocked({
           </span>
         </div>
       </ZekeSays>
-      <Indented className={pending ? "pointer-events-none opacity-60" : undefined}>
+      <Indented id="decision-blocked" className={pending ? "pointer-events-none opacity-60" : undefined}>
         <LetteredOptions question="How should I continue?" options={choices.map((c) => ({ label: c.label, detail: c.detail, onPick: () => onChoose(c.choice) }))} />
       </Indented>
     </>
