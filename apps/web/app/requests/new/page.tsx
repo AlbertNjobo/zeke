@@ -4,8 +4,10 @@ import { getState } from "@/lib/zeke/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewRequestPage() {
+export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ need?: string }> }) {
   const { company } = await getState();
+  // Prefilled from a chat follow-up ("Start a request") so the owner doesn't retype the item.
+  const { need } = await searchParams;
   return (
     <AppShell>
       <div className="flex w-full max-w-180 flex-col gap-5 px-5 py-7 md:px-10">
@@ -16,7 +18,7 @@ export default async function NewRequestPage() {
           </p>
         </div>
         <section className="rounded-3xl border border-border-button-default bg-background-primary-default p-5">
-          <RequestForm currency={company.currency} />
+          <RequestForm currency={company.currency} initial={need ? { need: need.slice(0, 120) } : undefined} />
         </section>
       </div>
     </AppShell>

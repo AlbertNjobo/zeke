@@ -82,8 +82,6 @@ export function InlineRequestForm({
     if (!need.trim()) nextErrors.need = "Enter what you need.";
     if (!(qty > 0)) nextErrors.quantity = "Enter a quantity > 0.";
     if (!unit.trim()) nextErrors.unit = "Enter a unit (e.g. boxes).";
-    if (!spec.trim()) nextErrors.spec = "Add key specs (size, grade, material).";
-    if (!deliveryCity.trim()) nextErrors.deliveryCity = "Enter delivery city or site.";
     if (!deliverBy) nextErrors.deliverBy = "Pick a delivery date.";
 
     if (Object.keys(nextErrors).length > 0) {
@@ -194,7 +192,7 @@ export function InlineRequestForm({
           <Input
             name="spec"
             autoComplete="off"
-            label="Specification"
+            label="Specification (optional)"
             placeholder="Powder-free, medium, medical grade…"
             value={spec}
             onChange={(v) => {
@@ -203,7 +201,6 @@ export function InlineRequestForm({
             }}
             isInvalid={Boolean(fieldErrors.spec)}
             hint={fieldErrors.spec}
-            isRequired
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -211,7 +208,7 @@ export function InlineRequestForm({
               name="deliveryCity"
               autoComplete="off"
               label="Deliver to"
-              placeholder="Dubai, Al Quoz…"
+              placeholder="Leave blank for your usual address…"
               value={deliveryCity}
               onChange={(v) => {
                 setDeliveryCity(v);
@@ -219,7 +216,6 @@ export function InlineRequestForm({
               }}
               isInvalid={Boolean(fieldErrors.deliveryCity)}
               hint={fieldErrors.deliveryCity}
-              isRequired
             />
             <div className="flex flex-col gap-1">
               <Label isRequired>Deliver by</Label>

@@ -10,15 +10,27 @@ import type { PurchaseSpec, Restock, StockItem, Supplier, ZekeState } from "./ty
 
 export type DraftSpec = Partial<Omit<PurchaseSpec, "confirmedAt">>;
 
-/** The fields Zeke must have before a request can be proposed. Budget is optional; currency defaults. */
+/**
+ * The fields Zeke must have before a request can be proposed: only what nobody else knows. Delivery
+ * defaults to the company's address and spec to "no particular spec"; the buyer sees both on the
+ * confirm card and can edit them, so asking would only slow them down.
+ */
 const REQUIRED: { key: keyof DraftSpec; question: string }[] = [
   { key: "need", question: "What exactly do you need?" },
   { key: "quantity", question: "How many do you need?" },
   { key: "unit", question: "In what unit: pieces, boxes, cartons, kg?" },
-  { key: "spec", question: "Any specification that matters: size, material, grade, brand?" },
-  { key: "deliveryCity", question: "Which city or site should it be delivered to?" },
   { key: "deliverBy", question: "By when must everything arrive?" },
 ];
+
+const NO_SPEC = "No particular spec";
+
+/** What the app filled in for the buyer, in plain words, so Zeke can say so instead of asking. */
+export function assumedDefaults(spec: DraftSpec, company: { deliveryAddress: string }): string[] {
+  const out: string[] = [];
+  if (blank(spec.deliveryCity)) out.push(`Delivery to your usual address (${company.deliveryAddress})`);
+  if (blank(spec.spec)) out.push("No particular spec, so suppliers quote their standard product");
+  return out;
+}
 
 const blank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim()) || (typeof v === "number" && !(v > 0));
 
@@ -27,15 +39,15 @@ export function missingFields(spec: DraftSpec) {
   return REQUIRED.filter((f) => blank(spec[f.key])).map((f) => ({ field: f.key, question: f.question }));
 }
 
-export function completeSpec(spec: DraftSpec, currency: string): PurchaseSpec {
+export function completeSpec(spec: DraftSpec, currency: string, defaults: { deliveryAddress: string }): PurchaseSpec {
   const missing = missingFields(spec);
   if (missing.length) throw new Error(`Missing: ${missing.map((m) => m.field).join(", ")}.`);
   return {
     need: spec.need!.trim(),
     quantity: Math.round(spec.quantity!),
     unit: spec.unit!.trim(),
-    spec: spec.spec!.trim(),
-    deliveryCity: spec.deliveryCity!.trim(),
+    spec: spec.spec?.trim() || NO_SPEC,
+    deliveryCity: spec.deliveryCity?.trim() || defaults.deliveryAddress,
     deliverBy: spec.deliverBy!.trim(),
     budget: spec.budget && spec.budget > 0 ? spec.budget : undefined,
     currency: (spec.currency ?? currency).toUpperCase(),
@@ -86,7 +98,7 @@ function catalogItem(spec: PurchaseSpec, id: string): StockItem {
 
 /** Create a proposed request. The buyer confirms the spec in the app before Zeke looks for suppliers. */
 export function createRequest(state: ZekeState, draft: DraftSpec, by: "zeke" | "buyer"): Restock {
-  const spec = completeSpec(draft, state.company.currency);
+  const spec = completeSpec(draft, state.company.currency, state.company);
   const id = `${slug(spec.need)}-${Date.now().toString(36)}`;
   const item = catalogItem(spec, id);
   state.items.push(item);
@@ -129,7 +141,7 @@ export function updateRequest(state: ZekeState, restockId: string, draft: DraftS
   const r = state.restocks.find((x) => x.id === restockId);
   if (!r || r.origin !== "request" || !r.request) throw new Error("No such request.");
   if (r.status !== "proposed") throw new Error("This request is already confirmed; its spec can't change.");
-  const spec = completeSpec({ ...r.request, ...draft }, state.company.currency);
+  const spec = completeSpec({ ...r.request, ...draft }, state.company.currency, state.company);
   r.request = spec;
   r.quantity = spec.quantity;
   r.deadline = spec.deliverBy;

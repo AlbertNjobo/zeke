@@ -1,15 +1,25 @@
 "use client";
 
-import { RiAddLine, RiCheckLine, RiCloseLine, RiEditLine } from "@remixicon/react";
+import { RiAddLine, RiArrowRightLine, RiCheckLine, RiCloseLine, RiEditLine, RiRepeatLine } from "@remixicon/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addStockItem, updateStockItem } from "@/app/actions";
+import { addStockItem, reorderAllLow, reorderItem, updateStockItem } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { ReviewBadge, StatRow } from "@/components/zeke/orchestra";
 import { StockBar } from "@/components/zeke/stock-bar";
-import type { StockItem } from "@/lib/zeke/views";
+import { formatMoney, type ReorderInfo, type StockItem } from "@/lib/zeke/views";
 
-export function StockManager({ items }: { items: StockItem[] }) {
+export function StockManager({ items, reorder }: { items: StockItem[]; reorder: Record<string, ReorderInfo> }) {
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [bulkPending, startBulk] = useTransition();
+  const lowNotOrdered = items.filter((i) => i.onHand < i.reorderPoint && !reorder[i.id]?.onOrder);
+  // Most urgent first: fewest days of stock left among low items, then everything else.
+  const sorted = [...items].sort((a, b) => {
+    const urgency = (i: StockItem) => (i.onHand < i.reorderPoint ? (i.dailyUse > 0 ? i.onHand / i.dailyUse : 0) : Infinity);
+    return urgency(a) - urgency(b);
+  });
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("units");
@@ -46,6 +56,27 @@ export function StockManager({ items }: { items: StockItem[] }) {
         <p className="text-body-2-regular text-text-secondary">
           Track consumables and set reorder thresholds. Zeke proposes a restock when stock drops below the reorder level.
         </p>
+        <div className="flex flex-wrap items-center gap-2">
+        {lowNotOrdered.length > 1 ? (
+          <Button
+            size="small"
+            variant="secondary"
+            leadingIcon={RiRepeatLine}
+            disabled={bulkPending}
+            onClick={() =>
+              startBulk(async () => {
+                const res = await reorderAllLow();
+                setBulkNotice(
+                  res.created
+                    ? `${res.created} reorder${res.created === 1 ? "" : "s"} ready for you to approve on Overview. Nobody has been asked yet.`
+                    : "Nothing new to reorder.",
+                );
+              })
+            }
+          >
+            Reorder all low ({lowNotOrdered.length})
+          </Button>
+        ) : null}
         <Button
           size="small"
           variant={adding ? "secondary" : "primary"}
@@ -57,7 +88,13 @@ export function StockManager({ items }: { items: StockItem[] }) {
         >
           {adding ? "Cancel" : "Add stock item"}
         </Button>
+        </div>
       </div>
+      {bulkNotice ? (
+        <p role="status" className="text-body-2-regular text-state-success-text">
+          {bulkNotice}
+        </p>
+      ) : null}
 
       {adding ? (
         <form
@@ -108,16 +145,17 @@ export function StockManager({ items }: { items: StockItem[] }) {
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {items.map((item) => (
-          <StockCard key={item.id} item={item} />
+        {sorted.map((item) => (
+          <StockCard key={item.id} item={item} info={reorder[item.id]} />
         ))}
       </div>
     </div>
   );
 }
 
-function StockCard({ item }: { item: StockItem }) {
+function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
   const isLow = item.onHand < item.reorderPoint;
+  const onOrder = info?.onOrder;
   const [editing, setEditing] = useState(false);
   const [onHand, setOnHand] = useState(String(item.onHand));
   const [reorderPoint, setReorderPoint] = useState(String(item.reorderPoint));
@@ -150,10 +188,12 @@ function StockCard({ item }: { item: StockItem }) {
               {item.sku} · {item.unit}
             </span>
           </div>
-          <ReviewBadge tone={isLow ? "attention" : "success"}>{isLow ? "Low Stock" : "Healthy"}</ReviewBadge>
+          <ReviewBadge tone={onOrder ? (onOrder.needsYou ? "attention" : "neutral") : isLow ? "attention" : "success"}>
+            {onOrder ? "On order" : isLow ? "Low Stock" : "Healthy"}
+          </ReviewBadge>
         </div>
 
-        <StockBar item={item} />
+        <StockBar item={item} onOrder={onOrder?.quantity} />
 
         {editing ? (
           <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-separator-border pt-3">
@@ -207,6 +247,20 @@ function StockCard({ item }: { item: StockItem }) {
         )}
       </div>
 
+      {!editing && onOrder ? (
+        <Link
+          href={`/conversations/${onOrder.restockId}`}
+          className="flex items-center justify-between gap-2 rounded-xl bg-background-secondary-default px-3 py-2.5 text-body-2-medium outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <span className="min-w-0">
+            {onOrder.quantity} {item.unit} on order · <span className={onOrder.needsYou ? "text-accent-700" : "text-text-secondary"}>{onOrder.label}</span>
+          </span>
+          <RiArrowRightLine className="size-4 shrink-0 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
+        </Link>
+      ) : null}
+
+      {!editing && isLow && !onOrder && info ? <ReorderPanel item={item} info={info} /> : null}
+
       {!editing ? (
         <div className="flex items-center justify-end border-t border-separator-border pt-3">
           <Button
@@ -223,6 +277,65 @@ function StockCard({ item }: { item: StockItem }) {
           </Button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** inFlow-style reorder: already filled in, one tap to ask the approved suppliers. */
+function ReorderPanel({ item, info }: { item: StockItem; info: ReorderInfo }) {
+  const router = useRouter();
+  const [quantity, setQuantity] = useState(String(item.usualQuantity));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const qty = Number(quantity);
+  const valid = Number.isInteger(qty) && qty > 0;
+
+  if (info.suppliers.length === 0) {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-separator-border px-3 py-2.5 text-body-2-regular text-text-secondary">
+        No approved supplier carries this yet.
+        <Link href="/requests/new" className="text-body-2-medium text-accent-700 hover:underline">
+          Start a request so Zeke finds some
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border border-accent-200 px-3 py-3">
+      <div className="flex items-end gap-2.5">
+        <Input
+          label="Reorder"
+          type="number"
+          size="small"
+          value={quantity}
+          onChange={setQuantity}
+          className="w-24"
+          aria-label={`Quantity of ${item.name} to reorder`}
+        />
+        <span className="pb-2 text-body-2-regular text-text-secondary">
+          {item.unit} · about AED {valid ? formatMoney(qty * info.estimatePerUnit) : "—"} incl. VAT
+        </span>
+      </div>
+      <p className="text-caption-1-regular text-text-secondary">
+        Asks {info.suppliers.join(", ")} for quotes. Asking costs nothing; you approve the purchase order later.
+      </p>
+      {error ? <p className="text-caption-1-regular text-text-error-primary">{error}</p> : null}
+      <Button
+        size="small"
+        leadingIcon={RiRepeatLine}
+        disabled={pending || !valid}
+        onClick={() =>
+          startTransition(async () => {
+            setError(null);
+            const res = await reorderItem(item.id, qty);
+            if (res.restockId) router.push(`/conversations/${res.restockId}`);
+            else if (!res.ok) setError(res.error ?? "Couldn't start the reorder.");
+          })
+        }
+      >
+        {pending ? "Starting…" : `Ask ${info.suppliers.length} supplier${info.suppliers.length === 1 ? "" : "s"} for quotes`}
+      </Button>
     </div>
   );
 }

@@ -8,6 +8,13 @@ export { formatDeadline, purchaseRisk, purchaseTimeline, statusLine, type Purcha
 export { discoveryIsSlow, purchaseProgress, type ProgressStep, type StepState } from "@zeke/progress";
 export type { DeliveryPlan } from "@zeke/outbound";
 
+/** What the Stock page needs to offer a one-tap reorder, or show that an item is already on order. */
+export interface ReorderInfo {
+  suppliers: string[];
+  estimatePerUnit: number;
+  onOrder?: { restockId: string; quantity: number; label: string; needsYou: boolean };
+}
+
 export type ZekeMood =
   | "idle"
   | "thinking"

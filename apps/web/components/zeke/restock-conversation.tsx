@@ -3,7 +3,7 @@
 import { RiAlertLine, RiChat3Line, RiInboxArchiveLine } from "@remixicon/react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { approvePo, approveRestock, approveShortlist, answerQuestion, confirmQuote, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, skipRestock, stopDiscovery } from "@/app/actions";
+import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, skipRestock, stopDiscovery } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelLabel } from "@/components/zeke/channel";
@@ -319,6 +319,16 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 </li>
               ))}
             </ul>
+            {r.status === "collecting" && waitingOn.length > 0 && r.quotes.length > 0 && !r.quotes.some((q) => q.lowConfidence) ? (
+              <div className="flex flex-wrap items-center gap-3 border-t border-separator-border pt-3">
+                <Button size="small" disabled={pending} onClick={() => run(() => compareNow(r.id), "Compared. Your purchase order is drafted below.")}>
+                  Go with the {r.quotes.length} quote{r.quotes.length === 1 ? "" : "s"} in
+                </Button>
+                <span className="text-caption-1-regular text-text-tertiary">
+                  Stops waiting for {waitingOn.map(supplierName).join(", ")}. Zeke compares in code and drafts the PO for you to approve.
+                </span>
+              </div>
+            ) : null}
             {r.status === "collecting" && waitingOn.length > 0 ? (
               <div className="flex flex-wrap items-center gap-3 border-t border-separator-border pt-3">
                 <Button

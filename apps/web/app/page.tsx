@@ -5,7 +5,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { LiveScreenCard } from "@/components/zeke/live-screen";
-import { ChannelIcons, NewRequestButton, ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
+import { ChannelIcons, ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
 import { ProposalCard } from "@/components/zeke/proposal-card";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { ZekeFace } from "@/components/zeke/zeke-face";
@@ -56,12 +56,8 @@ export default async function HomePage() {
   return (
     <AppShell>
       <PageHeader
-        actions={
-          <>
-            <HomeActions />
-            <NewRequestButton />
-          </>
-        }
+        // One starting point: the "What do you need?" box below. Header actions are demo tools only.
+        actions={<HomeActions />}
       >
         <h1 className="text-title-2-semibold tracking-tight text-text-primary">Overview</h1>
       </PageHeader>
@@ -89,8 +85,25 @@ export default async function HomePage() {
                 <StatusInline status={status} />
               </div>
             </div>
-            <div className="w-full text-start">
-              <Composer placeholder="Ask Zeke to source an item, add stock, or compare quotes…" />
+            <div className="flex w-full flex-col gap-2.5 text-start">
+              <Composer
+                placeholder="What do you need? e.g. 20 litres of hand sanitiser by Friday…"
+                hint="Zeke fills in the request for you to confirm. Nobody is contacted until you approve."
+              />
+              <div className="flex flex-wrap items-center justify-center gap-2 text-body-2-regular text-text-secondary">
+                <span>Or</span>
+                <Link href="/requests/new" className="text-body-2-medium text-text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+                  fill in the form yourself
+                </Link>
+                {lowItems.length > 0 ? (
+                  <>
+                    <span aria-hidden>·</span>
+                    <Link href="/stock" className="text-body-2-medium text-accent-700 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+                      reorder low stock ({lowItems.length})
+                    </Link>
+                  </>
+                ) : null}
+              </div>
             </div>
           </div>
         </section>

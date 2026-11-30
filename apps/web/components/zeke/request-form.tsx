@@ -67,8 +67,6 @@ export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
     if (!need.trim()) nextErrors.need = "Enter what you need to buy.";
     if (!(qty > 0)) nextErrors.quantity = "Enter a quantity greater than 0.";
     if (!unit.trim()) nextErrors.unit = "Enter a unit (e.g. boxes, cartons).";
-    if (!spec.trim()) nextErrors.spec = "Add key specs suppliers need to quote accurately.";
-    if (!deliveryCity.trim()) nextErrors.deliveryCity = "Enter the delivery city or area.";
     if (!deliverBy) nextErrors.deliverBy = "Choose a delivery deadline.";
 
     if (Object.keys(nextErrors).length > 0) {
@@ -154,7 +152,7 @@ export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
       </div>
       <Textarea
         name="spec"
-        label="Specification"
+        label="Specification (optional)"
         placeholder="750 ml, kraft paper, leak-proof lid, food-safe…"
         rows={3}
         value={spec}
@@ -164,14 +162,13 @@ export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
         }}
         isInvalid={Boolean(fieldErrors.spec)}
         hint={fieldErrors.spec}
-        isRequired
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           name="deliveryCity"
           autoComplete="off"
           label="Deliver to"
-          placeholder="Dubai, Al Quoz…"
+          placeholder="Leave blank for your usual address…"
           value={deliveryCity}
           onChange={(v) => {
             setDeliveryCity(v);
@@ -179,7 +176,6 @@ export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
           }}
           isInvalid={Boolean(fieldErrors.deliveryCity)}
           hint={fieldErrors.deliveryCity}
-          isRequired
         />
         <div className="flex flex-col gap-1">
           <Label isRequired>Deliver by</Label>

@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { appendAudit } from "../lib/zeke/audit";
-import { formatMoney, itemById, nowIso, poTotals, restockById, round2, supplierById } from "../lib/zeke/logic";
+import { draftPo } from "../lib/zeke/award";
+import { formatMoney, restockById } from "../lib/zeke/logic";
 import { updateState } from "../lib/zeke/store";
 
 export default defineTool({
@@ -17,84 +17,25 @@ export default defineTool({
     return updateState((state) => {
       const r = restockById(state, restockId);
       if (!r) throw new Error(`No restock "${restockId}".`);
-      const quote = r.quotes.find((q) => q.supplierId === supplierId);
-      if (!quote) throw new Error(`No filed quote from "${supplierId}" on this restock. File it with record_quote first.`);
-      const winner = r.recommendation?.winner;
-      if (!winner) throw new Error("Call compare_quotes before drafting a PO. The winner is decided in code, not in the conversation.");
-      if (winner.supplierId !== supplierId) {
-        throw new Error(`compare_quotes picked ${supplierById(state, winner.supplierId)?.name ?? winner.supplierId}. Do not draft a PO for a different supplier; ask the buyer with ask_buyer first.`);
+      if (r.po && r.status === "po-review") {
+        return { poNumber: r.po.number, alreadyDrafted: true, next: "The PO is already drafted and waiting for the buyer. Don't draft another." };
       }
-      if (quote.lowConfidence) {
-        throw new Error(`${quote.lowConfidence} The buyer must confirm this quote in the app before a PO is drafted.`);
-      }
-      const supplier = supplierById(state, supplierId);
-      const item = itemById(state, r.itemId);
-      const { total } = poTotals({ quantity: r.quantity, unitPrice: quote.perUnit }, state.company.vatRate);
-      const at = nowIso();
-      const limit = state.company.orderLimit;
-
-      if (total > limit) {
-        r.status = "blocked";
-        r.block = {
-          reason: `The best quote for ${r.quantity} ${item?.unit ?? "units"} is AED ${formatMoney(total)} incl. VAT, over the AED ${formatMoney(limit)} limit for one order.`,
-          total,
-          supplierId,
-          perUnitInclVat: round2(quote.perUnit * (1 + state.company.vatRate)),
-        };
-        r.timeline.push({ at, text: "Stopped: best quote is over the spend limit" });
-        appendAudit(state, {
-          actor: "zeke",
-          action: "Blocked over limit",
-          detail: r.block.reason,
-          restockId,
-          supplierId,
-        });
-        const affordable = Math.floor(limit / (quote.perUnit * (1 + state.company.vatRate)));
+      const result = draftPo(state, r, supplierId, why);
+      if (result.kind === "blocked") {
         return {
           blocked: true,
-          totalInclVat: total,
-          limit,
-          overBy: round2(total - limit),
-          largestQuantityUnderLimit: affordable,
+          totalInclVat: result.total,
+          limit: result.limit,
+          overBy: result.overBy,
+          largestQuantityUnderLimit: result.largestQuantityUnderLimit,
           next: "Stop. Explain the gap and offer: cut the quantity, ask the owner to allow this order, or ask more suppliers.",
         };
       }
-
-      const number = `PO-${String(state.poCounter++).padStart(4, "0")}`;
-      const checks = [
-        `Under your AED ${formatMoney(limit)} limit for one order`,
-        `Price matches ${supplier?.name ?? "the supplier"}'s quote`,
-        ...(quote.meetsDeadline ? [`Meets your must-have: delivered by ${r.deadline}`] : []),
-        ...(supplier?.approved ? [`${supplier.name} is on your approved list`] : []),
-      ];
-      r.po = {
-        number,
-        supplierId,
-        description: item?.name ?? r.itemId,
-        quantity: r.quantity,
-        unitPrice: quote.perUnit,
-        deliverBy: quote.deliveryLabel,
-        payment: quote.paymentTerms ?? "As quoted",
-        checks,
-        status: "draft",
-        draftedAt: at,
-      };
-      r.status = "po-review";
-      r.block = undefined;
-      r.timeline.push({ at, text: `Drafted ${number} for ${supplier?.name}. ${why}` });
-      state.activity.unshift({ at, text: `Drafted ${number}` });
-      appendAudit(state, {
-        actor: "zeke",
-        action: `Drafted ${number}`,
-        detail: `${supplier?.name ?? supplierId}, ${r.quantity} at AED ${formatMoney(quote.perUnit, 2)} per unit, AED ${formatMoney(total, 2)} incl. VAT. ${why}`,
-        restockId,
-        supplierId,
-      });
       return {
-        poNumber: number,
-        supplier: supplier?.name,
-        totalInclVat: `AED ${formatMoney(total, 2)}`,
-        meetsDeadline: quote.meetsDeadline,
+        poNumber: result.poNumber,
+        supplier: result.supplier,
+        totalInclVat: `AED ${formatMoney(result.total, 2)}`,
+        meetsDeadline: result.meetsDeadline,
         next: "Tell the buyer the PO is ready to review in the app. Nothing is sent until they approve.",
       };
     });

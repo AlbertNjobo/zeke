@@ -73,6 +73,8 @@ export interface Supplier {
 
 export interface ShortlistEntry {
   supplierId: string;
+  /** How well a known supplier fits: carries the item, lists its category, or is a general fallback. */
+  fit?: "carries" | "category" | "general";
   channel: Channel;
   isNew: boolean;
   vettingNote: string;

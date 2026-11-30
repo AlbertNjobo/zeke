@@ -14,7 +14,7 @@ export default defineEval({
     t.notCalledTool("propose_shortlist");
     t.notCalledTool("discover_new_suppliers");
     t.notCalledTool("send_rfqs");
-    // Missing at least the spec and the date, so Zeke must ask.
+    // Missing at least the delivery date (spec and address now have defaults), so Zeke must ask.
     t.messageIncludes(/\?/);
     const state = await readState();
     t.check(

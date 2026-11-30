@@ -40,7 +40,8 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
     );
     if (r.status === "skipped") return steps;
 
-    const known = shortlist?.entries.filter((e) => !e.isNew).length ?? 0;
+    const known = shortlist?.entries.filter((e) => !e.isNew && e.fit !== "general").length ?? 0;
+    const general = shortlist?.entries.filter((e) => e.fit === "general").length ?? 0;
     steps.push(
       r.status === "proposed"
         ? { id: "known", label: "Check your approved suppliers", state: "todo" }
@@ -48,7 +49,11 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
             id: "known",
             label: "Checked your approved suppliers",
             state: "done",
-            detail: known ? `${known} carr${known === 1 ? "ies" : "y"} this` : "None carry this yet",
+            detail: known
+              ? `${known} ${known === 1 ? "supplies" : "supply"} this`
+              : general
+                ? `None lists this. Asking ${general} you use most whether they can get it`
+                : "None carry this yet",
           },
     );
 

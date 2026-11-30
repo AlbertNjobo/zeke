@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { createRequest, missingFields } from "../lib/zeke/requests";
+import { assumedDefaults, createRequest, missingFields } from "../lib/zeke/requests";
 import { updateState } from "../lib/zeke/store";
 
 export default defineTool({
@@ -25,17 +25,19 @@ export default defineTool({
       return {
         saved: false,
         missing,
-        next: "Ask the buyer these questions in one short message, then call this tool again with their answers. Don't guess, search or contact anyone yet.",
+        next: "Ask the buyer only these questions, in one short message, then call this tool again with their answers. Don't ask about anything else, guess, search or contact anyone yet.",
       };
     }
     return updateState((state) => {
+      const assumed = assumedDefaults(draft, state.company);
       const r = createRequest(state, draft, "zeke");
       return {
         saved: true,
         restockId: r.id,
         request: r.request,
+        assumed,
         knownSuppliers: r.supplierIds.length,
-        next: "Stop. Tell the buyer the request is waiting for them to confirm or edit in the app. Don't search for suppliers until [App] says they confirmed it.",
+        next: `Stop. Tell the buyer the request is waiting for them to confirm or edit in the app${assumed.length ? `, and mention in one line what you assumed: ${assumed.join("; ")}` : ""}. Don't search for suppliers until [App] says they confirmed it.`,
       };
     });
   },

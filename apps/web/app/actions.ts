@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
+import { autoAward, type AwardOutcome } from "@zeke/award";
 import { fileInboundMessage } from "@zeke/inbound";
 import { poBlockers, rfqMessage, sendFromZeke } from "@zeke/outbound";
-import { itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
+import { isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
+import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
 import { readState, resetState, updateState } from "@zeke/store";
@@ -34,8 +36,8 @@ export async function approveRestock(restockId: string): Promise<TellResult> {
       r.timeline.push({ at, text: "You confirmed the request spec" });
       appendAudit(s, { actor: "buyer", action: "Confirmed purchase request", detail: `Confirmed ${r.quantity} ${r.request.unit} of ${r.request.need}. Zeke may look for suppliers; nobody is contacted until you approve a shortlist.`, restockId });
       // Known suppliers are a lookup, so the shortlist is ready before this action returns.
-      const known = proposeKnownShortlist(s, r);
-      const discover = r.request.includeNewSuppliers || known === 0;
+      const { added: known, matched } = proposeKnownShortlist(s, r);
+      const discover = r.request.includeNewSuppliers || matched === 0;
       if (discover) r.discovery = { status: "running", startedAt: at };
       return { request: true, known, discover, ids: r.supplierIds };
     }
@@ -194,10 +196,38 @@ export async function confirmQuote(restockId: string, supplierId: string): Promi
     quote.lowConfidence = undefined;
     r.recommendation = undefined;
     r.timeline.push({ at, text: `You confirmed ${supplierName}'s quote` });
-    return supplierName;
+    return { supplierName, award: autoAward(s, r) };
   });
   refresh();
-  return tellZeke(restockId, `[App] The buyer checked and confirmed ${name}'s quote on restock ${restockId}. Compare the quotes again before drafting.`);
+  return tellZeke(restockId, `[App] The buyer checked and confirmed ${name.supplierName}'s quote on restock ${restockId}. ${awardMessage(name.award)}`);
+}
+
+function awardMessage(award: AwardOutcome) {
+  switch (award.kind) {
+    case "drafted":
+      return `The app compared the quotes and drafted ${award.poNumber}; it's waiting for the buyer. Don't compare or draft again.`;
+    case "blocked":
+      return "The app compared the quotes; the best is over the spend limit, so the purchase is blocked. Don't draft a PO.";
+    case "no-winner":
+      return "The app compared the quotes and none meets every must-have. Ask the buyer what to change.";
+    default:
+      return `Nothing to award yet: ${award.reason}`;
+  }
+}
+
+/** The buyer goes with the quotes already in, without waiting for the rest. Sends nothing. */
+export async function compareNow(restockId: string): Promise<TellResult> {
+  const award = await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r || r.status !== "collecting") throw new Error("This purchase isn't collecting quotes any more.");
+    const outcome = autoAward(s, r, { force: true });
+    if (outcome.kind === "waiting") throw new Error(outcome.reason);
+    r.timeline.push({ at: nowIso(), text: "You chose to go with the quotes already in" });
+    appendAudit(s, { actor: "buyer", action: "Closed quoting early", detail: `Compared ${r.quotes.length} quotes without waiting for the rest.`, restockId });
+    return outcome;
+  });
+  refresh();
+  return tellZeke(restockId, `[App] The buyer chose to go with the quotes already in on ${restockId}; stop chasing. ${awardMessage(award)}`);
 }
 
 export async function answerQuestion(restockId: string, questionId: string, answer: string): Promise<TellResult> {
@@ -401,6 +431,43 @@ export async function setEmailThreadResolved(restockId: string, supplierId: stri
     else delete s.emailThreads[key];
   });
   refresh();
+}
+
+/**
+ * One-tap reorder from Stock: the buyer has seen the quantity and suppliers on the card, so this
+ * creates the restock filled in and approves asking for quotes in one step. Items already on order
+ * are refused with a link to the open purchase instead.
+ */
+export async function reorderItem(itemId: string, quantity?: number): Promise<TellResult & { restockId?: string }> {
+  const created = await updateState((s) => {
+    const item = itemById(s, itemId);
+    if (!item) throw new Error("That item isn't in your stock list any more.");
+    if (quantity !== undefined && (!Number.isInteger(quantity) || quantity <= 0)) throw new Error("Enter a whole number above zero.");
+    const result = createRestockProposal(s, item, { quantity, by: "buyer" });
+    if (result.kind === "exists") return { error: "already", restockId: result.restock.id };
+    if (result.kind === "no-suppliers") return { error: `No approved supplier carries ${item.name} yet. Start a request instead and Zeke will find some.` };
+    return { restockId: result.restock.id };
+  });
+  if (created.error === "already") return { ok: false, error: "This item is already on order.", restockId: created.restockId };
+  if (created.error) return { ok: false, error: created.error };
+  const told = await approveRestock(created.restockId!);
+  return { ...told, restockId: created.restockId };
+}
+
+/** Propose restocks for every low item not already on order. Proposals only: nobody is asked yet. */
+export async function reorderAllLow(): Promise<{ ok: boolean; created: number; skipped: number; error?: string }> {
+  const counts = await updateState((s) => {
+    let created = 0;
+    let skipped = 0;
+    for (const item of s.items.filter((i) => i.tracked !== false && isLow(i))) {
+      const result = createRestockProposal(s, item, { by: "buyer" });
+      if (result.kind === "created") created += 1;
+      else skipped += 1;
+    }
+    return { created, skipped };
+  });
+  refresh();
+  return { ok: true, ...counts };
 }
 
 export async function runStockCheck(): Promise<TellResult> {
