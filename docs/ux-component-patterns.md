@@ -45,3 +45,42 @@ Research notes (30 Nov 2026) for the Phase 3 UI pass. They build on Marlo's UX f
 - [LangChain generative UI](https://docs.langchain.com/oss/python/langchain/frontend/generative-ui-overview) · [CopilotKit interactive components](https://docs.showcase.copilotkit.ai/built-in-agent/generative-ui/interactive) · [Novu generative UI](https://docs.novu.co/agents/channels/web-chat/generative-ui.md) · [Flow: gen UI for data SaaS](https://flow-ai.com/blog/gen-ui-for-data-centric-saas)
 - [Shopify Stocky low stock](https://help.shopify.com/en/manual/products/inventory/stocky/inventory-management/low-stock) · [Odoo stock dashboard](https://apps.odoo.com/apps/modules/19.0/mindscript_stock_dashboard)
 - [Lio on rfp.wiki](https://www.rfp.wiki/vendors/lio): its comparison card layout isn't public, so the quote-table notes above rely on the products listed here.
+
+---
+
+# Competitor screens vs Zeke, and the Phase 3 plan (30 Nov 2026)
+
+I looked directly at official product screenshots: Omnea (intake, request page, status), Zycus Merlin (intake), Tonkean (requester status) and Ramp (procurement page, PO card). I read Vendr's and inFlow's flows from their own pages. Zeke screens were checked in the running app after Phase 2.
+
+## What the best ones have in common
+
+1. **Quiet chrome.** Omnea and Merlin use an icon-only rail and almost no headers, badges or banners. The page is mostly whitespace plus one thing to do.
+2. **One box to start**, with 3 quick-start chips under it (Omnea: "Request a new product · Purchase a license · Find an existing supplier"). Chat then answers with small tappable cards, not walls of text.
+3. **The request page is a record, not a chat log.** Omnea and Tonkean both use the same layout: back + breadcrumb, a big title with an ID, a facts column (requester, value, due date, PR/PO numbers), one "Action needed: … due in 2 days" banner, and a horizontal workflow strip where each step shows who did it and when.
+4. **The agent is credited in one small line.** Ramp's PO card says "✳ Invoice matched by Agent" above a big title and three large numbers. The work shows; the AI doesn't narrate.
+5. **"Do it again" is one click.** Tonkean has "Duplicate request", Ramp has "Request again", and inFlow pre-selects the last vendor when reordering.
+6. **Anti-pattern to avoid:** Merlin's intake answers with ten numbered questions. Zeke now asks only for what's missing, so keep it that way.
+
+## Zeke today, screen by screen
+
+| Screen | What it is now | What the references suggest |
+| --- | --- | --- |
+| **Shell** | 244px rail with 9 links, a Workspace group, a dark-mode switch and a company card. On mobile it becomes a cut-off horizontal strip | 5 main links (Overview, Purchases, Stock, Suppliers, Inbox) and a "More" menu for Audit, Voice, Archive and Appearance. Mobile: a bottom tab bar plus a menu button. The collapsed rail is icons only, like Omnea |
+| **Home** | Demo banner box, face, headline, ask box (Phase 2), a 2-column grid of dense decision cards, an active-purchases list, stock watch, spend card | Greeting + headline + ask box + **3 chips from live state** ("Reorder masking tape", "Find a supplier", "Run a stock check"). "Needs you" becomes **one inbox list** (chip · item · amount · due · one action, Zycus/Tonkean style) instead of a card grid. The demo banner shrinks to one dismissible line |
+| **Purchase page** | One long column: reason, risk box, checklist, decision card, RFQ list, supplier timeline, replies, quotes, PO, a "What happened" disclosure | The **Omnea record layout**: header with back, title, ID and status chip; **one Action-needed banner** with the single decision; a **facts column** (item, quantity, due, delivery, cap, suppliers, PO number); a main column with a compact horizontal stepper, the decision card, quotes, then "Who's where". Activity becomes a tab |
+| **Quotes** | Table with a chosen row and a "Compared in code" line | A green **Best value** badge (colour plus text), a legend (flagged · late · no reply), and a source link per row |
+| **PO** | Drawer with the PO view and Approve | Ramp-style card: "✳ Drafted by Zeke", a big PO number, 3 large numbers (total incl. VAT, quantity, delivery), the supplier, and the addresses (Phase 1) |
+| **Chat** | Live chat with interactive cards and follow-up buttons (Phase 2) | A Merlin-style history list on the left (it lives in Chat Archive now). Cards credit the agent in one line |
+| **Stock** | Cards with a bar, on-order status and reorder (Phase 2) | Pre-select the **last supplier** used (inFlow). Show days left as the main number. Table view on wide screens |
+| **Sent purchases** | Read-only | **Request again** (Tonkean/Ramp): a new request with the same spec and supplier |
+
+## Phase 3: polish, in order
+
+1. **Shell and mobile nav:** 5 main links + More, a bottom tab bar on phones, icon-only collapse. This fixes Marlo's cut-off Stock and Audit.
+2. **Purchase page as a record:** header (back, title, ID, status chip), an Action-needed banner, a facts column, and a compact stepper; Activity in a tab. Make sure every thread has Back and a way to message Zeke.
+3. **Home as an inbox:** live chips under the ask box, "Needs you" as a list, a slimmer demo line, and fewer stat rows.
+4. **Quote table and PO card:** Best value badge + legend + sources; the PO card with "✳ Drafted by Zeke".
+5. **Request again and last supplier** on sent purchases and reorders.
+6. **Consistency pass:** cards `rounded-3xl` with `border-border-button-default` (Stock cards use `rounded-xl` today), one status-chip set, then dark mode, 375px and 100% zoom checks.
+
+Sources for this section: official screenshots on [omnea.co](https://www.omnea.co/) (intake, request page, status page), [Zycus Merlin intake](https://media.zycus.com/wp-content/uploads/2026/11/17042930/how-it-works-screen-merlin-intake-2-request-captured.jpg), [Tonkean requester transparency](https://cdn.prod.website-files.com/63c62ed19dd93382b24b4825/654441b3aada5a5cfcd16cdf_4.%20Requester%20Transparency.png), [Ramp Procurement](https://ramp.com/procurement), [Vendr Ruth](https://www.vendr.com/ruth), [inFlow reorder stock](https://inflowinventory.com/support/cloud/is-there-a-way-to-reorder-items-that-are-low-in-stock) and [inFlow vendor suggestions](https://inflowinventory.com/support/cloud/can-inflow-suggest-items-to-reorder-from-a-vendor).
