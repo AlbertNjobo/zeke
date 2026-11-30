@@ -274,7 +274,7 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
               href,
               chip: "Restock",
               title: name,
-              line: `Ask ${r.supplierIds.length} suppliers for ${r.quantity} ${unit}`,
+              line: `Ask ${r.supplierIds.length} supplier${r.supplierIds.length === 1 ? "" : "s"} for ${r.quantity} ${unit}`,
               amount: r.estimate ? `~AED ${formatMoney(r.estimate)}` : undefined,
               due,
               action: "Review",

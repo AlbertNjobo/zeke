@@ -1,9 +1,10 @@
 "use client";
 
-import { RiAlertLine, RiInboxArchiveLine } from "@remixicon/react";
+import { RiAlertLine, RiInboxArchiveLine, RiRepeatLine, RiSparkling2Line } from "@remixicon/react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, skipRestock, stopDiscovery } from "@/app/actions";
+import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, skipRestock, stopDiscovery } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelLabel } from "@/components/zeke/channel";
@@ -46,6 +47,7 @@ interface Props {
 }
 
 export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans }: Props) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
   const supplierName = (id: string) => suppliers.find((s) => s.id === id)?.name ?? id;
@@ -75,9 +77,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   function bannerText(kind: string) {
     switch (kind) {
       case "confirm":
-        return r.origin === "request" ? "check the request and confirm it." : `approve asking ${r.supplierIds.length} suppliers for quotes.`;
+        return r.origin === "request" ? "check the request and confirm it." : `approve asking ${r.supplierIds.length} supplier${r.supplierIds.length === 1 ? "" : "s"} for quotes.`;
       case "shortlist":
-        return `approve who Zeke asks (${r.shortlist?.entries.length ?? 0} suppliers).`;
+        return `approve who Zeke asks (${r.shortlist?.entries.length ?? 0} supplier${r.shortlist?.entries.length === 1 ? "" : "s"}).`;
       case "po":
         return `review and approve ${r.po?.number ?? "the purchase order"}.`;
       case "blocked":
@@ -248,7 +250,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         {r.status === "proposed" && r.origin !== "request" ? (
           <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
             <p className="text-headline-medium">
-              Ask {r.supplierIds.length} suppliers for {r.quantity} {unit}, about AED {formatMoney(r.estimate)} incl. VAT?
+              Ask {r.supplierIds.length} supplier{r.supplierIds.length === 1 ? "" : "s"} for {r.quantity} {unit}, about AED {formatMoney(r.estimate)} incl. VAT?
             </p>
             <p className="text-body-regular text-text-secondary">
               {r.supplierIds.map(supplierName).join(", ")} · must arrive by {deadline}. Asking costs nothing; you approve the PO later, inside your AED {formatMoney(company.orderLimit)} cap.
@@ -423,6 +425,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               quantity={r.quantity}
               company={company}
               chosen={r.po?.supplierId}
+              best={r.recommendation?.winner?.supplierId}
+              assessed={r.recommendation?.assessed}
               onConfirm={(supplierId) => run(() => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
             />
             {r.recommendation?.winner ? (
@@ -449,15 +453,28 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
 
         {r.status === "po-review" && r.po ? (
           <Indented id="decision-po" className="flex flex-col gap-3.5 rounded-3xl border border-accent-200 bg-background-primary-default p-4">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-headline-medium">
-                {r.po.number} · {poSupplier?.name}
-              </span>
-              <span className="text-body-regular text-text-secondary">
-                {r.po.quantity} {unit} · <span className="font-mono">AED {formatMoney(poTotal)}</span> incl. VAT · {formatDeadline(r.po.deliverBy, r.po.draftedAt)}
+            <span className="flex items-center gap-1.5 text-caption-1-medium text-accent-700">
+              <RiSparkling2Line className="size-3.5" aria-hidden />
+              Drafted by Zeke · winner and cap checked in code
+            </span>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-title-3-semibold">{r.po.number}</span>
+              <span className="text-body-2-regular text-text-secondary">
+                to {poSupplier?.name}
                 {r.po.status === "held" ? " · held, not sent" : ""}
               </span>
             </div>
+            <dl className="grid grid-cols-3 gap-3 border-y border-separator-border py-3">
+              <Fact label="Total incl. VAT">
+                <span className="text-headline-medium tabular-nums">AED {formatMoney(poTotal)}</span>
+              </Fact>
+              <Fact label="Quantity">
+                <span className="text-headline-medium tabular-nums">{r.po.quantity}</span> {unit}
+              </Fact>
+              <Fact label="Delivered by">
+                <span className="text-headline-medium">{formatDeadline(r.po.deliverBy, r.po.draftedAt)}</span>
+              </Fact>
+            </dl>
             <div className="flex flex-wrap gap-2">
               <DrawerTrigger>
                 <Button disabled={pending}>Review PO</Button>
@@ -504,6 +521,23 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               {r.po.sentAt ? ` at ${shortTime(r.po.sentAt)}` : ""}.
             </p>
             {r.po.simulated ? <p className="text-body-2-regular text-text-secondary">Simulated: nothing left the machine.</p> : null}
+            <div>
+              <Button
+                size="small"
+                variant="secondary"
+                leadingIcon={RiRepeatLine}
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    const res = await requestAgain(r.id);
+                    if (res.restockId) router.push(`/conversations/${res.restockId}`);
+                    else setNotice({ tone: "error", text: res.error ?? "Couldn't start it again." });
+                  })
+                }
+              >
+                Request again
+              </Button>
+            </div>
           </ZekeSays>
         ) : null}
 

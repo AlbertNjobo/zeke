@@ -562,7 +562,7 @@ export function InlineShortlistCard({
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-headline-medium text-text-primary">Supplier shortlist</h3>
-        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : `${entries.length} suppliers`}</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : `${entries.length} supplier${entries.length === 1 ? "" : "s"}`}</ReviewBadge>
       </div>
       <p className="text-body-2-regular text-text-secondary">
         Zeke asks only these {entries.length} for quotes. Asking costs nothing; you approve the purchase order separately.

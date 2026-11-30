@@ -454,6 +454,32 @@ export async function reorderItem(itemId: string, quantity?: number): Promise<Te
   return { ...told, restockId: created.restockId };
 }
 
+/**
+ * "Request again" on a finished purchase (Tonkean, Ramp): the same item and quantity, ready to
+ * approve, with a fresh deadline. Nothing is sent until the buyer approves it.
+ */
+export async function requestAgain(restockId: string): Promise<{ ok: boolean; restockId?: string; error?: string }> {
+  const result = await updateState((s): { ok: boolean; restockId?: string; error?: string } => {
+    const r = restockById(s, restockId);
+    if (!r) return { ok: false, error: "That purchase no longer exists." };
+    if (r.origin === "request" && r.request) {
+      const due = new Date(Date.now() + (4 + 7 * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const { confirmedAt: _c, ...spec } = r.request;
+      const next = createRequest(s, { ...spec, deliverBy: due }, "buyer");
+      next.timeline.push({ at: nowIso(), text: `Started again from ${r.po?.number ?? "an earlier request"}` });
+      return { ok: true, restockId: next.id };
+    }
+    const item = itemById(s, r.itemId);
+    if (!item) return { ok: false, error: "That item isn't in your stock list any more." };
+    const result = createRestockProposal(s, item, { quantity: r.quantity, by: "buyer" });
+    if (result.kind === "exists") return { ok: true, restockId: result.restock.id };
+    if (result.kind === "no-suppliers") return { ok: false, error: `No approved supplier carries ${item.name} any more.` };
+    return { ok: true, restockId: result.restock.id };
+  });
+  refresh();
+  return result;
+}
+
 /** Propose restocks for every low item not already on order. Proposals only: nobody is asked yet. */
 export async function reorderAllLow(): Promise<{ ok: boolean; created: number; skipped: number; error?: string }> {
   const counts = await updateState((s) => {
