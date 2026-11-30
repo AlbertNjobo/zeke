@@ -1,6 +1,6 @@
 "use client";
 
-import { parseDate, type CalendarDate } from "@internationalized/date";
+import { parseDate, today, type CalendarDate } from "@internationalized/date";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPurchaseRequest, updateRequestSpec } from "@/app/actions";
@@ -11,6 +11,9 @@ import { Input } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
 import { Textarea } from "@/components/base/textarea/textarea";
 import type { PurchaseSpec } from "@zeke/types";
+
+/** Today on the buyer's calendar (the demo clinic is in Dubai). */
+const buyerToday = () => today("Asia/Dubai");
 
 interface Props {
   /** Edit an existing, unconfirmed request instead of creating one. */
@@ -182,6 +185,8 @@ export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
           <Label isRequired>Deliver by</Label>
           <DatePicker
             aria-label="Deliver by"
+            minValue={buyerToday()}
+            defaultFocusedValue={buyerToday().add({ days: 7 })}
             value={deliverBy}
             onChange={(v) => {
               setDeliverBy(v);

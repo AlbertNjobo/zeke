@@ -2,7 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { appendAudit } from "../lib/zeke/audit";
 import { formatMoney, nowIso, poTotals, restockById, supplierById } from "../lib/zeke/logic";
-import { sendFromZeke } from "../lib/zeke/outbound";
+import { poBlockers, sendFromZeke } from "../lib/zeke/outbound";
 import { readState, updateState } from "../lib/zeke/store";
 
 export default defineTool({
@@ -19,6 +19,8 @@ export default defineTool({
     if (poTotals(r.po, state.company.vatRate).total > state.company.orderLimit) {
       return { type: "denied", reason: "This PO is over the spend limit and can't be sent." };
     }
+    const blockers = poBlockers(state.company, r.po);
+    if (blockers.length) return { type: "denied", reason: `The PO still has missing details: ${blockers.join(" ")}` };
     if (r.po.status === "approved") return "approved";
     if (r.po.status === "sent") return { type: "denied", reason: "This PO was already sent." };
     return { type: "denied", reason: "The buyer hasn't approved this PO. Wait for their approval in the app." };

@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
 import { fileInboundMessage } from "@zeke/inbound";
-import { rfqMessage, sendFromZeke } from "@zeke/outbound";
+import { poBlockers, rfqMessage, sendFromZeke } from "@zeke/outbound";
 import { itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
+import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
 import { readState, resetState, updateState } from "@zeke/store";
 import type { StockItem } from "@zeke/types";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
@@ -32,31 +33,86 @@ export async function approveRestock(restockId: string): Promise<TellResult> {
       r.request.confirmedAt = at;
       r.timeline.push({ at, text: "You confirmed the request spec" });
       appendAudit(s, { actor: "buyer", action: "Confirmed purchase request", detail: `Confirmed ${r.quantity} ${r.request.unit} of ${r.request.need}. Zeke may look for suppliers; nobody is contacted until you approve a shortlist.`, restockId });
-      return { request: true, includeNew: r.request.includeNewSuppliers };
+      // Known suppliers are a lookup, so the shortlist is ready before this action returns.
+      const known = proposeKnownShortlist(s, r);
+      const discover = r.request.includeNewSuppliers || known === 0;
+      if (discover) r.discovery = { status: "running", startedAt: at };
+      return { request: true, known, discover, ids: r.supplierIds };
     }
     r.timeline.push({ at, text: `You approved asking for quotes on ${r.quantity}` });
     appendAudit(s, { actor: "buyer", action: "Approved restock", detail: `Approved asking ${r.supplierIds.length} suppliers for quotes on ${r.quantity}.`, restockId });
-    return { request: false, includeNew: false };
+    return { request: false, known: 0, discover: false, ids: [] as string[] };
   });
   refresh();
-  if (kind.request) {
-    const told = await tellZeke(
-      restockId,
-      `[App] The buyer confirmed the purchase request ${restockId}. Search known suppliers${kind.includeNew ? ", then discover new ones with the discover_suppliers subagent" : ""}, and propose a shortlist. Contact nobody until the shortlist is approved.`,
-    );
-    if (!told.ok) {
-      await proposeDemoShortlist(restockId);
-      return { ok: true };
-    }
-    return told;
+  if (!kind.request) {
+    return tellZeke(restockId, `[App] The buyer approved restock ${restockId}. Ask the suppliers for quotes now.`);
   }
-  return tellZeke(restockId, `[App] The buyer approved restock ${restockId}. Ask the suppliers for quotes now.`);
+  if (!kind.discover) {
+    // Nothing for the agent to research; it only needs to know where things stand.
+    await tellZeke(
+      restockId,
+      `[App] The buyer confirmed purchase request ${restockId}. The app shortlisted ${kind.known} known suppliers (${kind.ids.join(", ")}) and the buyer is reviewing them. Don't search or propose anything; contact nobody until the shortlist is approved.`,
+    );
+    return { ok: true };
+  }
+  const told = await tellZeke(
+    restockId,
+    `[App] The buyer confirmed purchase request ${restockId}. ${kind.known ? `The app already shortlisted ${kind.known} known suppliers (${kind.ids.join(", ")}). ` : "Nobody in the directory carries this. "}Find new suppliers with the discover_suppliers subagent, record them with discover_new_suppliers, then call propose_shortlist with only the new ids (an empty list if none fit). Contact nobody until the shortlist is approved.`,
+  );
+  if (!told.ok) {
+    await updateState((s) => {
+      const r = restockById(s, restockId);
+      if (r) finishDiscovery(r, "failed");
+    });
+    if (kind.known === 0) await proposeDemoShortlist(restockId);
+    refresh();
+  }
+  return { ok: true };
+}
+
+/** Search again after a rejected or empty shortlist. Nobody is contacted by this. */
+export async function retryDiscovery(restockId: string): Promise<TellResult> {
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r || r.status !== "approved" || r.rfqs.length > 0) throw new Error("This purchase is past the shortlist stage.");
+    if (r.shortlist?.status === "rejected") r.shortlist = undefined;
+    r.discovery = { status: "running", startedAt: nowIso() };
+    r.timeline.push({ at: nowIso(), text: "You asked Zeke to search for new suppliers" });
+  });
+  refresh();
+  const told = await tellZeke(
+    restockId,
+    `[App] The buyer wants new suppliers for ${restockId}. Find them with the discover_suppliers subagent, record them with discover_new_suppliers, then call propose_shortlist with their ids (an empty list if none fit). Contact nobody until the shortlist is approved.`,
+  );
+  if (!told.ok) {
+    await updateState((s) => {
+      const r = restockById(s, restockId);
+      if (r) finishDiscovery(r, "failed");
+    });
+    refresh();
+  }
+  return told;
+}
+
+/** The buyer stops the background search; whatever is on the shortlist stays. */
+export async function stopDiscovery(restockId: string): Promise<TellResult> {
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r?.discovery || r.discovery.status !== "running") return;
+    finishDiscovery(r, "stopped");
+    r.timeline.push({ at: nowIso(), text: "You stopped the search for new suppliers" });
+  });
+  refresh();
+  return tellZeke(restockId, `[App] The buyer stopped the search for new suppliers on ${restockId}. Don't add anyone to the shortlist.`);
 }
 
 export async function skipRestock(restockId: string): Promise<TellResult> {
   await updateState((s) => {
     const r = restockById(s, restockId);
-    if (!r || r.status !== "proposed") throw new Error("This proposal isn't waiting for approval any more.");
+    // Droppable until anyone has been asked: before approval, or approved with no RFQ out yet.
+    const droppable = r && (r.status === "proposed" || (r.status === "approved" && r.rfqs.length === 0));
+    if (!r || !droppable) throw new Error("This can't be dropped any more: suppliers have already been asked.");
+    if (r.discovery?.status === "running") finishDiscovery(r, "stopped");
     const at = nowIso();
     r.status = "skipped";
     r.timeline.push({ at, text: "You skipped this restock. Nothing was sent." });
@@ -72,6 +128,8 @@ export async function approvePo(restockId: string): Promise<TellResult> {
     if (!r?.po || r.status !== "po-review" || (r.po.status !== "draft" && r.po.status !== "held")) {
       throw new Error("This purchase order isn't waiting for approval any more.");
     }
+    const blockers = poBlockers(s.company, r.po);
+    if (blockers.length) throw new Error(`Can't approve yet. ${blockers.join(" ")}`);
     const at = nowIso();
     r.po.status = "approved";
     r.po.approvedAt = at;

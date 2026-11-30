@@ -3,8 +3,10 @@ import { purchaseRisk } from "@zeke/timeline";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 export type { Channel, Company, PurchaseOrder, Question, Quote, QuoteSource, Restock, StockItem, Supplier, SupplierEvent, ZekeState } from "@zeke/types";
-export { formatMoney, isLow, itemById, needsBuyer, openQuestions, poTotals, supplierById } from "@zeke/logic";
-export { purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
+export { allPendingDecisions, formatMoney, isLow, itemById, needsBuyer, openQuestions, pendingDecisions, poTotals, supplierById, type Decision } from "@zeke/logic";
+export { formatDeadline, purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
+export { discoveryIsSlow, purchaseProgress, type ProgressStep, type StepState } from "@zeke/progress";
+export type { DeliveryPlan } from "@zeke/outbound";
 
 export type ZekeMood =
   | "idle"

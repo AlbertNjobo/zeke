@@ -4,7 +4,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { ChannelIcons, NewRequestButton, ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
 import { getState } from "@/lib/zeke/server";
-import { formatMoney, itemById, longTime, openQuestions, purchaseRisk, supplierById, type Channel } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, itemById, longTime, openQuestions, purchaseRisk, supplierById, type Channel } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +88,7 @@ export default async function ConversationsPage() {
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <h3 className="truncate text-headline-medium text-text-primary">{item?.name ?? r.itemId}</h3>
                         <p className="truncate text-body-2-regular text-text-secondary">
-                          {r.quantity} {item?.unit ?? "units"} · {r.deadline}
+                          {r.quantity} {item?.unit ?? "units"} · {formatDeadline(r.deadline, r.createdAt)}
                         </p>
                       </div>
                       <ReviewBadge tone={risk.atRisk ? "attention" : status.tone}>

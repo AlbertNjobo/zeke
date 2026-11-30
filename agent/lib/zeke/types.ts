@@ -86,6 +86,14 @@ export interface Shortlist {
   decidedAt?: string;
 }
 
+export interface Discovery {
+  status: "running" | "done" | "failed" | "stopped";
+  startedAt: string;
+  finishedAt?: string;
+  /** How many new candidates it added to the shortlist. */
+  added?: number;
+}
+
 export interface ChaseRecord {
   supplierId: string;
   channel: Channel;
@@ -292,6 +300,8 @@ export interface Restock {
   /** Cheapest quote that met every must-have, computed by compare_quotes. */
   recommendation?: QuoteComparison;
   shortlist?: Shortlist;
+  /** Background search for new suppliers. Runs beside the shortlist; never blocks the buyer. */
+  discovery?: Discovery;
   chases: ChaseRecord[];
   inbound: InboundMessage[];
   emailReplies: EmailReply[];

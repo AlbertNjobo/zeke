@@ -3,11 +3,11 @@ import { AppRail } from "@/components/zeke/app-rail";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
 import {
+  allPendingDecisions,
   appMood,
   characterExpression,
   formatMoney,
   isLow,
-  openQuestions,
   type ZekeMood,
 } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -24,15 +24,13 @@ interface AppShellProps {
 /** Collapsible Orchestra-style sidebar plus main canvas. */
 export async function AppShell({ children, zekeState, live = true, className }: AppShellProps) {
   const state = await getState();
-  const open = state.restocks.filter((r) => r.status !== "sent" && r.status !== "skipped");
-  const needsYouCount = open.reduce((sum, r) => {
-    let count = 0;
-    if (r.status === "proposed" || r.status === "po-review" || r.status === "blocked") count += 1;
-    if (r.shortlist?.status === "proposed") count += 1;
-    count += openQuestions(r).length;
-    return sum + count;
-  }, 0);
-  const pendingSuppliersCount = state.suppliers.filter((s) => !s.approved).length;
+  const needsYouCount = allPendingDecisions(state).length;
+  // Candidates found by research are reviewed on a purchase's shortlist, so only suppliers nobody
+  // has put in front of the buyer yet count here.
+  const onOpenShortlist = new Set(
+    state.restocks.filter((r) => r.shortlist?.status === "proposed").flatMap((r) => r.shortlist!.entries.map((e) => e.supplierId)),
+  );
+  const pendingSuppliersCount = state.suppliers.filter((s) => !s.approved && s.source !== "new" && !onOpenShortlist.has(s.id)).length;
   const lowStockCount = state.items.filter((i) => i.tracked !== false && isLow(i)).length;
 
   return (

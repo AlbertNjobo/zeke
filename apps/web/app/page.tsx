@@ -13,11 +13,14 @@ import { getState } from "@/lib/zeke/server";
 import {
   appMood,
   characterExpression,
+  formatDeadline,
   formatMoney,
   isLow,
   itemById,
   openQuestions,
+  pendingDecisions,
   poTotals,
+  purchaseProgress,
   purchaseRisk,
   statusLine,
   supplierById,
@@ -41,7 +44,8 @@ export default async function HomePage() {
   const state = await getState();
   const open = state.restocks.filter((r) => r.status !== "sent" && r.status !== "skipped");
   const cards = open.flatMap((r) => needsYouCards(state, r));
-  const working = open.filter((r) => r.status === "approved" || (r.status === "collecting" && openQuestions(r).length === 0));
+  // Moving without the buyer: anything waiting on a decision is a card above, not a row here.
+  const working = open.filter((r) => (r.status === "approved" || r.status === "collecting") && pendingDecisions(r).length === 0);
   const onCall = working.find((r) => r.rfqs.some((q) => q.channel === "phone" && !r.quotes.some((x) => x.supplierId === q.supplierId)));
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
@@ -121,6 +125,7 @@ export default async function HomePage() {
             {working.map((r) => {
               const item = itemById(state, r.itemId);
               const risk = purchaseRisk(state, r);
+              const step = purchaseProgress(state, r).find((s) => s.state !== "done");
               return (
                 <Link
                   key={r.id}
@@ -128,20 +133,22 @@ export default async function HomePage() {
                   className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-background-secondary-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-body-medium text-text-primary">{item?.name ?? r.itemId}</span>
+                    <span className="truncate text-body-medium text-text-primary">{r.request?.need ?? item?.name ?? r.itemId}</span>
                     <span className="text-caption-1-regular text-text-tertiary">
-                      {r.quantity} {item?.unit ?? "units"} · Deadline {r.deadline}
+                      {r.quantity} {item?.unit ?? "units"} · Due {formatDeadline(r.deadline, r.createdAt)}
                     </span>
                   </div>
                   <div className="flex items-center gap-5">
-                    <span className="text-body-2-regular tabular-nums text-text-secondary">
-                      {r.quotes.length}/{r.supplierIds.length} quotes
-                    </span>
-                    <span className="text-body-2-medium tabular-nums text-text-primary">
-                      AED {formatMoney(r.estimate)}
-                    </span>
-                    <span className="text-caption-1-medium text-text-tertiary">
-                      {risk.atRisk ? "At risk" : r.status === "approved" ? "Preparing" : "Collecting"}
+                    {r.rfqs.length > 0 ? (
+                      <span className="text-body-2-regular tabular-nums text-text-secondary">
+                        {r.quotes.length}/{r.rfqs.length} quotes
+                      </span>
+                    ) : null}
+                    {r.estimate > 0 ? (
+                      <span className="text-body-2-medium tabular-nums text-text-primary">AED {formatMoney(r.estimate)}</span>
+                    ) : null}
+                    <span className={risk.atRisk ? "text-caption-1-medium text-text-error-primary" : "text-caption-1-medium text-text-tertiary"}>
+                      {risk.atRisk ? "At risk" : (step?.label ?? "With Zeke")}
                     </span>
                     <RiArrowRightLine className="size-4 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
                   </div>
@@ -233,7 +240,64 @@ function StatusInline({ status }: { status: StatusLine }) {
 function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
   const item = itemById(state, r.itemId);
   const cards: ReactNode[] = [];
-  if (r.status === "proposed" && item) {
+  // One card per pending decision, so the headline and the rail badge (both counting
+  // pendingDecisions) always match what's on screen.
+  const kinds = new Set(pendingDecisions(r).map((d) => d.kind));
+  if (kinds.has("confirm") && (r.origin === "request" || !item)) {
+    cards.push(
+      <TrayCard
+        key={`${r.id}-confirm`}
+        attention
+        footer={
+          <>
+            <span className="text-caption-1-regular">Nobody is contacted yet</span>
+            <ActionLink href={`/conversations/${r.id}`}>Confirm request</ActionLink>
+          </>
+        }
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="truncate text-headline-medium text-text-primary">{r.request?.need ?? item?.name ?? r.itemId}</h3>
+            <p className="text-body-2-regular text-text-secondary">Check the spec, then Zeke shortlists suppliers.</p>
+          </div>
+          <ReviewBadge>To Confirm</ReviewBadge>
+        </div>
+        <div className="flex flex-col">
+          <StatRow first label="Quantity" value={`${r.quantity} ${r.request?.unit ?? item?.unit ?? "units"}`} />
+          <StatRow label="Due" value={formatDeadline(r.deadline, r.createdAt)} />
+        </div>
+      </TrayCard>,
+    );
+  }
+  if (kinds.has("shortlist") && r.shortlist) {
+    const names = r.shortlist.entries.map((e) => supplierById(state, e.supplierId)?.name ?? e.supplierId);
+    const fresh = r.shortlist.entries.filter((e) => e.isNew).length;
+    cards.push(
+      <TrayCard
+        key={`${r.id}-shortlist`}
+        attention
+        footer={
+          <>
+            <span className="text-caption-1-regular">Nothing sent until you approve</span>
+            <ActionLink href={`/conversations/${r.id}`}>Review shortlist</ActionLink>
+          </>
+        }
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="truncate text-headline-medium text-text-primary">{r.request?.need ?? item?.name ?? r.itemId}</h3>
+            <p className="line-clamp-2 text-body-2-regular text-text-secondary">Ask {names.join(", ")} for quotes?</p>
+          </div>
+          <ReviewBadge>Shortlist</ReviewBadge>
+        </div>
+        <div className="flex flex-col">
+          <StatRow first label="Suppliers" value={fresh ? `${names.length} · ${fresh} new` : names.length} />
+          <StatRow label="Due" value={formatDeadline(r.deadline, r.createdAt)} />
+        </div>
+      </TrayCard>,
+    );
+  }
+  if (kinds.has("confirm") && r.origin !== "request" && item) {
     cards.push(
       <ProposalCard
         key={`${r.id}-proposal`}
@@ -280,7 +344,7 @@ function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
         <div className="flex flex-col">
           <StatRow first label="Total incl. VAT" value={`AED ${formatMoney(total)}`} dot="attention" />
           <StatRow label="Quantity" value={`${r.po.quantity} ${item?.unit ?? "units"}`} />
-          <StatRow label="Deliver by" value={r.po.deliverBy} />
+          <StatRow label="Deliver by" value={formatDeadline(r.po.deliverBy, r.po.draftedAt)} />
         </div>
       </TrayCard>,
     );
@@ -344,6 +408,18 @@ function needsYouCards(state: ZekeState, r: Restock): ReactNode[] {
     );
   }
   return cards;
+}
+
+function ActionLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+    >
+      {children}
+      <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+    </Link>
+  );
 }
 
 function SpendCard({ state }: { state: ZekeState }) {

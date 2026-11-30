@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelIcon } from "@/components/zeke/channel";
-import { formatMoney, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
+import { poBlockers } from "@zeke/placeholders";
 import { cx } from "@/utils/cx";
 
 const SOURCE_LABEL: Record<QuoteSource["kind"], string> = { email: "Email", phone: "Call", whatsapp: "WhatsApp" };
@@ -155,8 +156,20 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
 
 export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder; supplier?: Supplier; company: Company }) {
   const totals = poTotals(po, company.vatRate);
+  const blockers = poBlockers(company, po);
   return (
     <>
+      {blockers.length ? (
+        <div role="alert" className="flex gap-2 rounded-2xl border border-border-error-default px-4 py-3 text-body-2-regular">
+          <RiAlertLine className="mt-0.5 size-4 shrink-0 text-text-error-primary" aria-hidden />
+          <div className="flex flex-col gap-0.5">
+            <span className="text-body-2-medium text-text-error-primary">This PO can&apos;t be sent yet</span>
+            {blockers.map((b) => (
+              <span key={b} className="text-text-secondary">{b}</span>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3.5 rounded-2xl border border-border-button-default p-4.5 text-body-2-regular">
         <div className="flex items-start justify-between">
           <div className="flex flex-col gap-0.5">
@@ -214,7 +227,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
         <dl className="grid grid-cols-2 gap-3">
           <div>
             <dt className="text-caption-1-regular text-text-secondary">Deliver by</dt>
-            <dd>{po.deliverBy}</dd>
+            <dd>{formatDeadline(po.deliverBy, po.draftedAt)}</dd>
           </div>
           <div>
             <dt className="text-caption-1-regular text-text-secondary">Payment</dt>

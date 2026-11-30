@@ -58,8 +58,35 @@ export function openQuestions(r: Restock) {
   return r.questions.filter((q) => q.answer === undefined);
 }
 
+export type DecisionKind = "confirm" | "shortlist" | "po" | "blocked" | "question";
+
+export interface Decision {
+  kind: DecisionKind;
+  restockId: string;
+  questionId?: string;
+}
+
+/**
+ * Everything waiting on the buyer for one purchase. The rail badge, the Home headline and the Home
+ * cards all count this list, so they can never disagree.
+ */
+export function pendingDecisions(r: Restock): Decision[] {
+  if (!isOpen(r)) return [];
+  const out: Decision[] = [];
+  if (r.status === "proposed") out.push({ kind: "confirm", restockId: r.id });
+  if (r.status === "approved" && r.shortlist?.status === "proposed" && r.shortlist.entries.length > 0) out.push({ kind: "shortlist", restockId: r.id });
+  if (r.status === "po-review") out.push({ kind: "po", restockId: r.id });
+  if (r.status === "blocked") out.push({ kind: "blocked", restockId: r.id });
+  for (const q of openQuestions(r)) out.push({ kind: "question", restockId: r.id, questionId: q.id });
+  return out;
+}
+
+export function allPendingDecisions(state: ZekeState): Decision[] {
+  return state.restocks.flatMap(pendingDecisions);
+}
+
 export function needsBuyer(r: Restock) {
-  return r.status === "proposed" || r.status === "po-review" || r.status === "blocked" || openQuestions(r).length > 0;
+  return pendingDecisions(r).length > 0;
 }
 
 export function suppliersFor(state: ZekeState, itemId: string): Supplier[] {
