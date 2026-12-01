@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/zeke/app-shell";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
 import { getState } from "@/lib/zeke/server";
-import { itemById, purchaseRisk, purchaseTimeline, threadView } from "@/lib/zeke/views";
+import { deliveryPlan } from "@zeke/outbound";
+import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTimeline, threadView, type DeliveryPlan } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,15 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     (s) => restock.supplierIds.includes(s.id) || shortlisted.has(s.id) || s.id === restock.block?.supplierId || restock.quotes.some((q) => q.supplierId === s.id),
   );
 
+  // What each send would actually do (address, sender, live or simulated), shown before the buyer approves.
+  const plans: Record<string, DeliveryPlan> = {};
+  for (const entry of restock.shortlist?.entries ?? []) {
+    const supplier = state.suppliers.find((s) => s.id === entry.supplierId);
+    if (supplier) plans[supplier.id] = deliveryPlan(supplier, supplier.preferredChannel, state.company);
+  }
+  const poSupplier = restock.po ? state.suppliers.find((s) => s.id === restock.po?.supplierId) : undefined;
+  if (poSupplier) plans[`po:${poSupplier.id}`] = deliveryPlan(poSupplier, "email", state.company);
+
   return (
     <AppShell zekeState={threadView(state, restock).face}>
       <RestockConversation
@@ -28,6 +38,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         // Computed here, against one clock, so the server and the browser render the same positions.
         timeline={purchaseTimeline(state, restock)}
         risk={purchaseRisk(state, restock)}
+        progress={purchaseProgress(state, restock)}
+        discoverySlow={discoveryIsSlow(restock)}
+        plans={plans}
       />
     </AppShell>
   );

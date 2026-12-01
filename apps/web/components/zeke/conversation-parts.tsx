@@ -1,3 +1,4 @@
+import { RiArrowDownLine, RiArrowLeftLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ZekeFace } from "@/components/zeke/zeke-face";
@@ -52,8 +53,12 @@ export function YouSaid({ children }: { children: ReactNode }) {
 }
 
 /** Indented under Zeke's face, for cards that belong to Zeke's last message. */
-export function Indented({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("ms-9.5", className)}>{children}</div>;
+export function Indented({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return (
+    <div id={id} className={cx("ms-9.5 scroll-mt-6", className)}>
+      {children}
+    </div>
+  );
 }
 
 export interface LetteredOption {
@@ -93,5 +98,84 @@ export function LetteredOptions({ question, options }: { question: string; optio
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * A purchase page's header, after Omnea and Tonkean: back to the list, the title with its ID, one
+ * status chip and the due date. The page reads as a record, not a chat log.
+ */
+export function RecordHeader({
+  backHref,
+  backLabel,
+  title,
+  id,
+  status,
+  due,
+  aside,
+}: {
+  backHref: string;
+  backLabel: string;
+  title: string;
+  id?: string;
+  status: { label: string; tone: "attention" | "error" | "success" | "neutral" };
+  due?: string;
+  aside?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-col gap-2 px-5 pt-4 pb-3 md:px-7">
+      <Link
+        href={backHref}
+        className="inline-flex w-fit items-center gap-1 rounded-md text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      >
+        <RiArrowLeftLine className="size-4 rtl:-scale-x-100" aria-hidden />
+        {backLabel}
+      </Link>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="min-w-0 text-title-2-semibold tracking-tight text-text-primary">
+          <bdi dir="auto">{title}</bdi>
+        </h1>
+        {id ? <span className="font-mono text-caption-1-medium text-text-tertiary">{id}</span> : null}
+        <span
+          className={cx(
+            "rounded-full px-2.5 py-1 text-caption-1-medium",
+            status.tone === "attention" && "bg-accent-50 text-accent-700",
+            status.tone === "error" && "border border-border-error-default text-text-error-primary",
+            status.tone === "success" && "bg-state-success-base text-state-success-text",
+            status.tone === "neutral" && "bg-background-secondary-default text-text-secondary",
+          )}
+        >
+          {status.label}
+        </span>
+        {due ? <span className="text-body-2-regular text-text-secondary">Due {due}</span> : null}
+        {aside ? <div className="ms-auto">{aside}</div> : null}
+      </div>
+    </header>
+  );
+}
+
+/** One line at the top saying the single thing waiting on the buyer, linking to where to do it. */
+export function ActionBanner({ text, href }: { text: string; href: string }) {
+  return (
+    <a
+      href={href}
+      className="flex items-center gap-2.5 rounded-2xl border border-accent-200 bg-accent-50 px-4 py-3 text-body-2-regular text-text-primary outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+    >
+      <span className="size-2 shrink-0 rounded-full bg-accent-500" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <b className="font-semibold text-accent-700">Action needed:</b> {text}
+      </span>
+      <RiArrowDownLine className="size-4 shrink-0 text-accent-700" aria-hidden />
+    </a>
+  );
+}
+
+/** A labelled fact in the record's side column. */
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-caption-1-regular text-text-tertiary">{label}</dt>
+      <dd className="text-body-2-medium text-text-primary">{children}</dd>
+    </div>
   );
 }

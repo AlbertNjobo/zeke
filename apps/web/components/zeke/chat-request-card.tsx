@@ -1,6 +1,6 @@
 "use client";
 
-import { parseDate, type CalendarDate } from "@internationalized/date";
+import { parseDate, today, type CalendarDate } from "@internationalized/date";
 import { RiArrowRightLine, RiCheckLine } from "@remixicon/react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -21,7 +21,10 @@ import { Input } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ReviewBadge, StatRow, TrayCard } from "@/components/zeke/orchestra";
-import { formatMoney, type Channel } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, type Channel } from "@/lib/zeke/views";
+
+/** Today on the buyer's calendar (the demo clinic is in Dubai). */
+const buyerToday = () => today("Asia/Dubai");
 
 export interface ClarifyDraftInput {
   need?: string;
@@ -79,8 +82,6 @@ export function InlineRequestForm({
     if (!need.trim()) nextErrors.need = "Enter what you need.";
     if (!(qty > 0)) nextErrors.quantity = "Enter a quantity > 0.";
     if (!unit.trim()) nextErrors.unit = "Enter a unit (e.g. boxes).";
-    if (!spec.trim()) nextErrors.spec = "Add key specs (size, grade, material).";
-    if (!deliveryCity.trim()) nextErrors.deliveryCity = "Enter delivery city or site.";
     if (!deliverBy) nextErrors.deliverBy = "Pick a delivery date.";
 
     if (Object.keys(nextErrors).length > 0) {
@@ -191,7 +192,7 @@ export function InlineRequestForm({
           <Input
             name="spec"
             autoComplete="off"
-            label="Specification"
+            label="Specification (optional)"
             placeholder="Powder-free, medium, medical grade…"
             value={spec}
             onChange={(v) => {
@@ -200,7 +201,6 @@ export function InlineRequestForm({
             }}
             isInvalid={Boolean(fieldErrors.spec)}
             hint={fieldErrors.spec}
-            isRequired
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -208,7 +208,7 @@ export function InlineRequestForm({
               name="deliveryCity"
               autoComplete="off"
               label="Deliver to"
-              placeholder="Dubai, Al Quoz…"
+              placeholder="Leave blank for your usual address…"
               value={deliveryCity}
               onChange={(v) => {
                 setDeliveryCity(v);
@@ -216,12 +216,13 @@ export function InlineRequestForm({
               }}
               isInvalid={Boolean(fieldErrors.deliveryCity)}
               hint={fieldErrors.deliveryCity}
-              isRequired
             />
             <div className="flex flex-col gap-1">
               <Label isRequired>Deliver by</Label>
               <DatePicker
                 aria-label="Deliver by"
+                minValue={buyerToday()}
+                defaultFocusedValue={buyerToday().add({ days: 7 })}
                 value={deliverBy}
                 onChange={(v) => {
                   setDeliverBy(v);
@@ -270,7 +271,7 @@ export function SavedRequestCard({
     start(async () => {
       const res = await approveRestock(restockId);
       if (!res.ok) setError(res.error ?? "Could not confirm request.");
-      else setDone("Confirmed — Zeke is building the supplier shortlist.");
+      else setDone("Confirmed. Your shortlist is ready to review.");
     });
   }
 
@@ -280,10 +281,19 @@ export function SavedRequestCard({
       attention={!done}
       footer={
         done ? (
-          <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
-            <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
-            {done}
-          </p>
+          <>
+            <p className="flex items-center gap-1.5 text-body-2-medium text-state-success-text" role="status">
+              <RiCheckLine className="size-4 text-state-success-mark" aria-hidden />
+              {done}
+            </p>
+            <Link
+              href={`/conversations/${restockId}`}
+              className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              Review shortlist
+              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            </Link>
+          </>
         ) : (
           <>
             <Link
@@ -312,7 +322,7 @@ export function SavedRequestCard({
           <StatRow first label="Quantity" value={`${request.quantity} ${request.unit}`} />
         ) : null}
         {request?.deliveryCity && request?.deliverBy ? (
-          <StatRow label="Delivery" value={`${request.deliveryCity} · ${request.deliverBy}`} />
+          <StatRow label="Delivery" value={`${request.deliveryCity} · ${formatDeadline(request.deliverBy, Date.now())}`} />
         ) : null}
         {request?.budget ? (
           <StatRow label="Budget" value={`${request.currency ?? "AED"} ${formatMoney(request.budget)}`} />
@@ -447,7 +457,7 @@ export function InlineRestockProposalCard({
     start(async () => {
       const res = kind === "approve" ? await approveRestock(restockId) : await skipRestock(restockId);
       if (!res.ok) setError(res.error ?? "Action failed.");
-      else setDone(kind === "approve" ? "Approved — Zeke is preparing the shortlist." : "Skipped. Nothing was sent.");
+      else setDone(kind === "approve" ? "Approved. Zeke is asking the suppliers for quotes." : "Skipped. Nothing was sent.");
     });
   }
 
@@ -516,7 +526,7 @@ export function InlineShortlistCard({
     start(async () => {
       const res = kind === "approve" ? await approveShortlist(restockId) : await rejectShortlist(restockId);
       if (!res.ok) setError(res.error ?? "Action failed.");
-      else setDone(kind === "approve" ? "Shortlist approved — Zeke is sending RFQs." : "Shortlist rejected. Nothing sent.");
+      else setDone(kind === "approve" ? "Approved. Zeke is sending the quote requests." : "Shortlist rejected. Nothing sent.");
     });
   }
 
@@ -536,14 +546,14 @@ export function InlineShortlistCard({
               href={`/conversations/${restockId}`}
               className="text-body-2-medium text-text-secondary hover:text-text-primary"
             >
-              Inspect RFQ copy
+              See addresses and wording
             </Link>
             <div className="flex items-center gap-2">
               <Button size="small" variant="secondary" disabled={pending} onClick={() => act("reject")}>
                 Reject
               </Button>
               <Button size="small" disabled={pending} onClick={() => act("approve")}>
-                {pending ? "Approving…" : "Approve & send RFQs"}
+                {pending ? "Approving…" : `Send to ${entries.length}`}
               </Button>
             </div>
           </>
@@ -552,8 +562,11 @@ export function InlineShortlistCard({
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-headline-medium text-text-primary">Supplier shortlist</h3>
-        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : `${entries.length} suppliers`}</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : `${entries.length} supplier${entries.length === 1 ? "" : "s"}`}</ReviewBadge>
       </div>
+      <p className="text-body-2-regular text-text-secondary">
+        Zeke asks only these {entries.length} for quotes. Asking costs nothing; you approve the purchase order separately.
+      </p>
       <ul className="flex flex-col divide-y divide-separator-border">
         {entries.map((e, i) => {
           const Icon = e.channel ? channelIcon[e.channel] : null;

@@ -199,6 +199,7 @@ export function AgentMessage({
           ),
         )}
         {interactiveCards}
+        {message.role === "assistant" && isLatest ? <FollowUps parts={message.parts} onSendText={onSendText} /> : null}
       </MessageContent>
     </Message>
   );
@@ -280,6 +281,9 @@ function Steps({
   const working = states.some((state) => state === "working");
   const waiting = states.some((state) => state === "waiting");
   const failed = states.filter((state) => state === "failed").length;
+  // A step that didn't work but that Zeke worked around is routine, not an error; only a run that
+  // ended on a failure is shown as one.
+  const endedInFailure = !working && !waiting && states.at(-1) === "failed";
   const lines = (
     <Trace>
       {steps.map((step, index) =>
@@ -306,7 +310,7 @@ function Steps({
       ) : (
         <TraceCollapsible onOpenChange={setOpen} open={open ?? waiting}>
           <TraceCollapsibleTrigger>
-            <TraceLine status={working ? "running" : failed > 0 ? "error" : undefined}>
+            <TraceLine status={working ? "running" : endedInFailure ? "error" : undefined}>
               <TraceTitle>
                 {working
                   ? "Working"
@@ -315,7 +319,7 @@ function Steps({
                     : `Worked${duration(steps, view) ?? ""}`}
               </TraceTitle>
               <TraceDescription>
-                {failed > 0 ? `${failed} of ${steps.length} failed` : `${steps.length} steps`}
+                {endedInFailure ? "Stopped on a step that didn't work" : `${steps.length} steps`}
               </TraceDescription>
             </TraceLine>
           </TraceCollapsibleTrigger>
@@ -364,7 +368,7 @@ const CALL_LINES: Record<
   blocked: { note: "Waiting for you", status: "running" },
   cancelled: { note: "Stopped" },
   completed: {},
-  failed: { note: "Failed", status: "error" },
+  failed: { note: "Didn't work", status: "error" },
   rejected: { note: "Denied" },
   requested: { status: "pending" },
   running: { status: "running" },
@@ -704,4 +708,56 @@ function partKey(part: EveMessagePart, index: number): string {
     default:
       return `${part.type}:${index}`;
   }
+}
+
+/**
+ * Buttons under Zeke's reply for the obvious next move, so the owner doesn't have to type it or go
+ * looking: open what changed, or recover when no supplier carries an item. Read from the tool calls
+ * themselves, never from the model's prose.
+ */
+function FollowUps({
+  parts,
+  onSendText,
+}: {
+  readonly parts: readonly EveMessagePart[];
+  readonly onSendText?: (text: string) => void | Promise<void>;
+}) {
+  const tools = parts.filter((p): p is EveToolPart => p.type === "tool" && p.state !== "streaming");
+  let missingItem: string | undefined;
+  let stockItem: string | undefined;
+  for (const t of tools) {
+    const out = t.output as Record<string, unknown> | undefined;
+    const errorText = t.error?.message ?? "";
+    const noCarrier = errorText.match(/No approved supplier carries (.+?)\./);
+    if (noCarrier) missingItem = noCarrier[1];
+    if (t.name === "search_known_suppliers" && Array.isArray(out?.suppliers) && out.suppliers.length === 0) {
+      missingItem = typeof out.item === "string" ? out.item : missingItem;
+    }
+    if (t.name === "manage_stock" && out?.item && typeof (out.item as { name?: unknown }).name === "string") {
+      stockItem = (out.item as { name: string }).name;
+    }
+  }
+  if (!missingItem && !stockItem) return null;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {missingItem ? (
+        <>
+          {onSendText ? (
+            <Button size="small" onClick={() => onSendText(`Find new suppliers for ${missingItem}`)}>
+              Find new suppliers
+            </Button>
+          ) : null}
+          <ButtonLink size="small" variant="secondary" href={`/requests/new?need=${encodeURIComponent(missingItem)}`}>
+            Start a request
+          </ButtonLink>
+        </>
+      ) : null}
+      {stockItem ? (
+        <ButtonLink size="small" variant="secondary" href="/stock">
+          Open {stockItem} in Stock
+        </ButtonLink>
+      ) : null}
+    </div>
+  );
 }

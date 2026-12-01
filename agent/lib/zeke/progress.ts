@@ -1,0 +1,146 @@
+import { formatMoney, openQuestions, supplierById } from "./logic";
+import type { Restock, ZekeState } from "./types";
+
+/**
+ * Where a purchase is, as named steps the buyer can follow instead of a spinner. Pure over state and
+ * a clock. Each step is done, happening now, waiting on the buyer, blocked, or still to come.
+ */
+
+export type StepState = "done" | "active" | "needs-you" | "blocked" | "todo";
+
+export interface ProgressStep {
+  id: string;
+  label: string;
+  state: StepState;
+  detail?: string;
+}
+
+/** After this long, a running search says so and offers to carry on without it. */
+export const DISCOVERY_SLOW_MS = 90_000;
+
+export function discoveryIsSlow(r: Restock, now = Date.now()) {
+  return r.discovery?.status === "running" && now - Date.parse(r.discovery.startedAt) > DISCOVERY_SLOW_MS;
+}
+
+export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now()): ProgressStep[] {
+  const steps: ProgressStep[] = [];
+  const isRequest = r.origin === "request";
+  const shortlist = r.shortlist;
+  const asked = r.rfqs.length;
+  const quoted = r.quotes.length;
+  const pastShortlist = asked > 0 || ["collecting", "po-review", "blocked", "sent"].includes(r.status);
+
+  if (isRequest) {
+    steps.push(
+      r.status === "proposed"
+        ? { id: "confirm", label: "Confirm what to buy", state: "needs-you" }
+        : r.status === "skipped"
+          ? { id: "confirm", label: "Request dropped", state: "done" }
+          : { id: "confirm", label: "Request confirmed", state: "done" },
+    );
+    if (r.status === "skipped") return steps;
+
+    const known = shortlist?.entries.filter((e) => !e.isNew && e.fit !== "general").length ?? 0;
+    const general = shortlist?.entries.filter((e) => e.fit === "general").length ?? 0;
+    steps.push(
+      r.status === "proposed"
+        ? { id: "known", label: "Check your approved suppliers", state: "todo" }
+        : {
+            id: "known",
+            label: "Checked your approved suppliers",
+            state: "done",
+            detail: known
+              ? `${known} ${known === 1 ? "supplies" : "supply"} this`
+              : general
+                ? `None lists this. Asking ${general} you use most whether they can get it`
+                : "None carry this yet",
+          },
+    );
+
+    if (r.discovery) {
+      const d = r.discovery;
+      const slow = discoveryIsSlow(r, now);
+      steps.push(
+        d.status === "running"
+          ? {
+              id: "discover",
+              label: "Searching for new suppliers",
+              state: "active",
+              detail: slow ? "Taking longer than usual. You can go ahead without it." : "Usually 1–2 minutes. You can review the shortlist meanwhile.",
+            }
+          : d.status === "done"
+            ? { id: "discover", label: "Searched for new suppliers", state: "done", detail: d.added ? `Added ${d.added} to the shortlist` : "No good new matches" }
+            : d.status === "stopped"
+              ? { id: "discover", label: "Search for new suppliers stopped", state: "done" }
+              : { id: "discover", label: "Couldn't search for new suppliers", state: "blocked", detail: "Zeke wasn't reachable. Known suppliers are still on the list." },
+      );
+    }
+
+    if (shortlist?.status === "rejected" && !pastShortlist) {
+      steps.push({ id: "shortlist", label: "You rejected the shortlist", state: "blocked", detail: "Nobody was contacted." });
+    } else {
+      steps.push(
+        pastShortlist || shortlist?.status === "approved"
+          ? { id: "shortlist", label: "Shortlist approved", state: "done", detail: `${r.supplierIds.length} supplier${r.supplierIds.length === 1 ? "" : "s"}` }
+          : shortlist?.status === "proposed"
+            ? { id: "shortlist", label: "Approve who to ask", state: "needs-you", detail: `${shortlist.entries.length} on the shortlist` }
+            : { id: "shortlist", label: "Approve who to ask", state: "todo" },
+      );
+    }
+  } else {
+    steps.push(
+      r.status === "proposed"
+        ? { id: "confirm", label: "Approve asking for quotes", state: "needs-you", detail: `${r.supplierIds.length} suppliers` }
+        : r.status === "skipped"
+          ? { id: "confirm", label: "Skipped", state: "done" }
+          : { id: "confirm", label: "You approved asking for quotes", state: "done" },
+    );
+    if (r.status === "skipped") return steps;
+  }
+
+  const readyToAsk = isRequest ? shortlist?.status === "approved" || pastShortlist : r.status !== "proposed";
+  const expected = r.supplierIds.length;
+  steps.push(
+    asked > 0
+      ? {
+          id: "rfqs",
+          label: "Quote requests sent",
+          state: "done",
+          detail: r.rfqs.map((q) => supplierById(state, q.supplierId)?.name ?? q.supplierId).join(", "),
+        }
+      : readyToAsk && r.status === "approved"
+        ? { id: "rfqs", label: "Sending quote requests", state: "active", detail: `To ${expected} supplier${expected === 1 ? "" : "s"}` }
+        : { id: "rfqs", label: "Send quote requests", state: "todo" },
+  );
+
+  const questions = openQuestions(r).length;
+  const allIn = asked > 0 && quoted >= asked;
+  steps.push(
+    questions > 0
+      ? { id: "quotes", label: "A supplier reply needs your answer", state: "needs-you" }
+      : allIn || r.recommendation || r.po || r.status === "blocked"
+        ? { id: "quotes", label: "Quotes in", state: "done", detail: `${quoted} of ${asked || quoted}` }
+        : asked > 0
+          ? { id: "quotes", label: "Collecting quotes", state: "active", detail: `${quoted} of ${asked} in` }
+          : { id: "quotes", label: "Collect quotes", state: "todo" },
+  );
+
+  const cap = `AED ${formatMoney(state.company.orderLimit)}`;
+  steps.push(
+    r.status === "blocked"
+      ? { id: "cap", label: "Over your spend cap", state: "needs-you", detail: `Best quote AED ${formatMoney(r.block?.total ?? 0)} vs ${cap} cap. Nothing sent.` }
+      : r.recommendation || r.po
+        ? { id: "cap", label: "Compared in code, within your cap", state: "done", detail: `${cap} per order` }
+        : { id: "cap", label: "Compare quotes and check your cap", state: "todo", detail: `${cap} per order` },
+  );
+
+  steps.push(
+    r.status === "sent"
+      ? { id: "po", label: `${r.po?.number ?? "PO"} sent`, state: "done", detail: r.po?.simulated ? "Simulated, nothing left the app" : undefined }
+      : r.status === "po-review"
+        ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
+        : { id: "po", label: "Approve the purchase order", state: "todo" },
+  );
+
+  return steps;
+}

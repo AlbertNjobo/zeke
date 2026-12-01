@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { appendAudit } from "../lib/zeke/audit";
-import { compareQuotes, formatMoney, nowIso, restockById, supplierById } from "../lib/zeke/logic";
+import { recordComparison } from "../lib/zeke/award";
+import { formatMoney, restockById, supplierById } from "../lib/zeke/logic";
 import { updateState } from "../lib/zeke/store";
 
 export default defineTool({
@@ -15,26 +15,9 @@ export default defineTool({
       if (!r) throw new Error(`No restock "${restockId}".`);
       if (r.quotes.length === 0) throw new Error("No quotes filed yet. File them with record_quote first.");
 
-      const comparison = compareQuotes(state, r);
-      r.recommendation = comparison;
+      const comparison = recordComparison(state, r);
       const winner = comparison.winner;
       const winnerName = winner ? supplierById(state, winner.supplierId)?.name ?? winner.supplierId : undefined;
-      r.timeline.push({
-        at: comparison.comparedAt,
-        text: winner
-          ? `Compared ${r.quotes.length} quotes. ${winnerName} is the cheapest that meets every must-have.`
-          : `Compared ${r.quotes.length} quotes. None met every must-have.`,
-      });
-      appendAudit(state, {
-        actor: "zeke",
-        action: "Compared quotes",
-        detail: winner
-          ? `${winnerName}: AED ${formatMoney(winner.totalInclVat, 2)} incl. VAT, cheapest eligible of ${r.quotes.length}.`
-          : `None of ${r.quotes.length} quotes met every must-have.`,
-        restockId,
-        supplierId: winner?.supplierId,
-      });
-      state.activity.unshift({ at: nowIso(), text: `Compared quotes for ${r.itemId}` });
 
       return {
         restockId,

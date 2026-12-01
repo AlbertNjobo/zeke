@@ -1,6 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { appendAudit } from "../lib/zeke/audit";
+import { autoAward } from "../lib/zeke/award";
 import { nowIso, restockById, supplierById } from "../lib/zeke/logic";
 import { updateState } from "../lib/zeke/store";
 import type { QuoteSource } from "../lib/zeke/types";
@@ -131,13 +132,26 @@ export default defineTool({
       if (lowConfidence) {
         appendAudit(state, { actor: "zeke", action: "Flagged quote", detail: `${supplier.name}: ${lowConfidence}`, restockId: input.restockId, supplierId: input.supplierId });
       }
+      // The last quote in: compare and draft right here, so the buyer isn't waiting on another turn.
+      const award = autoAward(state, r);
+      const awardNote =
+        award.kind === "drafted"
+          ? `All quotes are in. The app compared them and drafted ${award.poNumber} for ${award.supplier}. Tell the buyer it's ready to review; don't call compare_quotes or draft_po.`
+          : award.kind === "blocked"
+            ? "All quotes are in. The app compared them; the best is over the spend limit and the purchase is blocked. Explain the options to the buyer; don't draft a PO."
+            : award.kind === "no-winner"
+              ? "All quotes are in, but none meets every must-have. Ask the buyer what to change with ask_buyer."
+              : undefined;
       return {
         filed: true,
         quotesIn: r.quotes.length,
         waitingOn,
         allIn: waitingOn.length === 0,
         lowConfidence,
-        next: lowConfidence ? "Tell the buyer what needs checking. draft_po refuses this quote until the buyer confirms it in the app." : undefined,
+        award: award.kind === "waiting" ? undefined : award.kind,
+        next: lowConfidence
+          ? "Tell the buyer what needs checking. draft_po refuses this quote until the buyer confirms it in the app."
+          : awardNote,
       };
     });
   },

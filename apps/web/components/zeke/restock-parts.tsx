@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelIcon } from "@/components/zeke/channel";
-import { formatMoney, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
+import { poBlockers } from "@zeke/placeholders";
 import { cx } from "@/utils/cx";
 
 const SOURCE_LABEL: Record<QuoteSource["kind"], string> = { email: "Email", phone: "Call", whatsapp: "WhatsApp" };
@@ -16,6 +17,8 @@ export function QuoteTable({
   quantity,
   company,
   chosen,
+  best,
+  assessed,
   onConfirm,
 }: {
   quotes: Quote[];
@@ -23,30 +26,59 @@ export function QuoteTable({
   quantity: number;
   company: Company;
   chosen?: string;
+  /** The code-chosen winner: cheapest total incl. VAT that meets every must-have. */
+  best?: string;
+  /** Why each quote is or isn't eligible, from compareQuotes. */
+  assessed?: { supplierId: string; eligible: boolean; reasons: string[]; totalInclVat: number }[];
   /** Called when the buyer confirms a flagged quote after checking its file. */
   onConfirm?: (supplierId: string) => void;
 }) {
   const [active, setActive] = useState<string>();
   const name = (id: string) => suppliers.find((s) => s.id === id)?.name ?? id;
+  const winner = best ?? chosen;
+  // Best first, then cheapest total: the order an owner reads a comparison in.
+  const rows = [...quotes].sort(
+    (a, b) => Number(b.supplierId === winner) - Number(a.supplierId === winner) || a.perUnit - b.perUnit,
+  );
   return (
+    <div className="flex flex-col gap-2">
     <div className="overflow-x-auto rounded-2xl border border-border-table bg-background-primary-default">
       <table className="w-full min-w-120 text-body-medium">
         <thead>
           <tr className="bg-background-secondary-default tabular-nums text-caption-1-regular text-text-secondary">
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">SUPPLIER</th>
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">PER UNIT</th>
+            <th scope="col" className="px-3.5 py-2.5 text-start font-normal">TOTAL INCL. VAT</th>
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">ALL {quantity} BY</th>
             <th scope="col" className="px-3.5 py-2.5 text-start font-normal">SOURCE</th>
           </tr>
         </thead>
         <tbody>
-          {quotes.map((q) => {
+          {rows.map((q) => {
             const Icon = channelIcon[q.source.kind];
+            const isBest = q.supplierId === winner;
+            const verdict = assessed?.find((a) => a.supplierId === q.supplierId);
+            const total = verdict?.totalInclVat ?? quantity * q.perUnit * (1 + company.vatRate);
             return (
-              <tr key={q.supplierId} className={cx("border-t border-border-table", active === q.supplierId && "bg-accent-50")}>
-                <td className={cx("px-3.5 py-2", chosen === q.supplierId && "font-medium")}>
+              <tr
+                key={q.supplierId}
+                className={cx(
+                  "border-t border-border-table",
+                  isBest && "bg-state-success-base/40",
+                  active === q.supplierId && "bg-accent-50",
+                )}
+              >
+                <td className={cx("px-3.5 py-2", isBest && "font-medium")}>
                   <span className="flex flex-col gap-0.5">
-                    {name(q.supplierId)}
+                    <span className="flex flex-wrap items-center gap-2">
+                      {name(q.supplierId)}
+                      {isBest ? (
+                        <span className="rounded-full bg-state-success-base px-2 py-0.5 text-caption-2-medium text-state-success-text">Best value</span>
+                      ) : null}
+                    </span>
+                    {verdict && !verdict.eligible && !q.lowConfidence ? (
+                      <span className="text-caption-1-regular text-text-tertiary">{verdict.reasons[0]}</span>
+                    ) : null}
                     {q.lowConfidence ? (
                       <span className="flex items-center gap-1 text-caption-1-medium text-accent-700">
                         <RiAlertLine className="size-3.5 shrink-0" aria-hidden />
@@ -56,6 +88,7 @@ export function QuoteTable({
                   </span>
                 </td>
                 <td className="px-3.5 py-2 tabular-nums">{q.perUnit.toFixed(2)}</td>
+                <td className={cx("px-3.5 py-2 tabular-nums", isBest && "font-medium")}>{formatMoney(total, 2)}</td>
                 <td className={cx("px-3.5 py-2", q.meetsDeadline === true && "text-state-success-text", q.meetsDeadline === null && "text-accent-700")}>
                   {q.deliveryLabel}
                 </td>
@@ -78,6 +111,17 @@ export function QuoteTable({
           })}
         </tbody>
       </table>
+    </div>
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-caption-1-regular text-text-tertiary" aria-label="Legend">
+      <li className="flex items-center gap-1.5">
+        <span className="size-2 rounded-full bg-state-success-mark" aria-hidden />
+        Best value: cheapest total incl. VAT that meets every must-have, compared in code
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span className="size-2 rounded-full bg-accent-500" aria-hidden />
+        Needs your check or didn&apos;t confirm the date
+      </li>
+    </ul>
     </div>
   );
 }
@@ -155,8 +199,20 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
 
 export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder; supplier?: Supplier; company: Company }) {
   const totals = poTotals(po, company.vatRate);
+  const blockers = poBlockers(company, po);
   return (
     <>
+      {blockers.length ? (
+        <div role="alert" className="flex gap-2 rounded-2xl border border-border-error-default px-4 py-3 text-body-2-regular">
+          <RiAlertLine className="mt-0.5 size-4 shrink-0 text-text-error-primary" aria-hidden />
+          <div className="flex flex-col gap-0.5">
+            <span className="text-body-2-medium text-text-error-primary">This PO can&apos;t be sent yet</span>
+            {blockers.map((b) => (
+              <span key={b} className="text-text-secondary">{b}</span>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3.5 rounded-2xl border border-border-button-default p-4.5 text-body-2-regular">
         <div className="flex items-start justify-between">
           <div className="flex flex-col gap-0.5">
@@ -214,7 +270,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
         <dl className="grid grid-cols-2 gap-3">
           <div>
             <dt className="text-caption-1-regular text-text-secondary">Deliver by</dt>
-            <dd>{po.deliverBy}</dd>
+            <dd>{formatDeadline(po.deliverBy, po.draftedAt)}</dd>
           </div>
           <div>
             <dt className="text-caption-1-regular text-text-secondary">Payment</dt>

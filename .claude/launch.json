@@ -6,6 +6,20 @@
       "runtimeExecutable": "/home/aj/.local/share/mise/installs/node/26/bin/node",
       "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "apps/web", "-p", "3100"],
       "port": 3100
+    },
+    {
+      "name": "zeke-web-local",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "DATABASE_URL=",
+        "ZEKE_EMAIL_ENABLED=",
+        "ZEKE_WHATSAPP_ENABLED=",
+        "ZEKE_PHONE_ENABLED=",
+        "ZEKE_STATE_FILE=/tmp/claude-1000/-home-aj--claude-spares-spare-t1JkN1/7037192d-de8c-44c1-9920-ac5d311976a7/scratchpad/zeke-state.json",
+        "/home/aj/.local/share/mise/installs/node/26/bin/node",
+        "node_modules/next/dist/bin/next", "dev", "apps/web", "-p", "3101"
+      ],
+      "port": 3101
     }
   ]
 }

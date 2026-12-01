@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { appendAudit } from "../lib/zeke/audit";
-import { formatMoney, isOpen, nowIso, resolveItem, suppliersFor, validItemRefs } from "../lib/zeke/logic";
+import { formatMoney, resolveItem, validItemRefs } from "../lib/zeke/logic";
+import { createRestockProposal } from "../lib/zeke/restock";
 import { updateState } from "../lib/zeke/store";
 
 export default defineTool({
@@ -18,50 +18,18 @@ export default defineTool({
     return updateState((state) => {
       const item = resolveItem(state, itemId);
       if (!item) throw new Error(`No item matching "${itemId}". Valid items: ${validItemRefs(state)}.`);
-      const itemRef = item.id;
-      const existing = state.restocks.find((r) => r.itemId === itemRef && isOpen(r));
-      if (existing) {
-        return { restockId: existing.id, status: existing.status, note: "An open restock already exists for this item. No new proposal made." };
+      const result = createRestockProposal(state, item, { quantity, deadline, reason, sessionId: ctx.session.id, by: "zeke" });
+      if (result.kind === "exists") {
+        return { restockId: result.restock.id, status: result.restock.status, note: "An open restock already exists for this item. No new proposal made." };
       }
-      const qty = quantity ?? item.usualQuantity;
-      const suppliers = suppliersFor(state, itemRef);
-      if (suppliers.length === 0) throw new Error(`No approved supplier carries ${item.name}. Tell the buyer.`);
-      const estimate = Math.round(qty * item.lastUnitPrice * (1 + state.company.vatRate));
-      const id = `${item.id}-${Date.now().toString(36)}`;
-      const at = nowIso();
-      state.restocks.unshift({
-        id,
-        itemId: itemRef,
-        quantity: qty,
-        estimate,
-        supplierIds: suppliers.map((s) => s.id),
-        reason,
-        deadline,
-        mustHaves: [`All ${qty} delivered by ${deadline}`],
-        status: "proposed",
-        sessionId: ctx.session.id,
-        createdAt: at,
-        rfqs: [],
-        quotes: [],
-        questions: [],
-        chases: [],
-        inbound: [],
-        emailReplies: [],
-        timeline: [{ at, text: `Zeke proposed ${qty} ${item.unit} of ${item.name}` }],
-      });
-      state.activity.unshift({ at, text: `Proposed restocking ${item.name}` });
-      appendAudit(state, {
-        actor: "zeke",
-        action: "Proposed restock",
-        detail: `${qty} ${item.unit} of ${item.name}, about AED ${formatMoney(estimate)} incl. VAT. ${reason}`,
-        restockId: id,
-      });
+      if (result.kind === "no-suppliers") throw new Error(`No approved supplier carries ${item.name}. Tell the buyer.`);
+      const r = result.restock;
       return {
-        restockId: id,
+        restockId: r.id,
         status: "proposed",
-        quantity: qty,
-        estimateInclVat: `about AED ${formatMoney(estimate)}`,
-        suppliers: suppliers.map((s) => `${s.name} (${s.preferredChannel})`),
+        quantity: r.quantity,
+        estimateInclVat: `about AED ${formatMoney(r.estimate)}`,
+        suppliers: result.suppliers,
         next: "Waiting for the buyer to approve in the Zeke app. Do not contact suppliers yet.",
       };
     });

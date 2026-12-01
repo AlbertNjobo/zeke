@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
+import { findPlaceholders, poBlockers } from "./placeholders";
+import { formatDeadline } from "./timeline";
 import type { Channel, Company, Supplier } from "./types";
-import { sendSms } from "./sms";
-import { sendWhatsapp } from "./whatsapp";
+
+export { findPlaceholders, poBlockers };
+import { sendSms, twilioConfigured } from "./sms";
+import { isRealNumber, sendWhatsapp, whatsappConfigured } from "./whatsapp";
 
 export interface OutboundResult {
   channel: Channel;
@@ -19,7 +23,49 @@ export interface OutboundResult {
  * derived from the exact message, so a retried tool call cannot send the same message twice.
  * Never call this inside updateState: the WhatsApp path writes state itself.
  */
+/** Demo and unknown addresses: .example domains, bracketed placeholders, or nothing on file. */
+export function isPlaceholderAddress(to: string) {
+  const t = to.trim().toLowerCase();
+  return !t || t === "not provided" || t.includes("[") || t.includes("]") || /@example\./.test(t) || /\.example$/.test(t);
+}
+
+export interface DeliveryPlan {
+  channel: Channel;
+  /** Where it goes: an email address or phone number. */
+  to: string;
+  /** Which of Zeke's own addresses it leaves from. */
+  from: string;
+  /** False when this channel is switched off or the address is a demo one: the send is simulated. */
+  live: boolean;
+  /** Why it's simulated, in plain words. */
+  note?: string;
+}
+
+/** Exactly what sendFromZeke will do for this supplier and channel, without doing it. */
+export function deliveryPlan(supplier: Supplier, channel: Channel, company: Company): DeliveryPlan {
+  if (channel === "whatsapp") {
+    const live = whatsappConfigured() && isRealNumber(supplier.phone);
+    return { channel, to: supplier.phone, from: `WhatsApp ${company.zekeWhatsapp}`, live, note: live ? undefined : "Demo: simulated, not sent" };
+  }
+  if (channel === "phone") {
+    const live = twilioConfigured() && isRealNumber(supplier.phone);
+    return { channel, to: supplier.phone, from: "Zeke's phone line", live, note: live ? undefined : "Demo: simulated, not sent" };
+  }
+  const configured =
+    process.env.ZEKE_EMAIL_ENABLED === "1" && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.ZEKE_FROM_EMAIL);
+  const demoAddress = isPlaceholderAddress(supplier.email);
+  return {
+    channel,
+    to: supplier.email,
+    from: configured ? process.env.ZEKE_FROM_EMAIL! : company.zekeEmail,
+    live: configured && !demoAddress,
+    note: configured && !demoAddress ? undefined : demoAddress ? "Demo address: simulated, not sent" : "Demo: simulated, not sent",
+  };
+}
+
 export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, company: Company): Promise<OutboundResult> {
+  const leftovers = findPlaceholders(message);
+  if (leftovers.length) throw new Error(`The message still has placeholder text (${leftovers.join(", ")}). Fix the copy before sending.`);
   if (channel === "whatsapp") {
     const result = await sendWhatsapp(supplier, message, { companyName: company.name });
     return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
@@ -28,18 +74,9 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
     const result = await sendSms(supplier, message);
     return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
   }
-  const to = supplier.email;
-  // Demo suppliers have placeholder or .example addresses. Never send real email to those.
-  const placeholderAddress =
-    to.includes("[") || to.includes("]") || /@(example\.)/i.test(to) || /\.example$/i.test(to);
-  const canSendEmail =
-    channel === "email" &&
-    process.env.ZEKE_EMAIL_ENABLED === "1" &&
-    !placeholderAddress &&
-    Boolean(process.env.RESEND_API_KEY) &&
-    Boolean(process.env.ZEKE_FROM_EMAIL);
-
-  if (!canSendEmail) return { channel, to, message, simulated: true };
+  const plan = deliveryPlan(supplier, channel, company);
+  const to = plan.to;
+  if (!plan.live) return { channel, to, message, simulated: true };
 
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
@@ -54,8 +91,9 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   return { channel, to, message, simulated: false, providerMessageId: data.id };
 }
 
-export function rfqMessage(opts: { company: Company; supplier: Supplier; itemName: string; quantity: number; unit: string; deadline: string }) {
-  const { company, supplier, itemName, quantity, unit, deadline } = opts;
+export function rfqMessage(opts: { company: Company; supplier: Supplier; itemName: string; quantity: number; unit: string; deadline: string; from?: string | number }) {
+  const { company, supplier, itemName, quantity, unit } = opts;
+  const deadline = formatDeadline(opts.deadline, opts.from ?? Date.now());
   const first = supplier.contact.split(/[ ,]/)[0];
   return `Hi ${first}, this is Zeke for ${company.name}. Could you quote ${quantity} ${unit} of ${itemName}, all delivered by ${deadline}? Please include the price per unit, delivery date and payment terms.`;
 }

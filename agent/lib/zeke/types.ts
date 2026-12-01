@@ -73,6 +73,8 @@ export interface Supplier {
 
 export interface ShortlistEntry {
   supplierId: string;
+  /** How well a known supplier fits: carries the item, lists its category, or is a general fallback. */
+  fit?: "carries" | "category" | "general";
   channel: Channel;
   isNew: boolean;
   vettingNote: string;
@@ -84,6 +86,14 @@ export interface Shortlist {
   entries: ShortlistEntry[];
   status: "proposed" | "approved" | "rejected";
   decidedAt?: string;
+}
+
+export interface Discovery {
+  status: "running" | "done" | "failed" | "stopped";
+  startedAt: string;
+  finishedAt?: string;
+  /** How many new candidates it added to the shortlist. */
+  added?: number;
 }
 
 export interface ChaseRecord {
@@ -292,6 +302,10 @@ export interface Restock {
   /** Cheapest quote that met every must-have, computed by compare_quotes. */
   recommendation?: QuoteComparison;
   shortlist?: Shortlist;
+  /** Set while quote requests are being sent, so the app and the agent never both send. */
+  rfqClaimAt?: string;
+  /** Background search for new suppliers. Runs beside the shortlist; never blocks the buyer. */
+  discovery?: Discovery;
   chases: ChaseRecord[];
   inbound: InboundMessage[];
   emailReplies: EmailReply[];

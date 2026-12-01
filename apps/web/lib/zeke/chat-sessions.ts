@@ -10,7 +10,14 @@ export interface ChatSessionView {
 
 /** Saved eve conversations, newest first, with the first buyer message as the title. */
 export async function chatSessions(): Promise<ChatSessionView[]> {
-  const rows = await readTranscriptEvents();
+  // Chat history is a side list; if it can't load, the purchases it sits beside must still render.
+  let rows: Awaited<ReturnType<typeof readTranscriptEvents>>;
+  try {
+    rows = await readTranscriptEvents();
+  } catch (error) {
+    console.error("[zeke] chat history unavailable", error);
+    return [];
+  }
   const grouped = new Map<string, typeof rows>();
   for (const row of rows) {
     const list = grouped.get(row.sessionId) ?? [];

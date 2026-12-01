@@ -8,6 +8,7 @@ import {
   RiHistoryLine,
   RiHome5Line,
   RiInboxLine,
+  RiMenuLine,
   RiMicLine,
   RiPaletteLine,
   RiShieldCheckLine,
@@ -18,10 +19,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
+import { Button } from "@/components/base/buttons/button";
+import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
+/** The five places an owner goes every day. On phones these are the bottom tab bar. */
 const PRIMARY_NAV = [
   { href: "/", label: "Overview", icon: RiHome5Line, match: (p: string) => p === "/" },
   {
@@ -30,13 +34,14 @@ const PRIMARY_NAV = [
     icon: RiChat3Line,
     match: (p: string) => p.startsWith("/conversations") || p.startsWith("/s") || p.startsWith("/requests"),
   },
-  { href: "/inbox", label: "Inbox", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
-  { href: "/suppliers", label: "Suppliers", icon: RiTeamLine, match: (p: string) => p.startsWith("/suppliers") },
   { href: "/stock", label: "Stock", icon: RiBox3Line, match: (p: string) => p.startsWith("/stock") },
-  { href: "/audit", label: "Audit", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },
+  { href: "/suppliers", label: "Suppliers", icon: RiTeamLine, match: (p: string) => p.startsWith("/suppliers") },
+  { href: "/inbox", label: "Inbox", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
 ] as const;
 
+/** Everything else, kept out of the way: under "More" on desktop, in the menu on phones. */
 const WORKSPACE_NAV = [
+  { href: "/audit", label: "Audit log", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },
   { href: "/talk", label: "Voice", icon: RiMicLine, match: (p: string) => p.startsWith("/talk") },
   { href: "/archive", label: "Chat Archive", icon: RiArchiveLine, match: (p: string) => p.startsWith("/archive") },
   { href: "/screen", label: "Appearance", icon: RiPaletteLine, match: (p: string) => p.startsWith("/screen") },
@@ -79,17 +84,51 @@ export function AppRail({
         collapsed ? "md:w-[72px]" : "md:w-[244px]",
       )}
     >
-      {/* Mobile compact bar */}
-      <nav aria-label="Main" className="flex items-center gap-1 overflow-x-auto px-3 py-2 md:hidden">
+      {/* Phones: a slim top bar with the menu, and a bottom tab bar for the five main places. */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 md:hidden">
         <Link
           href="/"
           aria-label="Zeke overview"
-          className="me-1 flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          className="flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         >
           <ZekeFace state={zekeState} expression={expression} size={30} hole="var(--color-rail)" />
           <span className="text-body-semibold text-text-primary" translate="no">Zeke</span>
         </Link>
-        {[...PRIMARY_NAV, ...WORKSPACE_NAV].map(({ href, label, icon: Icon, match }) => {
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/requests/new"
+            aria-label="New purchase request"
+            className="flex size-9 items-center justify-center rounded-xl border border-border-button-default bg-background-primary-default text-foreground-icon-secondary outline-none hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            <RiAddLine className="size-4.5" aria-hidden />
+          </Link>
+          <DrawerTrigger>
+            <Button variant="secondary" iconOnly leadingIcon={RiMenuLine} aria-label="Open menu" />
+            <Drawer placement="start" size="sm" aria-label="Menu">
+              {({ close }) => (
+                <>
+                  <DrawerHeader title={companyName} description={orderLimitLabel} />
+                  <DrawerBody className="flex flex-col gap-5">
+                    <MenuList items={PRIMARY_NAV} pathname={pathname} countFor={countFor} onNavigate={close} />
+                    <div className="flex flex-col gap-1 border-t border-separator-border pt-4">
+                      <span className="px-2.5 pb-1 text-caption-1-medium text-text-tertiary">More</span>
+                      <MenuList items={WORKSPACE_NAV} pathname={pathname} countFor={() => 0} onNavigate={close} />
+                    </div>
+                    <div className="border-t border-separator-border pt-4">
+                      <ThemeToggle collapsed={false} />
+                    </div>
+                  </DrawerBody>
+                </>
+              )}
+            </Drawer>
+          </DrawerTrigger>
+        </div>
+      </div>
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-separator-border bg-rail pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        {PRIMARY_NAV.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           const count = countFor(href);
           return (
@@ -98,17 +137,16 @@ export function AppRail({
               href={href}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                active
-                  ? "bg-accent-50 text-accent-700"
-                  : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
+                "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-caption-2-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
+                active ? "text-accent-700" : "text-text-secondary",
               )}
             >
-              <Icon className="size-4 shrink-0" aria-hidden />
+              <Icon className="size-5" aria-hidden />
               <span>{label}</span>
               {count > 0 ? (
-                <span className="rounded-full bg-accent-500 px-1.5 py-0.5 text-caption-2-medium tabular-nums text-text-white">
+                <span className="absolute top-1.5 start-1/2 ms-2 min-w-4 rounded-full bg-accent-500 px-1 text-center text-caption-2-medium tabular-nums text-text-white">
                   {count}
+                  <span className="sr-only"> need attention</span>
                 </span>
               ) : null}
             </Link>
@@ -213,7 +251,7 @@ export function AppRail({
 
           <div className="flex flex-col gap-1 border-t border-separator-border pt-4">
             {!collapsed ? (
-              <span className="px-2.5 pb-1 text-caption-1-medium text-text-tertiary">Workspace</span>
+              <span className="px-2.5 pb-1 text-caption-1-medium text-text-tertiary">More</span>
             ) : null}
             <ul className="flex flex-col gap-0.5">
               {WORKSPACE_NAV.map(({ href, label, icon: Icon, match }) => {
@@ -268,5 +306,45 @@ export function AppRail({
         </div>
       </div>
     </aside>
+  );
+}
+
+function MenuList({
+  items,
+  pathname,
+  countFor,
+  onNavigate,
+}: {
+  items: readonly { href: string; label: string; icon: typeof RiHome5Line; match: (p: string) => boolean }[];
+  pathname: string;
+  countFor: (href: string) => number;
+  onNavigate: () => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {items.map(({ href, label, icon: Icon, match }) => {
+        const active = match(pathname);
+        const count = countFor(href);
+        return (
+          <li key={href}>
+            <Link
+              href={href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cx(
+                "flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-body-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                active ? "bg-accent-50 text-accent-700" : "text-text-primary hover:bg-background-secondary-hover",
+              )}
+            >
+              <Icon className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">{label}</span>
+              {count > 0 ? (
+                <span className="rounded-full bg-accent-500 px-1.5 py-0.5 text-caption-2-medium tabular-nums text-text-white">{count}</span>
+              ) : null}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

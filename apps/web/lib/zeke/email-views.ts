@@ -95,7 +95,18 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
 
   for (const r of state.restocks) {
     for (const m of r.inbound) {
-      const supplierId = supplierById(state, m.from)?.id;
+      // Inbound messages carry the sender's address or number, not our supplier id.
+      const from = m.from.trim().toLowerCase();
+      const digits = from.replace(/\D/g, "");
+      const supplierId = (
+        supplierById(state, m.from) ??
+        state.suppliers.find(
+          (s) =>
+            s.email.toLowerCase() === from ||
+            s.name.toLowerCase() === from ||
+            (digits.length >= 8 && s.phone.replace(/\D/g, "") === digits),
+        )
+      )?.id;
       const thread = ensure(r.id, supplierId, m.from, m.channel);
       const attachments = (m.attachments ?? (m.attachment ? [{ filename: m.attachment }] : [])).map((a) => ({
         filename: a.filename,

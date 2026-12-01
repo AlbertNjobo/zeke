@@ -4,8 +4,9 @@ import { EmailThreadView } from "@/components/zeke/email-thread-view";
 import { InboxPane } from "@/components/zeke/inbox-pane";
 import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { emailThreads } from "@/lib/zeke/email-views";
+import { InboxContext } from "@/components/zeke/inbox-context";
 import { getState } from "@/lib/zeke/server";
-import type { Channel } from "@/lib/zeke/views";
+import { purchaseProgress, type Channel } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export default async function InboxPage({
   const visibleThreads =
     channelFilter === "all" ? allThreads : allThreads.filter((thread) => thread.channels.includes(channelFilter));
   const selected = visibleThreads.find((thread) => thread.key === t) ?? visibleThreads[0];
+  const selectedRestock = selected ? state.restocks.find((r) => r.id === selected.restockId) : undefined;
   const unreadTotal = allThreads.reduce((sum, thread) => sum + (thread.resolvedAt ? 0 : thread.unread), 0);
 
   return (
@@ -69,6 +71,15 @@ export default async function InboxPage({
             </div>
           )}
         </InboxPane>
+
+        {selected ? (
+          <InboxContext
+            supplier={state.suppliers.find((sup) => sup.id === selected.supplierId)}
+            restock={selectedRestock}
+            itemName={selectedRestock?.request?.need ?? state.items.find((i) => i.id === selectedRestock?.itemId)?.name}
+            step={selectedRestock ? purchaseProgress(state, selectedRestock).find((p) => p.state !== "done")?.label : undefined}
+          />
+        ) : null}
       </div>
     </AppShell>
   );

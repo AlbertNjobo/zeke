@@ -61,6 +61,23 @@ export function resolveDeadline(words: string, from: string | number): number | 
   return undefined;
 }
 
+/**
+ * A deadline the way a person says it: "Fri 5 Dec", with the year only when it isn't this year.
+ * Raw ISO strings and bare weekdays both become a real date; anything vague is shown as written.
+ */
+export function formatDeadline(words: string, from: string | number, now = Date.now()): string {
+  const dueAt = resolveDeadline(words, from);
+  if (dueAt === undefined) return words;
+  const sameYear = dubaiParts(dueAt).year === dubaiParts(now).year;
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dubai",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(new Date(dueAt));
+}
+
 export function windowOpen(supplier: Pick<Supplier, "lastWhatsappInboundAt">, now = Date.now()) {
   return Boolean(supplier.lastWhatsappInboundAt && now - Date.parse(supplier.lastWhatsappInboundAt) < DAY);
 }
@@ -92,7 +109,7 @@ export function purchaseRisk(state: ZekeState, r: Restock, now = Date.now()): Ri
   if (dueAt === undefined) return { atRisk: false, reasons: [] };
   const left = dueAt - now;
   const reasons: string[] = [];
-  const when = r.deadline;
+  const when = formatDeadline(r.deadline, r.createdAt, now);
 
   if (left < 0) {
     reasons.push(`The ${when} deadline has passed and nothing has been ordered.`);

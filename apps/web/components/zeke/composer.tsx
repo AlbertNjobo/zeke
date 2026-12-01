@@ -8,6 +8,7 @@ import { InputBase, TextField } from "@/components/base/input/input";
 import { cx } from "@/utils/cx";
 
 interface ComposerProps {
+  id?: string;
   placeholder: string;
   hint?: string;
   className?: string;
@@ -17,7 +18,7 @@ interface ComposerProps {
  * Message box for Zeke. Sending opens the live agent chat (/s), where the eve agent answers.
  * The typed text is carried over so the conversation starts from it.
  */
-export function Composer({ placeholder, hint, className }: ComposerProps) {
+export function Composer({ id, placeholder, hint, className }: ComposerProps) {
   const router = useRouter();
   const [value, setValue] = useState("");
 
@@ -39,6 +40,7 @@ export function Composer({ placeholder, hint, className }: ComposerProps) {
     >
       <TextField aria-label="Message Zeke" value={value} onChange={setValue} className="flex-1">
         <InputBase
+          id={id}
           placeholder={placeholder}
           fieldClassName="border-0 bg-transparent shadow-none px-0 focus-within:ring-0"
           className="text-body-regular"
