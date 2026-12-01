@@ -74,7 +74,7 @@ export function ProposalCard(p: ProposalCardProps) {
             Restock {p.quantity} {p.unit} from {p.supplierCount} {p.supplierCount === 1 ? "supplier" : "suppliers"}.
           </p>
         </div>
-        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Handled" : "To Review"}</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Handled" : "To review"}</ReviewBadge>
       </div>
 
       <div className="flex flex-col">

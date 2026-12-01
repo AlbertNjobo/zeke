@@ -25,7 +25,7 @@ export function InboxContext({
   return (
     <aside aria-label="About this conversation" className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-s border-separator-border p-5 xl:flex">
       {supplier ? (
-        <section className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
+        <section className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-headline-medium">{supplier.name}</span>
@@ -53,7 +53,7 @@ export function InboxContext({
         </section>
       ) : null}
       {restock ? (
-        <section className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
+        <section className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4">
           <span className="text-caption-1-regular text-text-tertiary">Purchase</span>
           <span className="text-headline-medium"><bdi dir="auto">{itemName ?? restock.itemId}</bdi></span>
           <dl className="grid grid-cols-2 gap-3">

@@ -50,8 +50,8 @@ export default async function SuppliersPage() {
         {pending.length > 0 ? (
           <section className="flex flex-col gap-3" aria-label="Pending supplier approvals">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-headline-semibold text-text-primary">New Suppliers Waiting for Approval</h2>
-              <ReviewBadge>{pending.length} to Review</ReviewBadge>
+              <h2 className="text-headline-semibold text-text-primary">New suppliers to review</h2>
+              <ReviewBadge>{pending.length} to review</ReviewBadge>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {pending.map((s) => (
@@ -101,7 +101,7 @@ export default async function SuppliersPage() {
 
         <section className="flex flex-col gap-3" aria-label="Approved suppliers">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-headline-semibold text-text-primary">Approved Directory</h2>
+            <h2 className="text-headline-semibold text-text-primary">Approved suppliers</h2>
             <span className="text-caption-1-regular tabular-nums text-text-tertiary">
               {approved.length} approved
             </span>

@@ -54,7 +54,7 @@ export function ThreadList({ threads }: { threads: Thread[] }) {
         })}
       </div>
 
-      <ul className="overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
+      <ul className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
         {shown.map((t, i) => {
           const status = STATUS[t.status];
           const href = `/conversations/${t.id}`;
@@ -68,7 +68,7 @@ export function ThreadList({ threads }: { threads: Thread[] }) {
               <span className="hidden text-caption-1-regular text-text-secondary lg:block">
                 {t.channels.map((c) => channelLabel[c]).join(" · ")}
               </span>
-              <span className={cx("whitespace-nowrap rounded-full px-2.5 py-1 text-caption-1-medium", status.pill)}>{status.label}</span>
+              <span className={cx("whitespace-nowrap rounded-md px-2.5 py-1 text-caption-1-medium", status.pill)}>{status.label}</span>
               <span className="w-12 text-end font-mono text-body-2-regular text-text-tertiary">{shortTime(t.at)}</span>
             </>
           );

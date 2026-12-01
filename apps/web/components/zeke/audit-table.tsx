@@ -74,7 +74,7 @@ export function AuditTable({ events }: { events: AuditRow[] }) {
         </SegmentedControl>
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default">
+      <div className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
         <Table
           aria-label="Audit log events"
           size="sm"

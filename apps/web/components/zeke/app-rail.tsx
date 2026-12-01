@@ -43,7 +43,7 @@ const PRIMARY_NAV = [
 const WORKSPACE_NAV = [
   { href: "/audit", label: "Audit log", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },
   { href: "/talk", label: "Voice", icon: RiMicLine, match: (p: string) => p.startsWith("/talk") },
-  { href: "/archive", label: "Chat Archive", icon: RiArchiveLine, match: (p: string) => p.startsWith("/archive") },
+  { href: "/archive", label: "Chat archive", icon: RiArchiveLine, match: (p: string) => p.startsWith("/archive") },
   { href: "/screen", label: "Appearance", icon: RiPaletteLine, match: (p: string) => p.startsWith("/screen") },
 ] as const;
 
@@ -138,7 +138,7 @@ export function AppRail({
               aria-current={active ? "page" : undefined}
               className={cx(
                 "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-caption-2-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
-                active ? "text-accent-700" : "text-text-secondary",
+                active ? "text-text-primary" : "text-text-tertiary",
               )}
             >
               <Icon className="size-5" aria-hidden />
@@ -211,7 +211,7 @@ export function AppRail({
                       "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                       collapsed && "justify-center px-0",
                       active
-                        ? "border border-accent-200/70 bg-accent-50 text-accent-700"
+                        ? "border border-transparent bg-background-secondary-default text-text-primary"
                         : "border border-transparent text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
                     )}
                   >
@@ -221,7 +221,7 @@ export function AppRail({
                       <span
                         className={cx(
                           "ms-auto rounded-full px-1.5 py-0.5 text-caption-2-medium tabular-nums",
-                          active ? "bg-accent-500 text-text-white" : "bg-accent-100 text-accent-700",
+                          "bg-accent-500 text-text-white",
                         )}
                       >
                         {count}
@@ -266,7 +266,7 @@ export function AppRail({
                         "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                         collapsed && "justify-center px-0",
                         active
-                          ? "border border-accent-200/70 bg-accent-50 text-accent-700"
+                          ? "border border-transparent bg-background-secondary-default text-text-primary"
                           : "border border-transparent text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
                       )}
                     >
@@ -333,7 +333,7 @@ function MenuList({
               aria-current={active ? "page" : undefined}
               className={cx(
                 "flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-body-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                active ? "bg-accent-50 text-accent-700" : "text-text-primary hover:bg-background-secondary-hover",
+                active ? "bg-background-secondary-default font-medium text-text-primary" : "text-text-primary hover:bg-background-secondary-hover",
               )}
             >
               <Icon className="size-5 shrink-0" aria-hidden />

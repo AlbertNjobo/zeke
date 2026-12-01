@@ -79,7 +79,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
         ) : null}
         <Button
           size="small"
-          variant={adding ? "secondary" : "primary"}
+          variant="secondary"
           leadingIcon={adding ? RiCloseLine : RiAddLine}
           onClick={() => {
             setAdding((v) => !v);
@@ -99,7 +99,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
       {adding ? (
         <form
           onSubmit={handleAdd}
-          className="flex flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5"
+          className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5"
         >
           <h2 className="text-headline-medium text-text-primary">Track a new item</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -179,7 +179,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
   }
 
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5">
+    <div className="flex flex-col justify-between gap-4 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
       <div className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -189,11 +189,11 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
             </span>
           </div>
           <ReviewBadge tone={onOrder ? (onOrder.needsYou ? "attention" : "neutral") : isLow ? "attention" : "success"}>
-            {onOrder ? "On order" : isLow ? "Low Stock" : "Healthy"}
+            {onOrder ? "On order" : isLow ? "Low stock" : "Healthy"}
           </ReviewBadge>
         </div>
 
-        <StockBar item={item} onOrder={onOrder?.quantity} />
+        <StockBar item={item} onOrder={onOrder?.quantity} hideName />
 
         {editing ? (
           <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-separator-border pt-3">

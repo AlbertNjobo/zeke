@@ -60,7 +60,7 @@ export function ProgressChecklist({ steps, footer, className }: { steps: Progres
   return (
     <section
       aria-label="Progress"
-      className={cx("flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-4", className)}
+      className={cx("flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-4.5 py-4", className)}
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-body-medium">Where this stands</span>

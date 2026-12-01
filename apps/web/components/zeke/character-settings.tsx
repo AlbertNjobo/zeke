@@ -67,7 +67,7 @@ export function CharacterSettings() {
   useEffect(() => subscribeLook((next) => setLocal({ ...next })), []);
 
   return (
-    <section className="flex flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5">
+    <section className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
       <div className="flex items-center gap-4">
         <ZekeFace state="idle" expression={look.expression} size={64} />
         <div className="flex flex-col gap-1">

@@ -5,7 +5,7 @@ import { cx } from "@/utils/cx";
  * On-hand level against the reorder point. Low stock fills in Zeke's colour; stock already on order
  * shows as a lighter segment after it, so an item being handled doesn't read as urgent.
  */
-export function StockBar({ item, onOrder = 0 }: { item: StockItem; onOrder?: number }) {
+export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockItem; onOrder?: number; hideName?: boolean }) {
   const low = item.onHand < item.reorderPoint;
   const fill = Math.min(100, (item.onHand / item.capacity) * 100);
   const incoming = Math.max(0, Math.min(100 - fill, (onOrder / item.capacity) * 100));
@@ -14,7 +14,7 @@ export function StockBar({ item, onOrder = 0 }: { item: StockItem; onOrder?: num
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3 text-body-medium">
-        <span className={low ? "font-medium" : undefined}>{item.name}</span>
+        {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder at</span> : <span className={low ? "font-medium" : undefined}>{item.name}</span>}
         <span className={cx("tabular-nums", low ? "text-accent-700" : "text-text-secondary")}>
           {item.onHand} / {item.reorderPoint}
         </span>

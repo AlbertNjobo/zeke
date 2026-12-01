@@ -52,7 +52,7 @@ export function PurchaseTimelineView({ timeline, deadline }: { timeline: Timelin
   if (timeline.lanes.length === 0) return null;
   const nowLabelRight = timeline.nowPct > 80;
   return (
-    <section aria-label="Supplier timeline" className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default px-4.5 py-4">
+    <section aria-label="Supplier timeline" className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-4.5 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-body-medium">Who&apos;s where</span>
         <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-caption-1-regular text-text-secondary" aria-label="Legend">
@@ -99,7 +99,7 @@ export function PurchaseTimelineView({ timeline, deadline }: { timeline: Timelin
               <div className="flex min-w-0 flex-col gap-1 md:w-52 md:shrink-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-body-2-medium">{lane.name}</span>
-                  <span className={cx("rounded-full px-2 py-0.5 text-caption-2-medium", badge.className)}>{badge.label}</span>
+                  <span className={cx("rounded-md px-2 py-0.5 text-caption-2-medium", badge.className)}>{badge.label}</span>
                 </div>
                 <span
                   className={cx(

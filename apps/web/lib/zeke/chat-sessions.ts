@@ -15,7 +15,7 @@ export async function chatSessions(): Promise<ChatSessionView[]> {
   try {
     rows = await readTranscriptEvents();
   } catch (error) {
-    console.error("[zeke] chat history unavailable", error);
+    console.warn("[zeke] chat history unavailable", error);
     return [];
   }
   const grouped = new Map<string, typeof rows>();

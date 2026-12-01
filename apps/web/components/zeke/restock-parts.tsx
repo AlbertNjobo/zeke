@@ -42,7 +42,7 @@ export function QuoteTable({
   );
   return (
     <div className="flex flex-col gap-2">
-    <div className="overflow-x-auto rounded-2xl border border-border-table bg-background-primary-default">
+    <div className="overflow-x-auto rounded-lg border border-border-table bg-background-primary-default">
       <table className="w-full min-w-120 text-body-medium">
         <thead>
           <tr className="bg-background-secondary-default tabular-nums text-caption-1-regular text-text-secondary">
@@ -203,7 +203,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
   return (
     <>
       {blockers.length ? (
-        <div role="alert" className="flex gap-2 rounded-2xl border border-border-error-default px-4 py-3 text-body-2-regular">
+        <div role="alert" className="flex gap-2 rounded-lg border border-border-error-default px-4 py-3 text-body-2-regular">
           <RiAlertLine className="mt-0.5 size-4 shrink-0 text-text-error-primary" aria-hidden />
           <div className="flex flex-col gap-0.5">
             <span className="text-body-2-medium text-text-error-primary">This PO can&apos;t be sent yet</span>
@@ -213,7 +213,7 @@ export function PurchaseOrderView({ po, supplier, company }: { po: PurchaseOrder
           </div>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3.5 rounded-2xl border border-border-button-default p-4.5 text-body-2-regular">
+      <div className="flex flex-col gap-3.5 rounded-lg border border-border-button-default p-4.5 text-body-2-regular">
         <div className="flex items-start justify-between">
           <div className="flex flex-col gap-0.5">
             <span className="text-title-3-semibold">Purchase order</span>
@@ -356,13 +356,13 @@ export function SourceView({ source, company, supplierName }: { source: QuoteSou
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl bg-background-secondary-default p-4 text-body-medium">
+    <div className="flex flex-col gap-2.5 rounded-lg bg-background-secondary-default p-4 text-body-medium">
       <span className="self-center text-caption-1-regular text-text-secondary">WhatsApp · Zeke&apos;s number and {supplierName}</span>
       {source.messages.map((m, i) => (
         <p
           key={i}
           className={cx(
-            "max-w-[82%] rounded-2xl bg-background-primary-default px-3 py-2",
+            "max-w-[82%] rounded-lg bg-background-primary-default px-3 py-2",
             m.from === "zeke" ? "self-end rounded-se-sm" : "self-start rounded-ss-sm border border-accent-200",
           )}
         >

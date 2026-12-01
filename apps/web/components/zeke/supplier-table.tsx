@@ -45,7 +45,7 @@ export function SupplierTable({ rows }: { rows: SupplierRowData[] }) {
   }, [rows, sort]);
 
   return (
-    <Table aria-label="Approved suppliers" size="sm" sortDescriptor={sort} onSortChange={setSort} containerClassName="rounded-3xl border border-border-button-default bg-background-primary-default">
+    <Table aria-label="Approved suppliers" size="sm" sortDescriptor={sort} onSortChange={setSort} containerClassName="rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
       <TableHeader>
         <Column id="name" isRowHeader allowsSorting>
           Supplier
@@ -83,29 +83,29 @@ export function SupplierTable({ rows }: { rows: SupplierRowData[] }) {
                 <span className="flex items-center gap-2">
                   {row.onTimeRate !== undefined ? (
                     <span className="h-1.5 w-12 rounded-full bg-background-tertiary-default" aria-hidden>
-                      <span className="block h-full rounded-full bg-chart-2" style={{ width: `${Math.round(row.onTimeRate * 100)}%` }} />
+                      <span className="block h-full rounded-full bg-text-primary" style={{ width: `${Math.round(row.onTimeRate * 100)}%` }} />
                     </span>
                   ) : null}
                   <span className="tabular-nums text-body-2-regular">{row.onTimeRate !== undefined ? `${Math.round(row.onTimeRate * 100)}%` : row.onTime}</span>
                 </span>
               </Cell>
               <Cell>
-                <span className="text-body-2-regular">{row.repliesIn}</span>
+                <span className="whitespace-nowrap text-body-2-regular">{row.repliesIn}</span>
               </Cell>
               <Cell>
                 <span className="tabular-nums text-body-2-regular">{row.ordersThisYear}</span>
               </Cell>
               <Cell>
-                <span className="tabular-nums text-body-2-regular">{row.spendLabel}</span>
+                <span className="whitespace-nowrap tabular-nums text-body-2-regular">{row.spendLabel}</span>
               </Cell>
               <Cell>
-                <span className="inline-flex items-center gap-1.5 text-body-2-regular text-text-secondary">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-body-2-regular text-text-secondary">
                   <Icon className="size-3.5" aria-hidden />
                   {channelLabel[row.channel]}
                 </span>
               </Cell>
               <Cell>
-                <span className="text-body-2-regular text-text-secondary">{row.lastContact}</span>
+                <span className="whitespace-nowrap text-body-2-regular text-text-secondary">{row.lastContact}</span>
               </Cell>
             </Row>
           );

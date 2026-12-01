@@ -16,7 +16,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
   return (
     <AppShell>
       <PageHeader actions={<NewRequestButton />}>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Chat Archive</h1>
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Chat archive</h1>
         <ReviewBadge tone="neutral">{archives.length} saved</ReviewBadge>
         <span className="text-body-2-regular text-text-secondary">Search past chats with Zeke</span>
       </PageHeader>

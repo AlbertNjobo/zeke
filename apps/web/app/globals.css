@@ -6,8 +6,9 @@
  * Zeke theme, layered on BoardUI's tokens (styles/theme.css).
  *
  * - accent ramp  → tangerine. Reserved for Zeke itself and for "needs you".
- * - neutral ramp → warm paper greys, so every BoardUI surface, border and text token follows.
- * - primary button → ink, so ordinary actions never compete with Zeke's colour.
+ * - neutral ramp → shadcn's zinc, so every BoardUI surface, border and text token follows: white
+ *   page, hairline zinc-200 borders, zinc-500 secondary text. The calm, neutral dashboard look.
+ * - primary button → flat zinc-900, so ordinary actions never compete with Zeke's colour.
  * - type → Geist for words, Geist Mono for money, SKUs and times.
  */
 
@@ -24,17 +25,17 @@
   --color-accent-900: #6b2a10;
   --color-accent-950: #3d1606;
 
-  --color-neutral-50: #fafaf8;
-  --color-neutral-100: #f6f5f1;
-  --color-neutral-200: #ecebe6;
-  --color-neutral-300: #e0ded7;
-  --color-neutral-400: #8e8c85;
-  --color-neutral-500: #66655f;
-  --color-neutral-600: #53524d;
-  --color-neutral-700: #3d3c38;
-  --color-neutral-800: #2a2a27;
-  --color-neutral-900: #1f1f1d;
-  --color-neutral-950: #17181a;
+  --color-neutral-50: #fafafa;
+  --color-neutral-100: #f4f4f5;
+  --color-neutral-200: #e4e4e7;
+  --color-neutral-300: #d4d4d8;
+  --color-neutral-400: #a1a1aa;
+  --color-neutral-500: #71717a;
+  --color-neutral-600: #52525b;
+  --color-neutral-700: #3f3f46;
+  --color-neutral-800: #27272a;
+  --color-neutral-900: #18181b;
+  --color-neutral-950: #09090b;
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -47,25 +48,51 @@
 }
 
 :root {
-  --color-background-full: var(--color-neutral-50);
-  --color-rail: #f1f0ec;
+  --color-background-full: var(--color-white);
+  --color-rail: var(--color-neutral-50);
+  /* Muted text one step darker than BoardUI's default on zinc, so small print stays above 4.5:1. */
+  --color-text-secondary: var(--color-neutral-600);
+  --color-text-tertiary: var(--color-neutral-500);
   --color-state-success-text: #1e5e3e;
   --color-state-success-base: #e6f2eb;
   --color-state-success-mark: #1e7a4e;
 
-  --gradient-button-primary-default: linear-gradient(180deg, var(--color-neutral-800) 0%, var(--color-neutral-950) 100%);
-  --gradient-button-primary-hover: linear-gradient(180deg, var(--color-neutral-700) 0%, var(--color-neutral-900) 100%);
-  --gradient-button-primary-active: linear-gradient(180deg, var(--color-neutral-950) 0%, var(--color-neutral-950) 100%);
+  --gradient-button-primary-default: linear-gradient(var(--color-neutral-900), var(--color-neutral-900));
+  --gradient-button-primary-hover: linear-gradient(var(--color-neutral-800), var(--color-neutral-800));
+  --gradient-button-primary-active: linear-gradient(var(--color-neutral-950), var(--color-neutral-950));
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+
+  /* shadcn ghost: no fill at rest, a quiet grey on hover, ink text. Zeke's colour stays for Zeke. */
+  --color-button-ghost-background: transparent;
+  --color-button-ghost-hover: var(--color-neutral-100);
+  --color-button-ghost-active: var(--color-neutral-200);
+  --color-button-ghost-foreground: var(--color-neutral-900);
 }
 
 .dark {
-  --color-rail: var(--color-neutral-900);
+  /* shadcn dark: near-black page and cards, separated by zinc-800 hairlines rather than fills. */
+  --color-background-full: var(--color-neutral-950);
+  --color-background-primary-default: var(--color-neutral-950);
+  --color-border-button-default: var(--color-neutral-800);
+  --color-rail: var(--color-neutral-950);
+  --shadow-card: 0 0 0 0 transparent;
+  /* shadcn dark: the primary button inverts to a light fill with dark text. */
+  --gradient-button-primary-default: linear-gradient(var(--color-neutral-50), var(--color-neutral-50));
+  --gradient-button-primary-hover: linear-gradient(var(--color-neutral-200), var(--color-neutral-200));
+  --gradient-button-primary-active: linear-gradient(var(--color-neutral-300), var(--color-neutral-300));
+  --color-text-secondary: var(--color-neutral-400);
+  --color-text-tertiary: var(--color-neutral-500);
+  --color-button-ghost-background: transparent;
+  --color-button-ghost-hover: var(--color-neutral-900);
+  --color-button-ghost-active: var(--color-neutral-800);
+  --color-button-ghost-foreground: var(--color-neutral-50);
   --color-state-success-text: #9fd9b8;
   --color-state-success-base: #173a29;
   --color-state-success-mark: #4fb985;
 }
 
 @theme inline {
+  --shadow-card: var(--shadow-card);
   --color-rail: var(--color-rail);
   --color-state-success-mark: var(--color-state-success-mark);
 }
@@ -116,4 +143,10 @@
   .zeke-wave > span {
     animation: none !important;
   }
+}
+
+/* shadcn dark: the primary button inverts to a light fill, so its label (text-text-white, which stays
+   light in dark mode) switches to the dark ink. Token-based, scoped to the primary button only. */
+.dark .bg-button-primary {
+  color: var(--color-neutral-950);
 }

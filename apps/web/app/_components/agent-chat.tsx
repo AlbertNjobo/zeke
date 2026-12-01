@@ -283,7 +283,7 @@ function ErrorMessage({ message }: { readonly message: string }) {
     <Message className="max-w-full" from="assistant">
       <MessageContent>
         <div
-          className="flex w-full items-start gap-3 rounded-2xl border border-border-error-default/40 bg-background-primary-default px-3 py-2.5"
+          className="flex w-full items-start gap-3 rounded-lg border border-border-error-default/40 bg-background-primary-default px-3 py-2.5"
           role="alert"
         >
           <RiAlertLine className="mt-0.5 size-4 shrink-0 text-text-error-primary" />

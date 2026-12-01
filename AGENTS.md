@@ -27,7 +27,7 @@ This project uses BoardUI (React + Tailwind CSS v4, source-owned components unde
 ## Spacing and shape
 
 - Stay on Tailwind's spacing scale (`gap-2`, `p-4`, `mt-6`); prefer flex/grid `gap` over per-child margins. Arbitrary values (`p-[13px]`) only when matching an existing BoardUI component exactly.
-- Cards and panels: `rounded-3xl` with `border-border-button-default`. Inputs and menu rows: `rounded-md` to `rounded-xl`. Pills: `rounded-full`.
+- Zeke uses a shadcn-style look (zinc neutrals, white page, hairline borders). Cards and panels: `rounded-xl` with `border-border-button-default` and `shadow-card`; panels inside a card: `rounded-lg`. Status badges: `rounded-md` outline (`ReviewBadge`), with the coloured dot carrying the tone. Inputs and menu rows: `rounded-md` to `rounded-xl`. Reserve `rounded-full` for avatars, dots and count bubbles.
 
 ## Mechanics
 

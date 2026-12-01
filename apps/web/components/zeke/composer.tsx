@@ -30,7 +30,7 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
   return (
     <form
       className={cx(
-        "flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 ps-4 shadow-xs transition-colors focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring",
+        "flex flex-col gap-2 rounded-lg border border-border-button-default bg-background-primary-default p-1.5 ps-4 shadow-xs transition-colors focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring",
         className,
       )}
       onSubmit={(event) => {

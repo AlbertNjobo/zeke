@@ -34,7 +34,7 @@ export function AskZeke({ restockId, sessionId }: { restockId: string; sessionId
           event.preventDefault();
           send();
         }}
-        className="rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 ps-4 focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring"
+        className="rounded-lg border border-border-button-default bg-background-primary-default p-1.5 ps-4 focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring"
       >
         <TextField aria-label="Message Zeke about this purchase" value={value} onChange={setValue}>
           <InputBase

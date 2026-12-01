@@ -12,7 +12,7 @@ export default async function AuditPage() {
   return (
     <AppShell>
       <PageHeader>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Audit Log</h1>
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Audit log</h1>
         <ReviewBadge tone="neutral">{events.length} events</ReviewBadge>
         <span className="text-body-2-regular text-text-secondary">
           Append-only record of every approval, RFQ, quote, and PO

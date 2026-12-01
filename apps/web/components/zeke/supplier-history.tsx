@@ -44,7 +44,7 @@ export function SupplierHistory({ supplier }: { supplier: Supplier }) {
           ))}
         </div>
       </div>
-      <ol className="rounded-3xl border border-border-button-default bg-background-primary-default px-5">
+      <ol className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-5">
         {items.map((e, i) => {
           const Icon = channelIcon[e.channel];
           return (

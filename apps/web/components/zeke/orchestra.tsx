@@ -1,6 +1,6 @@
 import { RiAddLine } from "@remixicon/react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { ButtonLink } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import type { Channel } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -16,18 +16,15 @@ interface TrayCardProps {
 /** Orchestra-style double-shell card: crisp white inner card nested in a soft warm tray with an optional footer strip. */
 export function TrayCard({ children, footer, attention, className, bodyClassName }: TrayCardProps) {
   return (
-    <div className={cx("flex flex-col rounded-3xl bg-background-secondary-default p-1.5", className)}>
-      <div
-        className={cx(
-          "flex flex-1 flex-col gap-3 rounded-[20px] border bg-background-primary-default p-4.5 shadow-xs",
-          attention ? "border-accent-200" : "border-border-button-default",
-          bodyClassName,
-        )}
-      >
-        {children}
-      </div>
+    // shadcn Card: one bordered box, content then a footer under a hairline. Attention is carried by
+    // the badge's dot, not a coloured frame.
+    <div
+      data-attention={attention ? "" : undefined}
+      className={cx("flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card", className)}
+    >
+      <div className={cx("flex flex-1 flex-col gap-3 p-5", bodyClassName)}>{children}</div>
       {footer ? (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 text-body-2-regular text-text-secondary">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-separator-border px-5 py-3 text-body-2-regular text-text-secondary">
           {footer}
         </div>
       ) : null}
@@ -79,10 +76,8 @@ export function ReviewBadge({ children, tone = "attention", className }: ReviewB
   return (
     <span
       className={cx(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption-1-medium tabular-nums",
-        tone === "attention" && "bg-accent-50 text-accent-700",
-        tone === "success" && "bg-state-success-base text-state-success-text",
-        tone === "neutral" && "bg-background-secondary-default text-text-secondary",
+        // shadcn outline badge: the dot carries the tone, the label stays neutral and readable.
+        "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-2 py-0.5 text-caption-1-medium tabular-nums text-text-primary",
         className,
       )}
     >
@@ -135,17 +130,11 @@ interface NewRequestButtonProps {
   className?: string;
 }
 
-export function NewRequestButton({ label = "New Request", className }: NewRequestButtonProps) {
+export function NewRequestButton({ label = "New request", className }: NewRequestButtonProps) {
+  // BoardUI's primary button: flat ink, like the rest of the actions. Tangerine is kept for Zeke.
   return (
-    <Link
-      href="/requests/new"
-      className={cx(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500 px-3.5 text-body-2-medium text-text-white shadow-xs transition-colors duration-150 hover:bg-accent-600 active:bg-accent-700 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-        className,
-      )}
-    >
-      <RiAddLine className="size-4" aria-hidden />
+    <ButtonLink href="/requests/new" size="small" leadingIcon={RiAddLine} className={className}>
       {label}
-    </Link>
+    </ButtonLink>
   );
 }
