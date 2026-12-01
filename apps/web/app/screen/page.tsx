@@ -41,7 +41,7 @@ export default function ScreenPage() {
 
         <section className="flex flex-col gap-2.5" aria-label="Supplier call preview">
           <div className="flex items-center gap-2">
-            <h2 className="text-headline-semibold text-text-primary">Supplier Call Preview</h2>
+            <h2 className="text-headline-semibold text-text-primary">Supplier call preview</h2>
             <span className="text-body-2-regular text-text-secondary">
               Illustration of how Zeke captures quotes without agreeing to terms
             </span>

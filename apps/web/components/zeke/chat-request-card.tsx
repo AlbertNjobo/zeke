@@ -315,7 +315,7 @@ export function SavedRequestCard({
           <h3 className="truncate text-headline-medium text-text-primary">{request?.need ?? "Purchase request"}</h3>
           {request?.spec ? <p className="text-body-2-regular text-text-secondary">{request.spec}</p> : null}
         </div>
-        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Confirmed" : "To Confirm"}</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Confirmed" : "To confirm"}</ReviewBadge>
       </div>
       <div className="flex flex-col">
         {request?.quantity && request?.unit ? (
@@ -493,7 +493,7 @@ export function InlineRestockProposalCard({
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-headline-medium text-text-primary">Restock proposal</h3>
-        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : "To Review"}</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : "To review"}</ReviewBadge>
       </div>
       <div className="flex flex-col">
         {quantity ? <StatRow first label="Quantity" value={quantity} /> : null}
@@ -719,7 +719,7 @@ export function InlinePoCard({
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-headline-medium text-text-primary">{poNumber ?? "Draft purchase order"}</h3>
-        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : "PO Ready"}</ReviewBadge>
+        <ReviewBadge tone={done ? "success" : "attention"}>{done ? "Decided" : "PO ready"}</ReviewBadge>
       </div>
       <div className="flex flex-col">
         {supplier ? <StatRow first label="Supplier" value={supplier} /> : null}

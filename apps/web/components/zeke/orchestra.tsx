@@ -1,6 +1,6 @@
 import { RiAddLine } from "@remixicon/react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { ButtonLink } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import type { Channel } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -130,17 +130,11 @@ interface NewRequestButtonProps {
   className?: string;
 }
 
-export function NewRequestButton({ label = "New Request", className }: NewRequestButtonProps) {
+export function NewRequestButton({ label = "New request", className }: NewRequestButtonProps) {
+  // BoardUI's primary button: flat ink, like the rest of the actions. Tangerine is kept for Zeke.
   return (
-    <Link
-      href="/requests/new"
-      className={cx(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500 px-3.5 text-body-2-medium text-text-white shadow-xs transition-colors duration-150 hover:bg-accent-600 active:bg-accent-700 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-        className,
-      )}
-    >
-      <RiAddLine className="size-4" aria-hidden />
+    <ButtonLink href="/requests/new" size="small" leadingIcon={RiAddLine} className={className}>
       {label}
-    </Link>
+    </ButtonLink>
   );
 }

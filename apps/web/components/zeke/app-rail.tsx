@@ -43,7 +43,7 @@ const PRIMARY_NAV = [
 const WORKSPACE_NAV = [
   { href: "/audit", label: "Audit log", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },
   { href: "/talk", label: "Voice", icon: RiMicLine, match: (p: string) => p.startsWith("/talk") },
-  { href: "/archive", label: "Chat Archive", icon: RiArchiveLine, match: (p: string) => p.startsWith("/archive") },
+  { href: "/archive", label: "Chat archive", icon: RiArchiveLine, match: (p: string) => p.startsWith("/archive") },
   { href: "/screen", label: "Appearance", icon: RiPaletteLine, match: (p: string) => p.startsWith("/screen") },
 ] as const;
 

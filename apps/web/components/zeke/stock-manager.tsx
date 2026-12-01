@@ -79,7 +79,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
         ) : null}
         <Button
           size="small"
-          variant={adding ? "secondary" : "primary"}
+          variant="secondary"
           leadingIcon={adding ? RiCloseLine : RiAddLine}
           onClick={() => {
             setAdding((v) => !v);
@@ -189,11 +189,11 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
             </span>
           </div>
           <ReviewBadge tone={onOrder ? (onOrder.needsYou ? "attention" : "neutral") : isLow ? "attention" : "success"}>
-            {onOrder ? "On order" : isLow ? "Low Stock" : "Healthy"}
+            {onOrder ? "On order" : isLow ? "Low stock" : "Healthy"}
           </ReviewBadge>
         </div>
 
-        <StockBar item={item} onOrder={onOrder?.quantity} />
+        <StockBar item={item} onOrder={onOrder?.quantity} hideName />
 
         {editing ? (
           <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-separator-border pt-3">

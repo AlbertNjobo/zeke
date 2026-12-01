@@ -61,7 +61,7 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
 
         {thread.actions.length ? (
           <section aria-label="Needs your approval" className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 p-4">
-            <h3 className="text-body-semibold">Needs Your Approval</h3>
+            <h3 className="text-body-semibold">Needs your approval</h3>
             <ul className="flex flex-col gap-2">
               {thread.actions.map((action) => (
                 <li key={`${action.label}-${action.href}`} className="flex flex-wrap items-baseline gap-2">

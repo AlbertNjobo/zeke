@@ -1,4 +1,4 @@
-import { RiAlertLine, RiArrowRightLine, RiCheckboxCircleLine, RiFileList3Line, RiRepeatLine, RiSearchLine, RiTimeLine } from "@remixicon/react";
+import { RiArrowRightLine, RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
@@ -19,11 +19,9 @@ import {
   poTotals,
   purchaseProgress,
   purchaseRisk,
-  statusLine,
   supplierById,
   type Channel,
   type Restock,
-  type StatusLine,
   type ZekeState,
 } from "@/lib/zeke/views";
 
@@ -53,7 +51,6 @@ export default async function HomePage() {
   const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
   const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 4);
   const mood = appMood(state);
-  const status = statusLine(state);
 
   return (
     <AppShell>
@@ -62,79 +59,65 @@ export default async function HomePage() {
         actions={<HomeActions />}
       >
         <h1 className="text-title-2-semibold tracking-tight text-text-primary">Overview</h1>
+        <ReviewBadge tone="neutral">Demo · {state.company.name}</ReviewBadge>
       </PageHeader>
 
       <div className="flex w-full max-w-320 flex-col gap-8 px-5 py-6 md:px-8">
-        <p role="note" className="text-center text-caption-1-regular text-text-tertiary">
-          <span className="text-caption-1-medium text-text-secondary">Demo · {state.company.name}, Dubai.</span> Zeke watches stock, collects quotes by email, WhatsApp and phone, and keeps every order under your AED {formatMoney(state.company.orderLimit)} cap. Nothing is sent until you approve.
-        </p>
-
         <section className="flex flex-col items-center gap-4 border-b border-separator-border pt-2 pb-7 text-center">
           <div className="flex w-full max-w-184 flex-col items-center gap-4">
+            {/* Just a greeting and the box: the counts live in the cards below, said once. */}
             <div className="flex flex-col items-center gap-2.5">
-              <ZekeFace state={mood} expression={characterExpression(state)} size={46} decorative interactive />
-              <div className="flex flex-col items-center gap-1">
-                <p className="text-title-2-medium text-balance tracking-tight text-text-primary">
-                  {cards.length === 0 ? "All clear — nothing waiting on you." : `${cards.length} ${cards.length === 1 ? "decision needs" : "decisions need"} your approval.`}
-                </p>
-                <StatusInline status={status} />
-              </div>
+              <ZekeFace state={mood} expression={characterExpression(state)} size={40} decorative interactive />
+              <h2 className="text-title-2-medium tracking-tight text-text-primary">{greeting()}. What do you need?</h2>
             </div>
             <div className="flex w-full flex-col gap-2.5 text-start">
-              <Composer
-                placeholder="What do you need? e.g. 20 litres of hand sanitiser by Friday…"
-                hint="Zeke fills in the request for you to confirm. Nobody is contacted until you approve."
-              />
+              <Composer placeholder="e.g. 20 litres of hand sanitiser by Friday…" />
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {lowNotOrdered.length > 0 ? (
                   <QuickChip href="/stock" icon={RiRepeatLine}>
-                    Reorder {lowNotOrdered.length === 1 ? lowNotOrdered[0].name.toLowerCase() : `low stock (${lowNotOrdered.length})`}
+                    Reorder low stock
                   </QuickChip>
                 ) : null}
                 <QuickChip href={`/s?q=${encodeURIComponent("Find a new supplier for ")}`} icon={RiSearchLine}>
-                  Find a new supplier
+                  Find a supplier
                 </QuickChip>
                 <QuickChip href="/requests/new" icon={RiFileList3Line}>
-                  Fill in a form instead
+                  Use a form
                 </QuickChip>
               </div>
             </div>
           </div>
         </section>
 
-        <section aria-label="At a glance" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section aria-label="At a glance" className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
           <KpiCard
             href="#needs-you"
-            label="Needs your approval"
+            label="Needs you"
             value={String(cards.length)}
             badge={cards.length ? { text: "Waiting on you", tone: "attention" } : { text: "All clear", tone: "success" }}
-            foot={cards.length ? `${new Set(cards.map((c) => c.href)).size} purchase${new Set(cards.map((c) => c.href)).size === 1 ? "" : "s"} affected` : "Nothing waiting"}
-            sub="Nothing is sent until you approve"
+            foot={cards.length ? "Nothing sent without you" : "Nothing waiting"}
           />
           <KpiCard
             href="/conversations"
-            label="Open purchases"
+            label="Open"
             value={String(open.length)}
             badge={risky ? { text: `${risky} at risk`, tone: "attention" } : { text: "On track", tone: "success" }}
-            foot={`${open.length - waitingPurchases} moving with Zeke · ${waitingPurchases} waiting on you`}
-            sub="Across email, WhatsApp and phone"
+            foot={`${waitingPurchases} waiting on you`}
           />
           <KpiCard
             href="/audit"
-            label="Sent through Zeke"
+            label="Spent via Zeke"
             value={`AED ${formatMoney(spent)}`}
             badge={{ text: `${sentPos} PO${sentPos === 1 ? "" : "s"}`, tone: "neutral" }}
-            foot={`Cap AED ${formatMoney(state.company.orderLimit)} per order`}
-            sub="Enforced in code, every order"
+            foot={`AED ${formatMoney(state.company.orderLimit)} cap per order`}
           />
           <KpiCard
             href="/stock"
-            label="Below reorder point"
+            label="Low stock"
             value={`${lowItems.length}`}
             valueSuffix={`of ${stocked.length}`}
             badge={lowNotOrdered.length ? { text: `${lowNotOrdered.length} not ordered`, tone: "attention" } : { text: "All handled", tone: "success" }}
-            foot={`${lowItems.length - lowNotOrdered.length} already on order`}
-            sub="Checked daily at 06:00 Dubai"
+            foot={`${lowItems.length - lowNotOrdered.length} on order`}
           />
         </section>
 
@@ -248,7 +231,6 @@ function KpiCard({
   valueSuffix,
   badge,
   foot,
-  sub,
 }: {
   href: string;
   label: string;
@@ -256,45 +238,24 @@ function KpiCard({
   valueSuffix?: string;
   badge: { text: string; tone: "attention" | "success" | "neutral" };
   foot: string;
-  sub: string;
 }) {
   return (
     <Link
       href={href}
-      className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card outline-none transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card outline-none md:gap-4 md:p-5 transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-body-2-regular text-text-secondary">{label}</span>
-        <ReviewBadge tone={badge.tone}>{badge.text}</ReviewBadge>
+        <ReviewBadge tone={badge.tone} className="hidden sm:inline-flex">
+          {badge.text}
+        </ReviewBadge>
       </div>
       <span className="flex items-baseline gap-1.5">
         <span className="text-title-1-semibold tabular-nums tracking-tight text-text-primary">{value}</span>
         {valueSuffix ? <span className="text-body-regular text-text-tertiary">{valueSuffix}</span> : null}
       </span>
-      <span className="flex flex-col gap-0.5">
-        <span className="text-body-2-medium text-text-primary">{foot}</span>
-        <span className="text-caption-1-regular text-text-secondary">{sub}</span>
-      </span>
+      <span className="text-body-2-regular text-text-secondary">{foot}</span>
     </Link>
-  );
-}
-
-function StatusInline({ status }: { status: StatusLine }) {
-  const Icon = status.tone === "at-risk" ? RiAlertLine : status.tone === "needs-you" ? RiTimeLine : RiCheckboxCircleLine;
-  return (
-    <p role="status" className="flex flex-wrap items-center gap-1.5 text-body-2-regular text-text-secondary">
-      <Icon
-        className={
-          status.tone === "at-risk"
-            ? "size-4 shrink-0 text-text-error-primary"
-            : status.tone === "needs-you"
-              ? "size-4 shrink-0 text-accent-700"
-              : "size-4 shrink-0 text-state-success-mark"
-        }
-        aria-hidden
-      />
-      <span>{status.detail ?? status.headline}</span>
-    </p>
   );
 }
 

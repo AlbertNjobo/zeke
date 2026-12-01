@@ -50,6 +50,9 @@
 :root {
   --color-background-full: var(--color-white);
   --color-rail: var(--color-neutral-50);
+  /* Muted text one step darker than BoardUI's default on zinc, so small print stays above 4.5:1. */
+  --color-text-secondary: var(--color-neutral-600);
+  --color-text-tertiary: var(--color-neutral-500);
   --color-state-success-text: #1e5e3e;
   --color-state-success-base: #e6f2eb;
   --color-state-success-mark: #1e7a4e;
@@ -58,6 +61,12 @@
   --gradient-button-primary-hover: linear-gradient(var(--color-neutral-800), var(--color-neutral-800));
   --gradient-button-primary-active: linear-gradient(var(--color-neutral-950), var(--color-neutral-950));
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+
+  /* shadcn ghost: no fill at rest, a quiet grey on hover, ink text. Zeke's colour stays for Zeke. */
+  --color-button-ghost-background: transparent;
+  --color-button-ghost-hover: var(--color-neutral-100);
+  --color-button-ghost-active: var(--color-neutral-200);
+  --color-button-ghost-foreground: var(--color-neutral-900);
 }
 
 .dark {
@@ -67,6 +76,16 @@
   --color-border-button-default: var(--color-neutral-800);
   --color-rail: var(--color-neutral-950);
   --shadow-card: 0 0 0 0 transparent;
+  /* shadcn dark: the primary button inverts to a light fill with dark text. */
+  --gradient-button-primary-default: linear-gradient(var(--color-neutral-50), var(--color-neutral-50));
+  --gradient-button-primary-hover: linear-gradient(var(--color-neutral-200), var(--color-neutral-200));
+  --gradient-button-primary-active: linear-gradient(var(--color-neutral-300), var(--color-neutral-300));
+  --color-text-secondary: var(--color-neutral-400);
+  --color-text-tertiary: var(--color-neutral-500);
+  --color-button-ghost-background: transparent;
+  --color-button-ghost-hover: var(--color-neutral-900);
+  --color-button-ghost-active: var(--color-neutral-800);
+  --color-button-ghost-foreground: var(--color-neutral-50);
   --color-state-success-text: #9fd9b8;
   --color-state-success-base: #173a29;
   --color-state-success-mark: #4fb985;
@@ -124,4 +143,10 @@
   .zeke-wave > span {
     animation: none !important;
   }
+}
+
+/* shadcn dark: the primary button inverts to a light fill, so its label (text-text-white, which stays
+   light in dark mode) switches to the dark ink. Token-based, scoped to the primary button only. */
+.dark .bg-button-primary {
+  color: var(--color-neutral-950);
 }

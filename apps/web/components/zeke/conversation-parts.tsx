@@ -159,7 +159,7 @@ export function ActionBanner({ text, href }: { text: string; href: string }) {
   return (
     <a
       href={href}
-      className="flex items-center gap-2.5 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-body-2-regular text-text-primary outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="flex items-center gap-2.5 rounded-lg border border-accent-300 bg-background-primary-default px-4 py-3 text-body-2-regular text-text-primary shadow-card outline-none hover:border-accent-400 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <span className="size-2 shrink-0 rounded-full bg-accent-500" aria-hidden />
       <span className="min-w-0 flex-1">

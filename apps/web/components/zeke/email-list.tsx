@@ -115,7 +115,7 @@ export function EmailList({
                 className={cx(
                   "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                   on
-                    ? "border border-accent-200 bg-accent-50 text-accent-700"
+                    ? "border border-border-button-default bg-background-secondary-default text-text-primary"
                     : "border border-border-button-default text-text-secondary hover:border-border-button-hover hover:text-text-primary",
                 )}
               >
@@ -166,7 +166,7 @@ export function EmailList({
             return (
               <li
                 key={thread.key}
-                className={cx(i > 0 && "border-t border-separator-border", selected && "bg-accent-50")}
+                className={cx(i > 0 && "border-t border-separator-border", selected && "bg-background-secondary-default")}
               >
                 <Link
                   href={hrefWith({ t: thread.key })}

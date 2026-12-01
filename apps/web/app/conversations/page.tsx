@@ -9,12 +9,12 @@ import { formatDeadline, formatMoney, itemById, longTime, openQuestions, purchas
 export const dynamic = "force-dynamic";
 
 const STATUS_LABEL: Record<string, { label: string; tone: "attention" | "success" | "neutral" }> = {
-  proposed: { label: "Needs Approval", tone: "attention" },
+  proposed: { label: "Needs approval", tone: "attention" },
   approved: { label: "Shortlist", tone: "attention" },
-  collecting: { label: "Collecting Quotes", tone: "success" },
-  "po-review": { label: "PO Ready", tone: "attention" },
-  blocked: { label: "Over Limit", tone: "attention" },
-  sent: { label: "PO Sent", tone: "success" },
+  collecting: { label: "Collecting quotes", tone: "success" },
+  "po-review": { label: "PO ready", tone: "attention" },
+  blocked: { label: "Over limit", tone: "attention" },
+  sent: { label: "PO sent", tone: "success" },
   skipped: { label: "Skipped", tone: "neutral" },
 };
 
@@ -34,7 +34,7 @@ export default async function ConversationsPage() {
       <div className="flex w-full max-w-320 flex-col gap-7 px-5 py-6 md:px-8">
         <section className="flex flex-col gap-3" aria-label="Purchase threads">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-headline-semibold text-text-primary">Purchase Threads</h2>
+            <h2 className="text-headline-semibold text-text-primary">Purchase threads</h2>
             <span className="text-caption-1-regular tabular-nums text-text-tertiary">
               {purchases.length} total
             </span>
@@ -43,7 +43,7 @@ export default async function ConversationsPage() {
           {purchases.length === 0 ? (
             <TrayCard>
               <p className="text-body-regular text-text-secondary">
-                No purchases yet. Start one with <span className="text-text-primary">New Request</span> or run a stock check from Overview.
+                No purchases yet. Start one with <span className="text-text-primary">New request</span> or run a stock check from Overview.
               </p>
             </TrayCard>
           ) : (
@@ -116,7 +116,7 @@ export default async function ConversationsPage() {
 
         <section className="flex flex-col gap-3" aria-label="Zeke chats">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-headline-semibold text-text-primary">Zeke Chats</h2>
+            <h2 className="text-headline-semibold text-text-primary">Zeke chats</h2>
             <Link
               href="/archive"
               className="text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
