@@ -21,6 +21,8 @@ export interface Company {
   ownerEmails?: string[];
   /** "owner-only" (default): every other recipient is simulated, so testing never reaches a real business. */
   emailMode?: "owner-only" | "everyone";
+  /** What Zeke's agents may do on their own (Settings → Agents). Missing keys use the defaults. */
+  agents?: { stockWatch?: boolean; discoverByDefault?: boolean; autoAward?: boolean };
 }
 
 export interface StockItem {

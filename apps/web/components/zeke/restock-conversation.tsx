@@ -528,6 +528,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                   )}
                 </Drawer>
               </DrawerTrigger>
+              <Link href={`/orders/${r.po.number}`} className="inline-flex h-9 items-center rounded-md px-2 text-body-2-medium text-accent-700 hover:underline">
+                Open {r.po.number}
+              </Link>
               {r.po.status === "draft" ? (
                 <Button variant="secondary" disabled={pending} onClick={() => run(() => holdPo(r.id))}>
                   Don&apos;t send
@@ -546,6 +549,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               {r.po.sentAt ? ` at ${shortTime(r.po.sentAt)}` : ""}.
             </p>
             {r.po.simulated ? <p className="text-body-2-regular text-text-secondary">Simulated: nothing left the machine.</p> : null}
+            <Link href={`/orders/${r.po.number}`} className="w-fit text-body-2-medium text-accent-700 hover:underline">
+              Open {r.po.number}
+            </Link>
             <div>
               <Button
                 size="small"

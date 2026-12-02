@@ -244,7 +244,7 @@ function doneRow(state: ZekeState, r: Restock): TaskRow {
   const sent = r.status === "sent" && r.po;
   return {
     key: r.id,
-    href: `/conversations/${r.id}`,
+    href: sent ? `/orders/${r.po!.number}` : `/conversations/${r.id}`,
     group: sent ? "Orders sent" : "Dropped",
     chip: sent ? "PO sent" : "Dropped",
     chipTone: sent ? "success" : "neutral",
