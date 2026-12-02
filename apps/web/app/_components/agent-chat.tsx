@@ -11,7 +11,7 @@ import {
   type Activity,
 } from "eve/events";
 import { useEveAgent } from "eve/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RiAddLine, RiAlertLine, RiBrainLine, RiStopFill } from "@remixicon/react";
 import {
   Conversation,
@@ -41,17 +41,29 @@ export function AgentChat({
   sessionId,
   sessionless = false,
   initialPrompt,
+  embedded = false,
+  onSessionStarted,
+  emptyState,
 }: {
   readonly sessionId?: string;
   readonly sessionless?: boolean;
   /** Text typed elsewhere (Home's message box), sent once when a new chat opens. */
   readonly initialPrompt?: string;
+  /** Inside the Zeke side panel: fit the container, keep the page's URL, report the session instead. */
+  readonly embedded?: boolean;
+  readonly onSessionStarted?: (sessionId: string) => void;
+  /** Shown above the composer before the first message, in embedded mode. */
+  readonly emptyState?: ReactNode;
 }) {
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
   const hasSubmittedMessage = useRef(false);
   const replaceSessionRoute = (nextSessionId: string) => {
     if (sessionId !== undefined) return;
+    if (embedded) {
+      onSessionStarted?.(nextSessionId);
+      return;
+    }
     // Framework routers (Next.js, TanStack Router) patch window.history; navigating
     // through them would remount this route and detach the active stream.
     History.prototype.replaceState.call(
@@ -181,8 +193,8 @@ export function AgentChat({
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background-full text-text-primary">
-      {showConversationLayout ? (
+    <div className={cx("flex flex-col overflow-hidden text-text-primary", embedded ? "h-full bg-background-primary-default" : "h-dvh bg-background-full")}>
+      {showConversationLayout && !embedded ? (
         <ChatHeader canStartNewChat={activeSessionId !== undefined} />
       ) : null}
 
@@ -197,8 +209,8 @@ export function AgentChat({
               : `eve:web-chat-scroll:${activeSessionId}`
           }
         >
-          <ConversationTopFade className="top-14" />
-          <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 pt-20 pb-36 sm:px-6">
+          <ConversationTopFade className={embedded ? "top-0" : "top-14"} />
+          <ConversationContent className={embedded ? "w-full gap-5 px-4 pt-4 pb-6" : "mx-auto w-full max-w-3xl gap-6 px-4 pt-20 pb-36 sm:px-6"}>
             {agent.messages.map((message) =>
               showPendingThinking &&
               isPendingAssistantShell &&
@@ -232,12 +244,17 @@ export function AgentChat({
       <div
         className={cx(
           "mx-auto w-full px-4 sm:px-6",
-          showConversationLayout
-            ? "fixed bottom-0 left-1/2 z-20 max-w-3xl -translate-x-1/2 bg-linear-to-t from-background-full via-background-full to-transparent pt-4 pb-6"
-            : "flex max-w-xl flex-1 flex-col items-center justify-center gap-8 pb-[10vh]",
+          embedded
+            ? showConversationLayout
+              ? "shrink-0 border-t border-separator-border px-3 py-3 sm:px-3"
+              : "flex flex-1 flex-col justify-end gap-4 px-3 pb-3 sm:px-3"
+            : showConversationLayout
+              ? "fixed bottom-0 left-1/2 z-20 max-w-3xl -translate-x-1/2 bg-linear-to-t from-background-full via-background-full to-transparent pt-4 pb-6"
+              : "flex max-w-xl flex-1 flex-col items-center justify-center gap-8 pb-[10vh]",
         )}
       >
-        {showConversationLayout ? null : (
+        {embedded && !showConversationLayout ? emptyState : null}
+        {showConversationLayout || embedded ? null : (
           <div className="flex flex-col items-center gap-3 text-center">
             <h1 className="text-display-2-medium">{AGENT_NAME}</h1>
           </div>

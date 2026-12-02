@@ -17,6 +17,10 @@ export interface Company {
   deliveryAddress: string;
   /** How many reminders Zeke may send one supplier on an open RFQ. */
   maxChases: number;
+  /** The owner's own addresses. Real email only ever goes to these unless emailMode is "everyone". */
+  ownerEmails?: string[];
+  /** "owner-only" (default): every other recipient is simulated, so testing never reaches a real business. */
+  emailMode?: "owner-only" | "everyone";
 }
 
 export interface StockItem {

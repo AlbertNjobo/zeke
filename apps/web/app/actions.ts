@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
 import { autoAward, type AwardOutcome } from "@zeke/award";
 import { fileInboundMessage } from "@zeke/inbound";
-import { poBlockers, rfqMessage, sendFromZeke } from "@zeke/outbound";
-import { isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
+import { findPlaceholders, ownerEmails, poBlockers, rfqMessage, sendFromZeke, zekeIdentity, type ZekeIdentity } from "@zeke/outbound";
+import { formatMoney, isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
 import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
@@ -692,4 +692,113 @@ export async function updateStockItem(
 export async function resetDemo() {
   await resetState();
   refresh();
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Settings                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface BusinessProfileInput {
+  name: string;
+  deliveryAddress: string;
+  zekeEmail: string;
+  zekeWhatsapp: string;
+  orderLimit: number;
+  vatPercent: number;
+  maxChases: number;
+}
+
+/** The business profile: what goes on every PO and every message, and the spend cap Zeke enforces. */
+export async function updateBusinessProfile(input: BusinessProfileInput): Promise<{ ok: boolean; error?: string }> {
+  const name = input.name.trim();
+  const address = input.deliveryAddress.trim();
+  const email = input.zekeEmail.trim();
+  if (!name) return { ok: false, error: "Add the business name." };
+  if (!address) return { ok: false, error: "Add a delivery address. It goes on every purchase order." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Zeke's email doesn't look like an email address." };
+  if (!(input.orderLimit > 0)) return { ok: false, error: "The spend cap must be above zero." };
+  if (!(input.vatPercent >= 0 && input.vatPercent <= 50)) return { ok: false, error: "VAT should be between 0 and 50%." };
+  if (!(Number.isInteger(input.maxChases) && input.maxChases >= 0 && input.maxChases <= 5)) return { ok: false, error: "Reminders must be a whole number from 0 to 5." };
+  if (findPlaceholders(`${name} ${address} ${email}`).length) return { ok: false, error: "Replace the placeholder text in brackets first." };
+  await updateState((s) => {
+    const before = s.company;
+    const changes: string[] = [];
+    if (before.orderLimit !== input.orderLimit) changes.push(`spend cap AED ${formatMoney(before.orderLimit)} → AED ${formatMoney(input.orderLimit)}`);
+    if (before.deliveryAddress !== address) changes.push("delivery address");
+    if (before.name !== name) changes.push("business name");
+    s.company = {
+      ...before,
+      name,
+      deliveryAddress: address,
+      zekeEmail: email,
+      zekeWhatsapp: input.zekeWhatsapp.trim(),
+      orderLimit: Math.round(input.orderLimit),
+      vatRate: Math.round(input.vatPercent * 100) / 10000,
+      maxChases: input.maxChases,
+    };
+    appendAudit(s, { actor: "buyer", action: "Updated business profile", detail: changes.length ? `Changed ${changes.join(", ")}.` : "Saved the business profile." });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Which addresses are the owner's (real email), and whether anyone else may get real email. */
+export async function updateEmailSettings(input: { ownerEmails: string[]; emailMode: "owner-only" | "everyone" }): Promise<{ ok: boolean; error?: string }> {
+  const emails = [...new Set(input.ownerEmails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const bad = emails.find((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if (bad) return { ok: false, error: `"${bad}" doesn't look like an email address.` };
+  await updateState((s) => {
+    s.company.ownerEmails = emails;
+    s.company.emailMode = input.emailMode;
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated email settings",
+      detail: `${emails.length} of your own address${emails.length === 1 ? "" : "es"}; real email to ${input.emailMode === "everyone" ? "every supplier" : "your addresses only, others simulated"}.`,
+    });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Send one real test email to one of the owner's own addresses, to prove delivery end to end. */
+export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: string; simulated?: boolean; reason?: string }> {
+  const state = await readState();
+  const address = to.trim().toLowerCase();
+  if (!ownerEmails(state.company).includes(address)) return { ok: false, error: "Add this address to your own addresses first." };
+  const supplier = {
+    id: "owner-test",
+    name: state.company.name,
+    initials: "ZK",
+    contact: "You",
+    email: address,
+    phone: "",
+    preferredChannel: "email" as const,
+    categories: "",
+    itemIds: [],
+    approved: true,
+    ordersThisYear: 0,
+    onTime: "",
+    repliesIn: "",
+    notes: [],
+    history: [],
+  };
+  try {
+    const result = await sendFromZeke(
+      supplier,
+      "email",
+      `Hi, this is Zeke for ${state.company.name}. This is a test email from Settings → Channels. If you can read it, real email works: quote requests to your own addresses will arrive like this.`,
+      state.company,
+    );
+    await updateState((s) => {
+      appendAudit(s, { actor: "buyer", action: "Sent test email", detail: result.simulated ? `Simulated: ${result.simulatedReason ?? "not sent"}.` : `Delivered to Resend for ${address}.` });
+    });
+    return { ok: true, simulated: result.simulated, reason: result.simulatedReason };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "The email provider refused the send." };
+  }
+}
+
+/** Zeke's email, WhatsApp and phone, for the side panel (which is a client component). */
+export async function getZekeIdentity(): Promise<ZekeIdentity[]> {
+  return zekeIdentity((await readState()).company);
 }

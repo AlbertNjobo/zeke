@@ -5,7 +5,7 @@ import type { Channel, Company, Supplier } from "./types";
 
 export { findPlaceholders, poBlockers };
 import { sendSms, twilioConfigured } from "./sms";
-import { isRealNumber, sendWhatsapp, whatsappConfigured } from "./whatsapp";
+import { isRealNumber, sendWhatsapp, whatsappConfigured, whatsappDisplayNumber } from "./whatsapp";
 
 export interface OutboundResult {
   channel: Channel;
@@ -43,7 +43,50 @@ export interface DeliveryPlan {
   note?: string;
 }
 
-/** Exactly what sendFromZeke will do for this supplier and channel, without doing it. */
+/** Whether real email can leave at all (provider keys and the switch), before any per-recipient rule. */
+export function emailConfigured() {
+  return process.env.ZEKE_EMAIL_ENABLED === "1" && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.ZEKE_FROM_EMAIL);
+}
+
+/** Live or off for each channel, with the sender, for Settings → Channels. */
+export function channelStatus(company: Company) {
+  return [
+    { channel: "email" as const, live: emailConfigured(), from: emailConfigured() ? process.env.ZEKE_FROM_EMAIL! : company.zekeEmail },
+    { channel: "whatsapp" as const, live: whatsappConfigured(), from: company.zekeWhatsapp },
+    { channel: "phone" as const, live: twilioConfigured(), from: process.env.TWILIO_FROM_NUMBER ?? "Not set" },
+  ];
+}
+
+export interface ZekeIdentity {
+  channel: Channel;
+  /** What suppliers see Zeke as on this channel: an address or a number. */
+  address: string;
+  live: boolean;
+  note: string;
+}
+
+/**
+ * Zeke's own contact details, the ones it sends from and suppliers reply to. Taken from the same
+ * settings the senders use, so what's shown is what's used. WhatsApp shows ZEKE_WHATSAPP_NUMBER when
+ * set, else the number Meta registered (looked up), else the profile's number.
+ */
+export async function zekeIdentity(company: Company): Promise<ZekeIdentity[]> {
+  const email = emailConfigured() ? process.env.ZEKE_FROM_EMAIL!.replace(/^.*<([^>]+)>.*$/, "$1") : company.zekeEmail;
+  const whatsapp = process.env.ZEKE_WHATSAPP_NUMBER || (await whatsappDisplayNumber()) || company.zekeWhatsapp;
+  const phone = process.env.TWILIO_FROM_NUMBER || "";
+  return [
+    { channel: "email", address: email, live: emailConfigured(), note: emailConfigured() ? "Sends quote requests and POs; replies come back here" : "Not connected, so email is simulated" },
+    { channel: "whatsapp", address: whatsapp, live: whatsappConfigured(), note: whatsappConfigured() ? "Messages suppliers on WhatsApp" : "Not connected, so WhatsApp is simulated" },
+    { channel: "phone", address: phone || "Not set up", live: twilioConfigured(), note: twilioConfigured() ? "Texts suppliers; they can text or call back" : "Not connected, so calls and texts are simulated" },
+  ];
+}
+
+/** The owner's own addresses: Settings plus ZEKE_OWNER_EMAILS, lower-cased. */
+export function ownerEmails(company: Company): string[] {
+  const fromEnv = (process.env.ZEKE_OWNER_EMAILS ?? "").split(",");
+  return [...new Set([...(company.ownerEmails ?? []), ...fromEnv].map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
+}
+
 /** Why a number can't be used, in plain words, or undefined when it can. */
 function phoneProblem(phone: string, channelOn: boolean, channelName: string): string | undefined {
   if (!phone || phone === "not provided") return "No phone number on file";
@@ -62,9 +105,9 @@ export function deliveryPlan(supplier: Supplier, channel: Channel, company: Comp
     const problem = phoneProblem(supplier.phone, twilioConfigured(), "Phone");
     return { channel, to: supplier.phone, from: "Zeke's phone line", live: !problem, note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined };
   }
-  const configured =
-    process.env.ZEKE_EMAIL_ENABLED === "1" && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.ZEKE_FROM_EMAIL);
+  const configured = emailConfigured();
   const email = supplier.email.trim().toLowerCase();
+  const ownerOnly = (company.emailMode ?? "owner-only") === "owner-only";
   const problem =
     !email || email === "not provided"
       ? "No email on file"
@@ -72,7 +115,9 @@ export function deliveryPlan(supplier: Supplier, channel: Channel, company: Comp
         ? "Demo address"
         : !configured
           ? "Email sending is switched off"
-          : undefined;
+          : ownerOnly && !ownerEmails(company).includes(email)
+            ? "Not one of your addresses (test mode)"
+            : undefined;
   return {
     channel,
     to: supplier.email,

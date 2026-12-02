@@ -2,6 +2,7 @@ import { RiArrowDownLine, RiArrowLeftLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ZekeFace } from "@/components/zeke/zeke-face";
+import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -148,7 +149,10 @@ export function RecordHeader({
           {status.label}
         </span>
         {due ? <span className="text-body-2-regular text-text-secondary">Due {due}</span> : null}
-        {aside ? <div className="ms-auto">{aside}</div> : null}
+        <div className="ms-auto flex items-center gap-2">
+          {aside}
+          <AskZekeButton />
+        </div>
       </div>
     </header>
   );

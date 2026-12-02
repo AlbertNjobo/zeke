@@ -89,7 +89,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section aria-label="At a glance" className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+        <section aria-label="At a glance" className="grid grid-cols-2 gap-3 md:gap-4 @4xl:grid-cols-4">
           <KpiCard
             href="#needs-you"
             label="Needs you"
