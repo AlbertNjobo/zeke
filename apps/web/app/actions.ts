@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
+import { agentSettings, type AgentSettings } from "@zeke/agents";
 import { autoAward, type AwardOutcome } from "@zeke/award";
 import { fileInboundMessage } from "@zeke/inbound";
 import { findPlaceholders, ownerEmails, poBlockers, rfqMessage, sendFromZeke, zekeIdentity, type ZekeIdentity } from "@zeke/outbound";
@@ -227,7 +228,7 @@ export async function confirmQuote(restockId: string, supplierId: string): Promi
     quote.lowConfidence = undefined;
     r.recommendation = undefined;
     r.timeline.push({ at, text: `You confirmed ${supplierName}'s quote` });
-    return { supplierName, award: autoAward(s, r) };
+    return { supplierName, award: agentSettings(s.company).autoAward ? autoAward(s, r) : ({ kind: "waiting", reason: "auto-award is off in Settings" } as const) };
   });
   refresh();
   return tellZeke(restockId, `[App] The buyer checked and confirmed ${name.supplierName}'s quote on restock ${restockId}. ${awardMessage(name.award)}`);
@@ -831,4 +832,21 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: 
 /** Zeke's email, WhatsApp and phone, for the side panel (which is a client component). */
 export async function getZekeIdentity(): Promise<ZekeIdentity[]> {
   return zekeIdentity((await readState()).company);
+}
+
+/** What Zeke's agents may do on their own. Sending quote requests and POs always needs the owner. */
+export async function updateAgentSettings(patch: Partial<AgentSettings>): Promise<{ ok: boolean; error?: string }> {
+  const keys: (keyof AgentSettings)[] = ["stockWatch", "discoverByDefault", "autoAward"];
+  const clean = Object.fromEntries(Object.entries(patch).filter(([k, v]) => keys.includes(k as keyof AgentSettings) && typeof v === "boolean"));
+  if (!Object.keys(clean).length) return { ok: false, error: "Nothing to change." };
+  await updateState((s) => {
+    s.company.agents = { ...(s.company.agents ?? {}), ...clean };
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated agent settings",
+      detail: Object.entries(clean).map(([k, v]) => `${k} ${v ? "on" : "off"}`).join(", "),
+    });
+  });
+  refresh();
+  return { ok: true };
 }

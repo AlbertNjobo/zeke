@@ -72,7 +72,7 @@ export function SupplierTable({ rows }: { rows: SupplierRowData[] }) {
             <Row id={row.id} href={`/suppliers/${row.id}`}>
               <Cell>
                 <span className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-text-primary text-caption-1-semibold text-text-white">{row.initials}</span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-text-primary text-caption-1-semibold text-background-primary-default">{row.initials}</span>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-body-2-medium text-text-primary">{row.name}</span>
                     <span className="truncate text-caption-1-regular text-text-secondary">{row.categories}</span>

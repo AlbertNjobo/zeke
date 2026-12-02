@@ -229,7 +229,7 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
 
   const nextSteps: PurchaseView["nextSteps"] = [{ label: "Open the purchase", href: `/conversations/${r.id}` }];
   if (r.rfqs.length) nextSteps.push({ label: "See supplier messages", href: `/inbox` });
-  if (r.po) nextSteps.push({ label: `Review ${r.po.number}`, href: `/conversations/${r.id}?tab=tasks` });
+  if (r.po) nextSteps.push({ label: `Open ${r.po.number}`, href: `/orders/${r.po.number}` });
 
   return {
     id: r.id,

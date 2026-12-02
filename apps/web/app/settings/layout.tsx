@@ -12,7 +12,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <h1 className="text-title-2-semibold tracking-tight text-text-primary">Settings</h1>
       </PageHeader>
       <SettingsNav />
-      <div className="flex w-full max-w-240 flex-col gap-6 px-5 py-6 md:px-8">{children}</div>
+      <div className="@container flex w-full max-w-240 flex-col gap-6 px-5 py-6 md:px-8">{children}</div>
     </AppShell>
   );
 }
