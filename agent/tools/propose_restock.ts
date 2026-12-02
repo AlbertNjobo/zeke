@@ -1,6 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { formatMoney, resolveItem, validItemRefs } from "../lib/zeke/logic";
+import { agentSettings } from "../lib/zeke/agents";
 import { createRestockProposal } from "../lib/zeke/restock";
 import { updateState } from "../lib/zeke/store";
 
@@ -16,6 +17,9 @@ export default defineTool({
   label: { start: ({ itemId }) => `Propose a restock of ${itemId}` },
   async execute({ itemId, quantity, deadline, reason }, ctx) {
     return updateState((state) => {
+      if (!agentSettings(state.company).stockWatch) {
+        return { proposed: false, note: "Stock watch proposals are switched off in Settings → Agents. Tell the buyer what's low; they can reorder from Stock." };
+      }
       const item = resolveItem(state, itemId);
       if (!item) throw new Error(`No item matching "${itemId}". Valid items: ${validItemRefs(state)}.`);
       const result = createRestockProposal(state, item, { quantity, deadline, reason, sessionId: ctx.session.id, by: "zeke" });
