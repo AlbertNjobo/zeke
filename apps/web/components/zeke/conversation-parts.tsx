@@ -113,6 +113,7 @@ export function RecordHeader({
   id,
   status,
   due,
+  estCompletion,
   aside,
 }: {
   backHref: string;
@@ -121,6 +122,8 @@ export function RecordHeader({
   id?: string;
   status: { label: string; tone: "attention" | "error" | "success" | "neutral" };
   due?: string;
+  /** Omnea's "Est. completion": when the goods should arrive. */
+  estCompletion?: string;
   aside?: ReactNode;
 }) {
   return (
@@ -149,6 +152,9 @@ export function RecordHeader({
           {status.label}
         </span>
         {due ? <span className="text-body-2-regular text-text-secondary">Due {due}</span> : null}
+        {estCompletion && estCompletion !== due ? (
+          <span className="text-body-2-regular text-text-secondary">Est. completion {estCompletion}</span>
+        ) : null}
         <div className="ms-auto flex items-center gap-2">
           {aside}
           <AskZekeButton />
@@ -181,5 +187,112 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
       <dt className="text-caption-1-regular text-text-tertiary">{label}</dt>
       <dd className="text-body-2-medium text-text-primary">{children}</dd>
     </div>
+  );
+}
+
+export type RecordSection = "overview" | "tasks" | "suppliers" | "messages" | "activity";
+
+const RECORD_TABS: { id: RecordSection; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "tasks", label: "Tasks" },
+  { id: "suppliers", label: "Suppliers & quotes" },
+  { id: "messages", label: "Messages" },
+  { id: "activity", label: "Activity" },
+];
+
+/** Omnea's record tabs: one purchase, viewed as overview, the owner's tasks, suppliers, messages, history. */
+export function RecordTabs({
+  restockId,
+  active,
+  counts,
+}: {
+  restockId: string;
+  active: RecordSection;
+  counts: Partial<Record<RecordSection, number>>;
+}) {
+  return (
+    <nav aria-label="Purchase sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-7">
+      {RECORD_TABS.map((t) => {
+        const on = t.id === active;
+        const count = counts[t.id];
+        return (
+          <Link
+            key={t.id}
+            href={t.id === "overview" ? `/conversations/${restockId}` : `/conversations/${restockId}?tab=${t.id}`}
+            aria-current={on ? "page" : undefined}
+            scroll={false}
+            className={cx(
+              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+              on ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+            )}
+          >
+            {t.label}
+            {count ? (
+              <span
+                className={cx(
+                  "min-w-4.5 rounded-full px-1.5 text-center text-caption-2-medium tabular-nums",
+                  t.id === "tasks" ? "bg-accent-500 text-text-white" : "bg-background-tertiary-default text-text-secondary",
+                )}
+              >
+                {count}
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+interface StripStep {
+  id: string;
+  label: string;
+  state: "done" | "active" | "needs-you" | "blocked" | "todo";
+  detail?: string;
+  owner: string;
+  agent?: string;
+}
+
+/**
+ * Omnea's workflow strip: each step left to right with who owns it (you, Zeke's agent, suppliers) and
+ * where it stands, over a bar that fills green as steps finish. Scrolls sideways on small screens.
+ */
+export function WorkflowStrip({ steps }: { steps: StripStep[] }) {
+  return (
+    <section aria-label="Workflow" className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default px-4 py-3.5 shadow-card">
+      <span className="text-body-2-semibold text-text-primary">Workflow</span>
+      <ol className="grid auto-cols-[minmax(8.5rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1">
+        {steps.map((s) => (
+          <li key={s.id} className="flex min-w-0 flex-col gap-1.5">
+            <span
+              className={cx(
+                "h-1 rounded-full",
+                s.state === "done" && "bg-state-success-mark",
+                s.state === "needs-you" && "bg-accent-500",
+                s.state === "active" && "bg-text-primary",
+                s.state === "blocked" && "bg-text-error-primary",
+                s.state === "todo" && "bg-background-tertiary-default",
+              )}
+              aria-hidden
+            />
+            <span className={cx("text-caption-1-medium", s.state === "todo" ? "text-text-tertiary" : "text-text-primary")}>{s.label}</span>
+            <span className="text-caption-1-regular text-text-secondary">
+              {s.owner === "Zeke" ? `Zeke · ${s.agent ?? "agent"}` : s.owner}
+            </span>
+            <span
+              className={cx(
+                "text-caption-2-medium",
+                s.state === "done" && "text-state-success-text",
+                s.state === "needs-you" && "text-accent-700",
+                s.state === "blocked" && "text-text-error-primary",
+                (s.state === "active" || s.state === "todo") && "text-text-tertiary",
+              )}
+            >
+              {s.state === "done" ? "Done" : s.state === "needs-you" ? "Waiting on you" : s.state === "active" ? "In progress" : s.state === "blocked" ? "Stopped" : "Not started"}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

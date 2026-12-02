@@ -9,6 +9,7 @@ import { formatMoney, isLow, itemById, newId, nowIso, restockById, supplierById 
 import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
+import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
 import { readState, resetState, updateState } from "@zeke/store";
 import type { StockItem } from "@zeke/types";
@@ -97,6 +98,20 @@ export async function retryDiscovery(restockId: string): Promise<TellResult> {
   return told;
 }
 
+/** Send a PO the buyer already approved that hasn't gone out (Zeke was offline, or a send failed). */
+export async function sendApprovedPo(restockId: string): Promise<TellResult> {
+  try {
+    const out = await sendPurchaseOrder(restockId);
+    refresh();
+    if (out.kind === "skipped") return { ok: false, error: out.reason };
+    await tellZeke(restockId, `[App] ${out.poNumber} was sent to the supplier from the app${out.result.simulated ? ` (simulated: ${out.result.simulatedReason ?? "not sent"})` : ""}. Don't call send_po.`);
+    return { ok: true };
+  } catch (error) {
+    refresh();
+    return { ok: false, error: error instanceof Error ? error.message : "Sending failed." };
+  }
+}
+
 /** The buyer stops the background search; whatever is on the shortlist stays. */
 export async function stopDiscovery(restockId: string): Promise<TellResult> {
   await updateState((s) => {
@@ -141,7 +156,22 @@ export async function approvePo(restockId: string): Promise<TellResult> {
     return r.po.number;
   });
   refresh();
-  return tellZeke(restockId, `[App] The buyer approved PO ${poNumber} on restock ${restockId}. Send it.`);
+  // The click is the approval, so the PO goes now (same gate and claim as send_po), not on a model turn.
+  try {
+    const out = await sendPurchaseOrder(restockId);
+    refresh();
+    if (out.kind === "sent") {
+      await tellZeke(
+        restockId,
+        `[App] The buyer approved ${poNumber} and the app sent it to the supplier${out.result.simulated ? ` (simulated: ${out.result.simulatedReason ?? "not sent"})` : ""}. Don't call send_po. Confirm delivery with the supplier only if they reply.`,
+      );
+      return { ok: true };
+    }
+    return tellZeke(restockId, `[App] The buyer approved PO ${poNumber} on restock ${restockId}, but the app didn't send it (${out.reason}). Check and send it if allowed.`);
+  } catch (error) {
+    refresh();
+    return { ok: false, error: error instanceof Error ? `Approved, but sending failed: ${error.message}` : "Approved, but sending failed." };
+  }
 }
 
 export async function holdPo(restockId: string): Promise<TellResult> {
