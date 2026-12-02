@@ -89,6 +89,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
     }
   }
   const searching = r.discovery?.status === "running";
+  const stalled = searching && progress.some((p) => p.id === "discover" && p.state === "blocked");
   const noShortlist = r.status === "approved" && r.origin === "request" && !r.shortlist && !searching;
   const rejected = r.status === "approved" && r.shortlist?.status === "rejected" && r.rfqs.length === 0;
   const shortlistPlans = (r.shortlist?.entries ?? []).map((e) => plans[e.supplierId]).filter((p): p is DeliveryPlan => Boolean(p));
@@ -115,10 +116,17 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                       searching ? (
                         <>
                           <span className="text-caption-1-regular text-text-secondary">
-                            {discoverySlow
-                              ? "This search is slow. Stop it and go with who's on the list, or keep waiting."
-                              : "New suppliers found are added to the shortlist below for you to approve."}
+                            {stalled
+                              ? "Zeke hasn't reported back on the search. Try again, or go with who's on the list."
+                              : discoverySlow
+                                ? "This search is slow. Stop it and go with who's on the list, or keep waiting."
+                                : "New suppliers found are added to the shortlist below for you to approve."}
                           </span>
+                          {stalled ? (
+                            <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching again.")}>
+                              Search again
+                            </Button>
+                          ) : null}
                           {discoverySlow || r.shortlist ? (
                             <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(r.id), "Search stopped.")}>
                               Stop searching
@@ -300,7 +308,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             </ul>
             {searching ? (
               <p className="text-body-2-regular text-text-secondary">
-                Zeke is still looking for new suppliers. You can approve now; anyone found later is saved in Suppliers for next time.
+                Zeke is still looking for new suppliers. Approving now closes the search first, so nobody else is added or contacted; anyone found later stays in Suppliers for next time.
               </p>
             ) : null}
             <p className="rounded-xl border border-border-button-default px-3 py-2.5 text-body-2-regular text-text-secondary">
@@ -317,7 +325,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             </p>
             <div className="flex flex-wrap gap-2">
               <Button disabled={pending} onClick={() => run(() => approveShortlist(r.id), "Approved. Zeke is sending the quote requests.")}>
-                Approve &amp; send to {r.shortlist.entries.length} supplier{r.shortlist.entries.length === 1 ? "" : "s"}
+                {searching ? "Stop searching and send to " : "Approve & send to "}
+                {r.shortlist.entries.length} supplier{r.shortlist.entries.length === 1 ? "" : "s"}
               </Button>
               <Button variant="secondary" disabled={pending} onClick={() => run(() => rejectShortlist(r.id))}>
                 Reject
@@ -346,7 +355,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               {r.rfqs.map((q) => (
                 <li key={q.supplierId}>
                   Asked {supplierName(q.supplierId)} by {channelLabel[q.channel].toLowerCase()} · {shortTime(q.sentAt)}
-                  {q.simulated ? " · simulated" : ""}
+                  {q.simulated ? ` · simulated${q.simulatedReason ? `: ${q.simulatedReason}` : ""}` : " · sent"}
                 </li>
               ))}
             </ul>

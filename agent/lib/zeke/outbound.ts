@@ -12,6 +12,8 @@ export interface OutboundResult {
   to: string;
   message: string;
   simulated: boolean;
+  /** Why it was simulated, when it was. */
+  simulatedReason?: string;
   providerMessageId?: string;
 }
 
@@ -42,41 +44,59 @@ export interface DeliveryPlan {
 }
 
 /** Exactly what sendFromZeke will do for this supplier and channel, without doing it. */
+/** Why a number can't be used, in plain words, or undefined when it can. */
+function phoneProblem(phone: string, channelOn: boolean, channelName: string): string | undefined {
+  if (!phone || phone === "not provided") return "No phone number on file";
+  if (!isRealNumber(phone)) return "Not a real phone number";
+  if (!channelOn) return `${channelName} sending is switched off`;
+  return undefined;
+}
+
+/** Exactly what sendFromZeke will do for this supplier and channel, without doing it. */
 export function deliveryPlan(supplier: Supplier, channel: Channel, company: Company): DeliveryPlan {
   if (channel === "whatsapp") {
-    const live = whatsappConfigured() && isRealNumber(supplier.phone);
-    return { channel, to: supplier.phone, from: `WhatsApp ${company.zekeWhatsapp}`, live, note: live ? undefined : "Demo: simulated, not sent" };
+    const problem = phoneProblem(supplier.phone, whatsappConfigured(), "WhatsApp");
+    return { channel, to: supplier.phone, from: `WhatsApp ${company.zekeWhatsapp}`, live: !problem, note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined };
   }
   if (channel === "phone") {
-    const live = twilioConfigured() && isRealNumber(supplier.phone);
-    return { channel, to: supplier.phone, from: "Zeke's phone line", live, note: live ? undefined : "Demo: simulated, not sent" };
+    const problem = phoneProblem(supplier.phone, twilioConfigured(), "Phone");
+    return { channel, to: supplier.phone, from: "Zeke's phone line", live: !problem, note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined };
   }
   const configured =
     process.env.ZEKE_EMAIL_ENABLED === "1" && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.ZEKE_FROM_EMAIL);
-  const demoAddress = isPlaceholderAddress(supplier.email);
+  const email = supplier.email.trim().toLowerCase();
+  const problem =
+    !email || email === "not provided"
+      ? "No email on file"
+      : isPlaceholderAddress(supplier.email)
+        ? "Demo address"
+        : !configured
+          ? "Email sending is switched off"
+          : undefined;
   return {
     channel,
     to: supplier.email,
     from: configured ? process.env.ZEKE_FROM_EMAIL! : company.zekeEmail,
-    live: configured && !demoAddress,
-    note: configured && !demoAddress ? undefined : demoAddress ? "Demo address: simulated, not sent" : "Demo: simulated, not sent",
+    live: !problem,
+    note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined,
   };
 }
 
 export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, company: Company): Promise<OutboundResult> {
   const leftovers = findPlaceholders(message);
   if (leftovers.length) throw new Error(`The message still has placeholder text (${leftovers.join(", ")}). Fix the copy before sending.`);
+  const plan = deliveryPlan(supplier, channel, company);
+  const why = plan.note?.replace(/^Simulated: /, "");
   if (channel === "whatsapp") {
     const result = await sendWhatsapp(supplier, message, { companyName: company.name });
-    return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
+    return { channel, to: result.to, message, simulated: result.simulated, simulatedReason: result.simulated ? why : undefined, providerMessageId: result.providerMessageId };
   }
   if (channel === "phone") {
     const result = await sendSms(supplier, message);
-    return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
+    return { channel, to: result.to, message, simulated: result.simulated, simulatedReason: result.simulated ? why : undefined, providerMessageId: result.providerMessageId };
   }
-  const plan = deliveryPlan(supplier, channel, company);
   const to = plan.to;
-  if (!plan.live) return { channel, to, message, simulated: true };
+  if (!plan.live) return { channel, to, message, simulated: true, simulatedReason: why };
 
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);

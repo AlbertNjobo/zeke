@@ -326,6 +326,11 @@ export async function approveShortlist(restockId: string): Promise<TellResult> {
     if (!r?.shortlist || r.shortlist.status !== "proposed") throw new Error("This shortlist is not waiting for approval.");
     r.shortlist.status = "approved";
     r.shortlist.decidedAt = nowIso();
+    // One stage at a time: approving the list closes the search, so nothing is found (or sent) after.
+    if (r.discovery?.status === "running") {
+      finishDiscovery(r, "stopped");
+      r.timeline.push({ at: nowIso(), text: "Stopped searching for new suppliers when you approved the list" });
+    }
     for (const entry of r.shortlist.entries) {
       const supplier = supplierById(s, entry.supplierId);
       if (supplier && !supplier.approved) supplier.approved = true;
@@ -337,7 +342,10 @@ export async function approveShortlist(restockId: string): Promise<TellResult> {
   });
   refresh();
   // The buyer's click is the approval, so the app sends straight away instead of waiting on a model turn.
-  return sendAndTell(restockId, `[App] The buyer approved the shortlist of ${count} suppliers for restock ${restockId}.`);
+  return sendAndTell(
+    restockId,
+    `[App] The buyer approved the shortlist of ${count} suppliers for restock ${restockId}. The supplier search for it is closed: stop any discovery for this purchase and don't add suppliers.`,
+  );
 }
 
 /**

@@ -244,6 +244,8 @@ export interface RfqRecord {
   channel: Channel;
   sentAt: string;
   simulated: boolean;
+  /** Why it didn't really go out, e.g. "no email on file". */
+  simulatedReason?: string;
   /** Exact outbound copy, kept so the mail thread can show what was sent. */
   message?: string;
 }
@@ -334,6 +336,11 @@ export interface ZekeState {
   whatsappSent?: Record<string, { at: string; providerMessageId?: string }>;
   /** SMS digests already sent through Twilio, so a retried tool call cannot text twice. */
   smsSent?: Record<string, { at: string; providerMessageId?: string }>;
+  /**
+   * Messages for Zeke that couldn't be delivered (agent down or redeploying). Kept, not lost: they are
+   * delivered, oldest first, the next time the app reaches Zeke.
+   */
+  agentOutbox?: { restockId: string | null; message: string; at: string; attempts: number }[];
   /** Per email-thread state, keyed by restock id + supplier id. */
   emailThreads?: Record<string, { resolvedAt?: string }>;
 }

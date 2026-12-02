@@ -97,7 +97,7 @@ export function AgentChat({
     isBusy || isResuming ? undefined : failure(agent.view, turns(agent.view).at(-1)?.turnId);
   const turnFailure =
     failed?.code === "MODEL_CALL_FAILED"
-      ? "The model is temporarily unavailable. Please try again."
+      ? "Zeke's model is busy right now (usually a rate limit). Nothing was lost: your purchases and approvals are saved. Try again in a minute."
       : failed?.message;
   const errorMessage = cancellationError ?? agent.error?.message ?? turnFailure;
   const hasConversationContent = sessionless || !isEmpty || errorMessage !== undefined;
@@ -288,7 +288,7 @@ function ErrorMessage({ message }: { readonly message: string }) {
         >
           <RiAlertLine className="mt-0.5 size-4 shrink-0 text-text-error-primary" />
           <div className="min-w-0">
-            <p className="text-body-medium text-text-primary">Request failed</p>
+            <p className="text-body-medium text-text-primary">Zeke couldn&apos;t finish that</p>
             <p className="mt-0.5 text-body-regular text-text-secondary">{message}</p>
           </div>
         </div>
