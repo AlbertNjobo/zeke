@@ -1,10 +1,10 @@
-import { isOpen, itemById, needsBuyer, openQuestions, poTotals, formatMoney } from "@zeke/logic";
+import { isOpen, itemById, needsBuyer, openQuestions, poTotals, formatMoney, quoteCounts, failedRfqs } from "@zeke/logic";
 import { purchaseRisk } from "@zeke/timeline";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 export type { Channel, Company, PurchaseOrder, Question, Quote, QuoteSource, Restock, StockItem, Supplier, SupplierEvent, ZekeState } from "@zeke/types";
-export { allPendingDecisions, formatMoney, isLow, itemById, needsBuyer, openQuestions, pendingDecisions, poTotals, supplierById, type Decision } from "@zeke/logic";
-export { formatDeadline, purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
+export { allPendingDecisions, askedRfqs, failedRfqs, failureText, formatMoney, isLow, itemById, needsBuyer, openQuestions, pendingDecisions, poTotals, purchaseCounts, quoteCounts, supplierById, type Decision } from "@zeke/logic";
+export { deadlineIsStale, formatDeadline, humanizeDates, purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
 export { discoveryIsSlow, discoveryIsStale, purchaseProgress, type ProgressStep, type StepState } from "@zeke/progress";
 export type { DeliveryPlan, ZekeIdentity } from "@zeke/outbound";
 
@@ -55,10 +55,12 @@ export function restockLine(state: ZekeState, r: Restock) {
     case "proposed":
       return `Ask ${r.supplierIds.length} suppliers for ${r.quantity} ${unit}? About AED ${formatMoney(r.estimate)}`;
     case "approved":
-      return "Approved · asking suppliers now";
-    case "collecting":
+      return failedRfqs(r).length ? "Quote requests failed · retry needed" : "Approved · asking suppliers now";
+    case "collecting": {
       if (question) return question.text;
-      return `${r.quotes.length} of ${r.supplierIds.length} quotes in`;
+      const c = quoteCounts(r);
+      return `${c.received} of ${c.expected} quotes in${c.failed ? ` · ${c.failed} send${c.failed === 1 ? "" : "s"} failed` : ""}`;
+    }
     case "po-review":
       return r.po ? `${r.po.number} ready for your review · AED ${formatMoney(poTotals(r.po, state.company.vatRate).total)}` : "PO ready for review";
     case "blocked":
@@ -76,17 +78,18 @@ export function lastActivity(r: Restock) {
 
 export function threadView(state: ZekeState, r: Restock): ThreadView {
   const item = itemById(state, r.itemId);
+  const name = r.request?.need ?? item?.name ?? r.itemId;
   // At risk is decided in code from the deadline; it outranks "working" but never hides "needs you".
   const risk = purchaseRisk(state, r);
   const base = threadStatus(r);
   const status: ThreadStatus = base === "working" && risk.atRisk ? "at-risk" : base;
   return {
     id: r.id,
-    title: `${r.origin === "request" ? "Request" : "Restock"} · ${item?.name ?? r.itemId}`,
+    title: `${r.origin === "request" ? "Request" : "Restock"} · ${name}`,
     status,
     face: FACE[status],
     line: status === "at-risk" ? risk.reasons[0] : restockLine(state, r),
-    channels: [...new Set(r.rfqs.map((q) => q.channel))],
+    channels: [...new Set(r.rfqs.filter((q) => !q.failed).map((q) => q.channel))],
     at: lastActivity(r),
   };
 }
@@ -126,7 +129,7 @@ export function characterExpression(state: ZekeState): string {
   return freshCue(state)?.expression ?? "attentif";
 }
 
-/** "09:40", "Mon", "12 Nov": short, in the buyer's timezone. */
+/** "09:40", "Mon", "12 Nov 2026": short, in the buyer's timezone. */
 export function shortTime(iso: string, timeZone = "Asia/Dubai") {
   const date = new Date(iso);
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -134,10 +137,11 @@ export function shortTime(iso: string, timeZone = "Asia/Dubai") {
   const diffDays = Math.round((new Date(today).getTime() - new Date(day(date)).getTime()) / 86_400_000);
   if (diffDays === 0) return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(date);
   if (diffDays < 7) return new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short" }).format(date);
-  return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" }).format(date);
+  // Anything older than a week carries its year, so an archive never shows an ambiguous "12 Nov".
+  return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
-/** "Today 09:40", "Mon 15:10", "12 Nov". */
+/** "Today 09:40", "Mon 15:10", "12 Nov 2026". */
 export function longTime(iso: string, timeZone = "Asia/Dubai") {
   const short = shortTime(iso, timeZone);
   if (/^\d{2}:\d{2}$/.test(short)) return `Today ${short}`;
@@ -145,4 +149,12 @@ export function longTime(iso: string, timeZone = "Asia/Dubai") {
     return `${short} ${new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(new Date(iso))}`;
   }
   return short;
+}
+
+/** "2 Dec 2026, 14:49": a full date with the year, for lists people search back through (the archive). */
+export function fullTime(iso: string, timeZone = "Asia/Dubai") {
+  const date = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric" }).format(date);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(date);
+  return `${day}, ${time}`;
 }

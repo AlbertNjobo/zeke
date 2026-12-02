@@ -12,6 +12,10 @@ import { getState } from "@/lib/zeke/server";
 import {
   appMood,
   characterExpression,
+  failedRfqs,
+  failureText,
+  purchaseCounts,
+  quoteCounts,
   formatDeadline,
   formatMoney,
   isLow,
@@ -52,7 +56,7 @@ export default async function HomePage() {
   const sentRestocks = state.restocks.filter((r) => r.po?.status === "sent");
   const spent = sentRestocks.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
   const sentPos = sentRestocks.length;
-  const waitingPurchases = open.filter((r) => pendingDecisions(r).length > 0).length;
+  const counts = purchaseCounts(state);
   const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
   const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 4);
   const mood = appMood(state);
@@ -98,16 +102,17 @@ export default async function HomePage() {
           <KpiCard
             href="#needs-you"
             label="Needs you"
-            value={String(cards.length)}
-            badge={cards.length ? { text: "Waiting on you", tone: "attention" } : { text: "All clear", tone: "success" }}
+            value={String(counts.needsYou)}
+            valueSuffix={counts.needsYou ? `purchase${counts.needsYou === 1 ? "" : "s"}` : undefined}
+            badge={cards.length ? { text: `${cards.length} decision${cards.length === 1 ? "" : "s"}`, tone: "attention" } : { text: "All clear", tone: "success" }}
             foot={cards.length ? "Nothing sent without you" : "Nothing waiting"}
           />
           <KpiCard
             href="/conversations"
             label="Open"
-            value={String(open.length)}
+            value={String(counts.open)}
             badge={risky ? { text: `${risky} at risk`, tone: "attention" } : { text: "On track", tone: "success" }}
-            foot={`${waitingPurchases} waiting on you`}
+            foot={`${counts.needsYou} waiting on you`}
           />
           <KpiCard
             href="/audit"
@@ -214,6 +219,7 @@ type DecisionRowData = TaskRow;
 const DECISION_GROUP: Record<string, string> = {
   confirm: "Requests and restocks to approve",
   shortlist: "Suppliers to approve",
+  retry: "Sends that failed",
   po: "Orders to approve",
   blocked: "Over your spend cap",
   question: "Supplier questions",
@@ -224,12 +230,13 @@ function workingRow(state: ZekeState, r: Restock): TaskRow {
   const item = itemById(state, r.itemId);
   const step = purchaseProgress(state, r).find((s) => s.state !== "done");
   const risk = purchaseRisk(state, r);
-  const searching = r.status === "approved" && !r.rfqs.length;
+  const counts = quoteCounts(r);
+  const searching = r.status === "approved" && !counts.expected;
   return {
     key: r.id,
     href: `/conversations/${r.id}`,
-    group: searching ? "Finding suppliers" : r.rfqs.length && r.quotes.length < r.rfqs.length ? "Waiting on quotes" : "Comparing and drafting",
-    chip: risk.atRisk ? "At risk" : r.rfqs.length ? `${r.quotes.length}/${r.rfqs.length} quotes` : "Searching",
+    group: searching ? "Finding suppliers" : counts.expected && counts.received < counts.expected ? "Waiting on quotes" : "Comparing and drafting",
+    chip: risk.atRisk ? "At risk" : counts.expected ? `${counts.received}/${counts.expected} quotes` : "Searching",
     chipTone: risk.atRisk ? "attention" : "neutral",
     title: r.request?.need ?? item?.name ?? r.itemId,
     line: step?.label ?? "With Zeke",
@@ -285,6 +292,11 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
       case "shortlist": {
         const names = r.shortlist?.entries.map((e) => supplierById(state, e.supplierId)?.name ?? e.supplierId) ?? [];
         return { key: `${r.id}-shortlist`, href, group, chip: "Shortlist", title: name, line: `Ask ${names.join(", ")} for quotes?`, due, action: "Approve" };
+      }
+      case "retry": {
+        const failed = failedRfqs(r);
+        const names = failed.map((q) => supplierById(state, q.supplierId)?.name ?? q.supplierId).join(", ");
+        return { key: `${r.id}-retry`, href: `${href}?tab=tasks#decision-retry`, group, chip: "Send failed", title: name, line: `Not sent to ${names}. ${failureText(failed[0])}`, due, action: "Retry" };
       }
       case "po": {
         const winner = r.po ? (supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId) : "";

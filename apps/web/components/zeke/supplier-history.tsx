@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
-import { longTime, type Channel, type Supplier } from "@/lib/zeke/views";
+import { humanizeDates, longTime, type Channel, type Supplier } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 type Filter = "all" | Channel;
@@ -48,7 +48,7 @@ export function SupplierHistory({ supplier }: { supplier: Supplier }) {
         {items.map((e, i) => {
           const Icon = channelIcon[e.channel];
           return (
-            <li key={`${e.at}-${e.title}`} className={cx("flex gap-3.5 py-3.5", i > 0 && "border-t border-separator-border")}>
+            <li key={`${e.at}-${humanizeDates(e.title)}`} className={cx("flex gap-3.5 py-3.5", i > 0 && "border-t border-separator-border")}>
               <span
                 className={cx(
                   "flex size-8.5 shrink-0 items-center justify-center rounded-xl",
@@ -60,8 +60,8 @@ export function SupplierHistory({ supplier }: { supplier: Supplier }) {
                 <Icon className="size-4" aria-label={channelLabel[e.channel]} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-headline-regular">{e.title}</span>
-                <span className="text-body-2-regular text-text-secondary">{e.meta}</span>
+                <span className="text-headline-regular">{humanizeDates(e.title)}</span>
+                <span className="text-body-2-regular text-text-secondary">{humanizeDates(e.meta)}</span>
               </span>
               <span className="whitespace-nowrap font-mono text-body-2-regular text-text-tertiary">{longTime(e.at)}</span>
             </li>

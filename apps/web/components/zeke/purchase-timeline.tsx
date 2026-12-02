@@ -12,6 +12,7 @@ const STATE_LABEL: Record<Lane["state"], { label: string; className: string }> =
   late: { label: "Too late", className: "border border-border-error-default text-text-error-primary" },
   waiting: { label: "Waiting", className: "bg-background-secondary-default text-text-secondary" },
   blocked: { label: "Stuck", className: "border border-border-error-default text-text-error-primary" },
+  failed: { label: "Send failed", className: "border border-border-error-default text-text-error-primary" },
   pending: { label: "Not asked", className: "bg-background-tertiary-default text-text-secondary" },
 };
 
@@ -19,6 +20,8 @@ function markClass(mark: Mark, lane: Lane) {
   switch (mark.kind) {
     case "asked":
       return "size-3 rounded-full border-2 border-chart-4 bg-background-primary-default";
+    case "failed":
+      return "size-3 rounded-full border-2 border-text-error-primary bg-background-primary-default";
     case "chased":
       return "size-2 rounded-full bg-chart-8";
     case "replied":
@@ -104,10 +107,10 @@ export function PurchaseTimelineView({ timeline, deadline }: { timeline: Timelin
                 <span
                   className={cx(
                     "flex items-start gap-1 text-caption-1-regular",
-                    lane.state === "blocked" || lane.state === "late" ? "text-text-error-primary" : lane.state === "flagged" ? "text-accent-700" : "text-text-secondary",
+                    lane.state === "blocked" || lane.state === "failed" || lane.state === "late" ? "text-text-error-primary" : lane.state === "flagged" ? "text-accent-700" : "text-text-secondary",
                   )}
                 >
-                  {lane.state === "blocked" || lane.state === "late" || lane.state === "flagged" ? <RiAlertLine className="mt-px size-3.5 shrink-0" aria-hidden /> : null}
+                  {lane.state === "blocked" || lane.state === "failed" || lane.state === "late" || lane.state === "flagged" ? <RiAlertLine className="mt-px size-3.5 shrink-0" aria-hidden /> : null}
                   {lane.reason}
                 </span>
                 {lane.channel ? <span className="text-caption-2-regular text-text-tertiary">{channelLabel[lane.channel]}</span> : null}

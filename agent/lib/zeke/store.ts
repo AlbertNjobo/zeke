@@ -45,6 +45,23 @@ function normalize(state: ZekeState): ZekeState {
     if (!Array.isArray(r.chases)) r.chases = [];
     if (!Array.isArray(r.inbound)) r.inbound = [];
     if (!Array.isArray(r.emailReplies)) r.emailReplies = [];
+    // Older sends dropped a supplier whose provider refused (e.g. a WhatsApp 401), so the purchase
+    // collected quotes while that supplier silently showed "Not asked". Restore it as a failed send.
+    if (r.status === "collecting" && r.rfqs.length > 0) {
+      for (const id of r.supplierIds) {
+        if (r.rfqs.some((q) => q.supplierId === id)) continue;
+        const supplier = state.suppliers.find((x) => x.id === id);
+        if (!supplier) continue;
+        r.rfqs.push({
+          supplierId: id,
+          channel: supplier.preferredChannel,
+          sentAt: r.rfqs[0].sentAt,
+          simulated: false,
+          failed: true,
+          error: "Zeke has no record of this request going out; the send most likely failed",
+        });
+      }
+    }
   }
   return state;
 }

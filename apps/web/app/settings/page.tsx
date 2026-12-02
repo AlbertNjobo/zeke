@@ -6,7 +6,7 @@ export default async function BusinessProfilePage() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-headline-semibold text-text-primary">Business profile</h2>
+        <h2 className="text-headline-semibold text-text-primary">Company &amp; sending</h2>
         <p className="text-body-2-regular text-text-secondary">
           Goes on every purchase order and quote request. The spend cap is enforced in code on every order.
         </p>

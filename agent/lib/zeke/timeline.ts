@@ -1,4 +1,4 @@
-import { isOpen, itemById, needsBuyer, supplierById } from "./logic";
+import { failureText, isOpen, itemById, needsBuyer, supplierById } from "./logic";
 import type { AuditEvent, Channel, Restock, Supplier, ZekeState } from "./types";
 
 /**
@@ -62,20 +62,47 @@ export function resolveDeadline(words: string, from: string | number): number | 
 }
 
 /**
- * A deadline the way a person says it: "Fri 5 Dec", with the year only when it isn't this year.
- * Raw ISO strings and bare weekdays both become a real date; anything vague is shown as written.
+ * A deadline the way a person says it, always with the year: "Fri 5 Dec 2026". Raw ISO strings and
+ * bare weekdays both become a real date; anything vague is shown as written.
  */
-export function formatDeadline(words: string, from: string | number, now = Date.now()): string {
+export function formatDeadline(words: string, from: string | number, _now = Date.now()): string {
   const dueAt = resolveDeadline(words, from);
   if (dueAt === undefined) return words;
-  const sameYear = dubaiParts(dueAt).year === dubaiParts(now).year;
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Dubai",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(new Date(dueAt));
+  // A date before the purchase even started is a typo or stale demo data: say so, don't alarm.
+  const start = typeof from === "number" ? from : Date.parse(from);
+  if (Number.isFinite(start) && dueAt < start - DAY) return `${formatDay(dueAt)} (date needs checking)`;
+  return formatDay(dueAt);
+}
+
+/**
+ * The deadline for text a supplier reads: the plain date, never the in-app "(date needs checking)"
+ * note, which is for the owner only.
+ */
+export function supplierDeadline(words: string, from: string | number): string {
+  const dueAt = resolveDeadline(words, from);
+  return dueAt === undefined ? words : formatDay(dueAt);
+}
+
+/** "Fri 5 Dec 2026" in the buyer's timezone. */
+export function formatDay(ms: number): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(ms));
+}
+
+const ISO_IN_TEXT = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g;
+
+/**
+ * Replace raw ISO dates inside free text (supplier notes, agent-written lines) with plain dates:
+ * "Quoted on 2026-11-28T09:14:00Z" → "Quoted on 28 Nov 2026, 13:14".
+ */
+export function humanizeDates(text: string): string {
+  return text.replace(ISO_IN_TEXT, (match, y, mo, d, h) => {
+    const ms = Date.parse(h === undefined ? `${y}-${mo}-${d}T12:00:00+04:00` : match.replace(" ", "T"));
+    if (!Number.isFinite(ms)) return match;
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "short", year: "numeric" }).format(new Date(ms));
+    if (h === undefined) return day;
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+    return `${day}, ${time}`;
+  });
 }
 
 export function windowOpen(supplier: Pick<Supplier, "lastWhatsappInboundAt">, now = Date.now()) {
@@ -85,6 +112,13 @@ export function windowOpen(supplier: Pick<Supplier, "lastWhatsappInboundAt">, no
 /* -------------------------------------------------------------------------- */
 /*  At risk                                                                    */
 /* -------------------------------------------------------------------------- */
+
+/** True when the deadline is earlier than the day the purchase was created: the date needs fixing. */
+export function deadlineIsStale(r: Pick<Restock, "deadline" | "createdAt">): boolean {
+  const dueAt = resolveDeadline(r.deadline, r.createdAt);
+  const created = Date.parse(r.createdAt);
+  return dueAt !== undefined && Number.isFinite(created) && dueAt < created - DAY;
+}
 
 export interface Risk {
   atRisk: boolean;
@@ -107,6 +141,9 @@ export function purchaseRisk(state: ZekeState, r: Restock, now = Date.now()): Ri
   if (!ACTIVE.includes(r.status)) return { atRisk: false, reasons: [] };
   const dueAt = resolveDeadline(r.deadline, r.createdAt);
   if (dueAt === undefined) return { atRisk: false, reasons: [] };
+  // A deadline that falls before the purchase even started (a stale seed or a mistyped date) can't be
+  // missed by anything Zeke does: it's a date to fix, not a risk to raise.
+  if (deadlineIsStale(r)) return { atRisk: false, reasons: [], dueAt };
   const left = dueAt - now;
   const reasons: string[] = [];
   const when = formatDeadline(r.deadline, r.createdAt, now);
@@ -117,9 +154,9 @@ export function purchaseRisk(state: ZekeState, r: Restock, now = Date.now()): Ri
   }
   if (left > WARN_WITHIN) return { atRisk: false, reasons: [], dueAt };
 
-  const asked = new Set(r.rfqs.map((q) => q.supplierId));
+  const asked = new Set(r.rfqs.filter((q) => !q.failed).map((q) => q.supplierId));
   const missing = [...asked].filter((id) => !r.quotes.some((q) => q.supplierId === id));
-  if (r.status === "approved" && r.rfqs.length === 0) reasons.push(`Due ${when} and no supplier has been asked yet.`);
+  if (r.status === "approved" && asked.size === 0) reasons.push(`Due ${when} and no supplier has been asked yet.`);
   // Missing quotes matter only while Zeke is still collecting; a blocked or drafted PO already has its quote.
   const collecting = r.status === "approved" || r.status === "collecting";
   if (collecting && missing.length > 0 && r.quotes.length === 0) reasons.push(`Due ${when} and no quotes are in yet.`);
@@ -136,10 +173,10 @@ export function purchaseRisk(state: ZekeState, r: Restock, now = Date.now()): Ri
 /*  Supplier lanes                                                             */
 /* -------------------------------------------------------------------------- */
 
-export type LaneState = "quoted" | "flagged" | "late" | "waiting" | "blocked" | "pending";
+export type LaneState = "quoted" | "flagged" | "late" | "waiting" | "blocked" | "failed" | "pending";
 
 export interface LaneEvent {
-  kind: "asked" | "chased" | "replied" | "quoted";
+  kind: "asked" | "failed" | "chased" | "replied" | "quoted";
   at: string;
   label: string;
 }
@@ -163,13 +200,16 @@ export function supplierLanes(state: ZekeState, r: Restock, now = Date.now()): S
   return ids.map((id) => {
     const supplier = supplierById(state, id);
     const name = supplier?.name ?? id;
-    const rfq = r.rfqs.find((q) => q.supplierId === id);
+    const sentRfq = r.rfqs.find((q) => q.supplierId === id);
+    const failedRfq = sentRfq?.failed ? sentRfq : undefined;
+    const rfq = sentRfq?.failed ? undefined : sentRfq;
     const quote = r.quotes.find((q) => q.supplierId === id);
     const chases = r.chases.filter((c) => c.supplierId === id);
     const replies = r.inbound.filter((m) => supplier && (m.from === supplier.email || m.from === supplier.phone || m.from === supplier.name));
     const entry = r.shortlist?.entries.find((e) => e.supplierId === id);
     const events: LaneEvent[] = [
       ...(rfq ? [{ kind: "asked" as const, at: rfq.sentAt, label: `Asked by ${channelWord[rfq.channel]}${rfq.simulated ? " (simulated)" : ""}` }] : []),
+      ...(failedRfq ? [{ kind: "failed" as const, at: failedRfq.sentAt, label: `${channelWord[failedRfq.channel]} send failed` }] : []),
       ...chases.map((c) => ({ kind: "chased" as const, at: c.sentAt, label: `Chased by ${channelWord[c.channel]}` })),
       ...replies.map((m) => ({ kind: "replied" as const, at: m.receivedAt, label: `Replied by ${channelWord[m.channel]}` })),
       ...(quote ? [{ kind: "quoted" as const, at: quote.receivedAt, label: `Quote · AED ${quote.perUnit.toFixed(2)} per unit` }] : []),
@@ -188,10 +228,14 @@ export function supplierLanes(state: ZekeState, r: Restock, now = Date.now()): S
       laneState = quote.meetsDeadline === false ? "late" : "quoted";
       reason =
         quote.meetsDeadline === false
-          ? `Quoted AED ${quote.perUnit.toFixed(2)}, but can't deliver all by ${r.deadline}.`
+          ? `Quoted AED ${quote.perUnit.toFixed(2)}, but can't deliver all by ${formatDeadline(r.deadline, r.createdAt)}.`
           : quote.meetsDeadline === null
             ? `Quoted AED ${quote.perUnit.toFixed(2)}; didn't confirm ${r.deadline}.`
             : `Quoted AED ${quote.perUnit.toFixed(2)}, ${quote.deliveryLabel}.`;
+    } else if (failedRfq) {
+      // A failed send is never "Not asked": say what happened and that a retry is waiting.
+      laneState = "failed";
+      reason = `Not sent. ${failureText(failedRfq)}`;
     } else if (rfq) {
       const cap = state.company.maxChases;
       if (chases.length >= cap) {
@@ -202,11 +246,14 @@ export function supplierLanes(state: ZekeState, r: Restock, now = Date.now()): S
         reason = "No reply. WhatsApp window closed, so Zeke can't send a reminder there.";
       } else if (dueAt !== undefined && dueAt - now < WARN_WITHIN) {
         laneState = "waiting";
-        reason = `No reply yet, and ${r.deadline} is close.`;
+        reason = `No reply yet, and ${formatDeadline(r.deadline, r.createdAt)} is close.`;
       } else {
         laneState = "waiting";
         reason = chases.length ? `No reply yet; chased ${chases.length}×.` : "No reply yet.";
       }
+    } else if (entry?.excluded) {
+      laneState = "pending";
+      reason = "You left them off this request. Not contacted.";
     } else if (entry && r.shortlist?.status === "proposed") {
       laneState = "pending";
       reason = entry.isNew ? "New supplier. Not contacted until you approve the shortlist." : "On the shortlist, waiting for your approval.";
@@ -217,7 +264,7 @@ export function supplierLanes(state: ZekeState, r: Restock, now = Date.now()): S
       laneState = "pending";
       reason = r.status === "proposed" ? "Will be asked once you approve." : "Not asked yet.";
     }
-    return { supplierId: id, name, channel: rfq?.channel ?? entry?.channel ?? supplier?.preferredChannel, state: laneState, reason, events };
+    return { supplierId: id, name, channel: sentRfq?.channel ?? entry?.channel ?? supplier?.preferredChannel, state: laneState, reason, events };
   });
 }
 

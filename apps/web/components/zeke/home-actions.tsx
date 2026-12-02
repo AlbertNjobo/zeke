@@ -1,17 +1,19 @@
 "use client";
 
-import { RiRefreshLine, RiSearchEyeLine } from "@remixicon/react";
+import { RiCalendarCheckLine, RiRefreshLine, RiSearchEyeLine } from "@remixicon/react";
 import { useState, useTransition } from "react";
-import { resetDemo, runStockCheck } from "@/app/actions";
+import { refreshDemoDates, resetDemo, runStockCheck } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 
 export function HomeActions() {
   const [pending, start] = useTransition();
-  const [busyAction, setBusyAction] = useState<"reset" | "stock" | null>(null);
+  const [busyAction, setBusyAction] = useState<"reset" | "stock" | "dates" | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDates, setConfirmDates] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
 
   function handleResetClick() {
+    setConfirmDates(false);
     if (!confirmReset) {
       setConfirmReset(true);
       setNotice(undefined);
@@ -31,8 +33,33 @@ export function HomeActions() {
     });
   }
 
+  function handleRefreshDates() {
+    // A re-dated demo purchase starts over from its demo state, so ask once before doing it.
+    if (!confirmDates) {
+      setConfirmReset(false);
+      setConfirmDates(true);
+      setNotice({ tone: "ok", text: "Demo purchases that are past their deadline start over from their demo state, dated from today. Your own purchases aren't touched." });
+      return;
+    }
+    setConfirmDates(false);
+    setConfirmReset(false);
+    setBusyAction("dates");
+    start(async () => {
+      const result = await refreshDemoDates();
+      setNotice(
+        !result.ok
+          ? { tone: "error", text: result.error ?? "Couldn't refresh the demo." }
+          : result.refreshed
+            ? { tone: "ok", text: `Restarted ${result.refreshed} overdue demo purchase${result.refreshed === 1 ? "" : "s"}, dated from today.` }
+            : { tone: "ok", text: "No demo purchase is past its deadline, so nothing changed." },
+      );
+      setBusyAction(null);
+    });
+  }
+
   function handleStockCheck() {
     setConfirmReset(false);
+    setConfirmDates(false);
     setBusyAction("stock");
     start(async () => {
       try {
@@ -74,6 +101,9 @@ export function HomeActions() {
         onBlur={() => setConfirmReset(false)}
       >
         {busyAction === "reset" ? "Resetting…" : confirmReset ? "Confirm reset?" : "Reset demo"}
+      </Button>
+      <Button variant="secondary" size="small" leadingIcon={RiCalendarCheckLine} disabled={pending} onClick={handleRefreshDates}>
+        {busyAction === "dates" ? "Refreshing…" : confirmDates ? "Confirm refresh?" : "Refresh demo dates"}
       </Button>
       <Button
         variant="secondary"

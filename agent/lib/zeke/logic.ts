@@ -1,4 +1,4 @@
-import type { PurchaseOrder, QuoteComparison, Restock, StockItem, Supplier, ZekeState } from "./types";
+import type { PurchaseOrder, QuoteComparison, Restock, RfqRecord, StockItem, Supplier, ZekeState } from "./types";
 
 export function poTotals(po: Pick<PurchaseOrder, "quantity" | "unitPrice">, vatRate: number) {
   const subtotal = round2(po.quantity * po.unitPrice);
@@ -50,6 +50,49 @@ export function restockById(state: ZekeState, id: string) {
 }
 
 /** Restocks that still need something from the buyer or from Zeke. */
+/** Quote requests that really went out (or were simulated). A failed send is not "asked". */
+export function askedRfqs(r: Restock): RfqRecord[] {
+  return r.rfqs.filter((q) => !q.failed);
+}
+
+/** Quote requests a provider refused. They stay visible until a retry gets them out. */
+export function failedRfqs(r: Restock): RfqRecord[] {
+  return r.rfqs.filter((q) => q.failed);
+}
+
+/**
+ * The one count of quotes every screen shows: quotes in, out of the suppliers actually asked.
+ * Failed sends are counted apart, never as "asked".
+ */
+export function quoteCounts(r: Restock): { received: number; expected: number; failed: number } {
+  const asked = askedRfqs(r).length;
+  return { received: r.quotes.length, expected: Math.max(asked, r.quotes.length), failed: failedRfqs(r).length };
+}
+
+/** Why a send failed, in words an owner can act on. */
+export function failureText(q: Pick<RfqRecord, "channel" | "error">): string {
+  const error = q.error ?? "";
+  const channel = q.channel === "whatsapp" ? "WhatsApp" : q.channel === "phone" ? "The phone line" : "Email";
+  if (/\b401\b|unauthori[sz]ed|access token|session has expired|invalid oauth/i.test(error)) {
+    return `${channel} refused Zeke's login: its access token has expired or was revoked. Reconnect it, then retry.`;
+  }
+  if (/24 hours|template/i.test(error)) return `${channel} only allows a template message here, because the supplier hasn't messaged Zeke in the last 24 hours. Send by email, or retry once they've messaged.`;
+  if (/no record/i.test(error)) return `There's no record of this ${q.channel === "whatsapp" ? "WhatsApp" : q.channel === "phone" ? "phone" : "email"} request going out, so it most likely failed. Retry to send it.`;
+  if (/placeholder/i.test(error)) return "The message still has template text like [YOUR ADDRESS]. Fill in Settings, then retry.";
+  if (/\b(429|rate)/i.test(error)) return `${channel} is limiting how fast Zeke can send. Wait a minute, then retry.`;
+  if (/timeout|timed out|fetch failed|network|ECONN/i.test(error)) return `Zeke couldn't reach ${channel}. Check the connection, then retry.`;
+  return `${channel} didn't accept the message${error ? ` (${error.replace(/^.*?:\s*/, "").slice(0, 120)})` : ""}. Retry, or check the channel in Settings.`;
+}
+
+/**
+ * Purchase counts every badge and header reads, so the rail, Overview and Purchases always agree:
+ * open purchases, and the open purchases waiting on the buyer (one per purchase, however many decisions).
+ */
+export function purchaseCounts(state: ZekeState): { open: number; needsYou: number } {
+  const open = state.restocks.filter(isOpen);
+  return { open: open.length, needsYou: open.filter(needsBuyer).length };
+}
+
 export function isOpen(r: Restock) {
   return r.status !== "sent" && r.status !== "skipped";
 }
@@ -58,7 +101,7 @@ export function openQuestions(r: Restock) {
   return r.questions.filter((q) => q.answer === undefined);
 }
 
-export type DecisionKind = "confirm" | "shortlist" | "po" | "blocked" | "question";
+export type DecisionKind = "confirm" | "shortlist" | "retry" | "po" | "blocked" | "question";
 
 export interface Decision {
   kind: DecisionKind;
@@ -75,6 +118,8 @@ export function pendingDecisions(r: Restock): Decision[] {
   const out: Decision[] = [];
   if (r.status === "proposed") out.push({ kind: "confirm", restockId: r.id });
   if (r.status === "approved" && r.shortlist?.status === "proposed" && r.shortlist.entries.length > 0) out.push({ kind: "shortlist", restockId: r.id });
+  // A quote request the provider refused waits on the owner: retry it, or carry on without them.
+  if ((r.status === "approved" || r.status === "collecting") && failedRfqs(r).length > 0) out.push({ kind: "retry", restockId: r.id });
   // An approved PO is Zeke's to send, not the buyer's to decide.
   if (r.status === "po-review" && r.po?.status !== "approved") out.push({ kind: "po", restockId: r.id });
   if (r.status === "blocked") out.push({ kind: "blocked", restockId: r.id });

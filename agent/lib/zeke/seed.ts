@@ -7,16 +7,19 @@ function dubai(hhmm: string, day = 0) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + day, h - 4, m)).toISOString();
 }
 
-/** Format a Dubai calendar date N days from today (e.g. "6 Dec"). */
+/** A Dubai calendar date N days from today, in plain words with the year (e.g. "6 Dec 2026"). */
 function dubaiShortDate(daysFromToday: number) {
   const d = new Date(Date.now() + (daysFromToday * 24 + 4) * 3600_000);
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
 }
 
-/** Weekday name N days from today on Dubai's calendar so demo deadlines are always upcoming. */
+/**
+ * A deadline N days from today, as an absolute date in plain words ("6 December 2026"). A weekday
+ * name would be read against the day the purchase started, so an old demo would drift into the past.
+ */
 function upcomingDay(daysFromToday: number) {
   const d = new Date(Date.now() + (daysFromToday * 24 + 4) * 3600_000);
-  return new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(d);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(d);
 }
 
 /**
@@ -170,7 +173,7 @@ export function seedState(): ZekeState {
               lines: [
                 { at: "0:14", who: "Zeke", text: "Could you quote 200 boxes of medium nitrile gloves?", used: false },
                 { at: "0:31", who: "Rashid", text: "15.60 a box. 150 in stock, the other 50 come Monday.", used: true },
-                { at: "1:02", who: "Zeke", text: "Could all 200 arrive by Thursday?", used: false },
+                { at: "1:02", who: "Zeke", text: `Could all 200 arrive by ${glovesDeadline}?`, used: false },
                 { at: "2:40", who: "Rashid", text: "No, Monday at the earliest for the full amount.", used: true },
               ],
               note: "Highlighted lines went into the comparison.",
@@ -186,12 +189,12 @@ export function seedState(): ZekeState {
             source: {
               kind: "whatsapp",
               messages: [
-                { from: "zeke", text: "Hi, this is Zeke for Oasis Clinics. Could you quote 200 boxes of medium nitrile gloves, delivered by Thursday?", at: "06:24" },
+                { from: "zeke", text: `Hi, this is Zeke for Oasis Clinics. Could you quote 200 boxes of medium nitrile gloves, delivered by ${glovesDeadline}?`, at: "06:24" },
                 { from: "supplier", text: "15.10 per box habibi", at: "10:15" },
-                { from: "zeke", text: "Thanks. Can all 200 arrive by Thursday?", at: "10:16" },
+                { from: "zeke", text: `Thanks. Can all 200 arrive by ${glovesDeadline}?`, at: "10:16" },
                 { from: "supplier", text: "will check and confirm", at: "10:40" },
               ],
-              flag: "No delivery date after two asks. Zeke flagged this instead of guessing and won't treat it as a Thursday delivery.",
+              flag: `No delivery date after two asks. Zeke flagged this instead of guessing and won't treat it as delivery by ${glovesDeadline}.`,
             },
           },
         ],
@@ -305,7 +308,7 @@ export function seedState(): ZekeState {
         estimate: 1890,
         supplierIds: ["gulf-medical"],
         reason: "Below reorder point last week.",
-        deadline: "Monday",
+        deadline: upcomingDay(-3),
         mustHaves: [],
         status: "sent",
         createdAt: dubai("09:00", -7),
@@ -322,7 +325,7 @@ export function seedState(): ZekeState {
           description: "Surface cleaner 5 L",
           quantity: 40,
           unitPrice: 45,
-          deliverBy: "Monday",
+          deliverBy: upcomingDay(-3),
           payment: "30 days",
           checks: [],
           status: "sent",

@@ -85,6 +85,8 @@ export interface ShortlistEntry {
   isNew: boolean;
   vettingNote: string;
   draftMessage: string;
+  /** The buyer unticked this supplier when approving: on the list, but not asked. */
+  excluded?: boolean;
 }
 
 export interface Shortlist {
@@ -254,6 +256,15 @@ export interface RfqRecord {
   simulatedReason?: string;
   /** Exact outbound copy, kept so the mail thread can show what was sent. */
   message?: string;
+  /**
+   * The provider refused this send (e.g. a WhatsApp 401). Kept, not dropped, so the purchase never
+   * shows "Not asked" or a finished step for a request that didn't go out. A retry replaces it.
+   */
+  failed?: boolean;
+  /** The provider's error, as recorded. The app explains it in plain words with failureText(). */
+  error?: string;
+  /** How many times Zeke has tried this supplier. */
+  attempts?: number;
 }
 
 export interface EmailReply {
@@ -351,4 +362,6 @@ export interface ZekeState {
   agentOutbox?: { restockId: string | null; message: string; at: string; attempts: number }[];
   /** Per email-thread state, keyed by restock id + supplier id. */
   emailThreads?: Record<string, { resolvedAt?: string }>;
+  /** Saved chats the owner tidied out of the archive. Hidden, not deleted, so it can be undone. */
+  hiddenChats?: string[];
 }
