@@ -10,7 +10,7 @@ import { getState } from "@/lib/zeke/server";
 import { isOpen } from "@zeke/logic";
 import { supplierLanes } from "@zeke/timeline";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { formatDeadline, formatMoney, itemById, poTotals, supplierById } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, humanizeDates, itemById, poTotals, supplierById } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 export const dynamic = "force-dynamic";
@@ -155,7 +155,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         {tab === "overview" && !supplier.approved ? (
           <div className="flex flex-col gap-2 rounded-xl border border-accent-300 bg-background-primary-default p-4.5 shadow-card">
             <span className="text-body-semibold">New supplier · not approved</span>
-            <span className="text-body-2-regular text-text-secondary">{supplier.vettingNote ?? "Check the source before letting Zeke contact them."}</span>
+            <span className="text-body-2-regular text-text-secondary">{humanizeDates(supplier.vettingNote ?? "Check the source before letting Zeke contact them.")}</span>
             <SupplierApproval supplierId={supplier.id} name={supplier.name} />
           </div>
         ) : null}
@@ -185,7 +185,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             {supplier.notes.length ? (
               <ul className="flex list-disc flex-col gap-1.5 ps-4.5 text-body-regular text-text-primary">
                 {supplier.notes.map((n) => (
-                  <li key={n}>{n}</li>
+                  <li key={n}>{humanizeDates(n)}</li>
                 ))}
               </ul>
             ) : (
@@ -241,7 +241,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             {supplier.notes.length ? (
               <ul className="flex list-disc flex-col gap-1.5 ps-4.5 text-body-regular text-text-primary">
                 {supplier.notes.map((n) => (
-                  <li key={n}>{n}</li>
+                  <li key={n}>{humanizeDates(n)}</li>
                 ))}
               </ul>
             ) : (
@@ -252,7 +252,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             {supplier.vettingNote || supplier.sourceUrl ? (
               <section className="flex flex-col gap-1.5 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card">
                 <h2 className="text-body-semibold">How Zeke found them</h2>
-                {supplier.vettingNote ? <p className="text-body-2-regular text-text-secondary">{supplier.vettingNote}</p> : null}
+                {supplier.vettingNote ? <p className="text-body-2-regular text-text-secondary">{humanizeDates(supplier.vettingNote)}</p> : null}
                 {supplier.sourceUrl ? (
                   <a href={supplier.sourceUrl} target="_blank" rel="noreferrer" className="text-caption-1-medium text-accent-700 hover:underline">
                     Source

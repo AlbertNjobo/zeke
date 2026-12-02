@@ -59,11 +59,11 @@ export function EmailSettings({
     });
 
   return (
-    <section className="flex flex-col gap-4">
+    <section id="test-allowlist" className="flex scroll-mt-6 flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-headline-semibold text-text-primary">Your email addresses</h2>
+        <h2 className="text-headline-semibold text-text-primary">Test-mode allowlist</h2>
         <p className="text-body-2-regular text-text-secondary">
-          Put your own addresses on a supplier to watch Zeke's real emails arrive. Only these get real email; every other supplier is simulated.
+          Your own inboxes and any test supplier contacts you control, such as your own Gmail on a demo supplier. In test mode only these get real email; every other supplier is simulated and labelled.
         </p>
       </div>
       <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card">
@@ -97,7 +97,7 @@ export function EmailSettings({
               </li>
             );
           })}
-          {emails.length + envEmails.length === 0 ? <li className="py-2 text-body-2-regular text-text-secondary">No addresses yet. Add yours below.</li> : null}
+          {emails.length + envEmails.length === 0 ? <li className="py-2 text-body-2-regular text-text-secondary">Nothing allowlisted yet. Add your own address below.</li> : null}
         </ul>
         <form
           className="flex items-end gap-2"
@@ -129,7 +129,7 @@ export function EmailSettings({
         <span className="pb-1 text-body-2-medium text-text-primary">Who gets real email</span>
         <Radio value="owner-only" size="sm">
           <span className="flex flex-col">
-            <span>Only my addresses</span>
+            <span>Only allowlisted addresses (test mode)</span>
             <span className="text-caption-1-regular text-text-secondary">Recommended while testing. Every other supplier is simulated and labelled.</span>
           </span>
         </Radio>

@@ -68,7 +68,7 @@ export function StatRow({ label, value, dot, first }: StatRowProps) {
 
 interface ReviewBadgeProps {
   children: ReactNode;
-  tone?: "attention" | "success" | "neutral";
+  tone?: "attention" | "success" | "neutral" | "error";
   className?: string;
 }
 
@@ -87,6 +87,7 @@ export function ReviewBadge({ children, tone = "attention", className }: ReviewB
           tone === "attention" && "bg-accent-500",
           tone === "success" && "bg-state-success-mark",
           tone === "neutral" && "bg-text-tertiary",
+          tone === "error" && "bg-text-error-primary",
         )}
         aria-hidden
       />

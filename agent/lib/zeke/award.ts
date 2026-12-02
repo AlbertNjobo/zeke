@@ -117,7 +117,8 @@ export type AwardOutcome =
 export function autoAward(state: ZekeState, r: Restock, opts: { force?: boolean } = {}): AwardOutcome {
   if (r.status !== "collecting" && r.status !== "approved") return { kind: "waiting", reason: "Not collecting quotes." };
   if (r.quotes.length === 0) return { kind: "waiting", reason: "No quotes yet." };
-  const asked = [...new Set(r.rfqs.map((q) => q.supplierId))];
+  // Failed sends never reached anyone, so they aren't quotes "still out".
+  const asked = [...new Set(r.rfqs.filter((q) => !q.failed).map((q) => q.supplierId))];
   const missing = asked.filter((id) => !r.quotes.some((q) => q.supplierId === id));
   if (missing.length && !opts.force) return { kind: "waiting", reason: `${missing.length} quote${missing.length === 1 ? "" : "s"} still out.` };
   if (r.quotes.some((q) => q.lowConfidence)) return { kind: "waiting", reason: "A flagged quote needs your check first." };

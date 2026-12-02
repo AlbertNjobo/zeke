@@ -23,7 +23,7 @@ import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
-/** The five places an owner goes every day. On phones these are the bottom tab bar. */
+/** The five places an owner goes every day. Below laptop width (phones, tablets, narrow windows) these are the bottom tab bar. */
 const PRIMARY_NAV = [
   { href: "/", label: "Overview", icon: RiHome5Line, match: (p: string) => p === "/" },
   {
@@ -83,12 +83,12 @@ export function AppRail({
     <aside
       aria-label="Primary navigation"
       className={cx(
-        "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail transition-[width] duration-200 ease-out md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-e",
-        collapsed ? "md:w-[72px]" : "md:w-[244px]",
+        "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-e",
+        collapsed ? "lg:w-[72px]" : "lg:w-[244px]",
       )}
     >
       {/* Phones: a slim top bar with the menu, and a bottom tab bar for the five main places. */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 md:hidden">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 lg:hidden">
         <Link
           href="/"
           aria-label="Zeke overview"
@@ -130,7 +130,7 @@ export function AppRail({
       </div>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-separator-border bg-rail pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-separator-border bg-rail pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {PRIMARY_NAV.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
@@ -159,7 +159,7 @@ export function AppRail({
       </nav>
 
       {/* Desktop Orchestra-style collapsible sidebar */}
-      <div className="hidden flex-1 flex-col md:flex">
+      <div className="hidden flex-1 flex-col lg:flex">
         <div className={cx("flex items-center gap-2.5 px-3.5 py-4", collapsed ? "justify-center" : "justify-between")}>
           <Link
             href="/"

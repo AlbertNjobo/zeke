@@ -1,9 +1,10 @@
 import "server-only";
-import { formatMoney, itemById, openQuestions, pendingDecisions, poTotals, supplierById } from "@zeke/logic";
-import { deliveryPlan } from "@zeke/outbound";
-import { poBlockers } from "@zeke/placeholders";
+import { failureText, formatMoney, itemById, openQuestions, pendingDecisions, poTotals, quoteCounts, supplierById } from "@zeke/logic";
+import { deliveryPlan, senderAddress } from "@zeke/outbound";
+import { poBlockerList, type PoBlocker } from "@zeke/placeholders";
+import { demoReplyAvailability } from "@/lib/zeke/demo-replies";
 import { discoveryIsSlow, purchaseProgress, type ProgressStep } from "@zeke/progress";
-import { formatDeadline, purchaseRisk } from "@zeke/timeline";
+import { formatDeadline, humanizeDates, purchaseRisk } from "@zeke/timeline";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 /**
@@ -32,6 +33,22 @@ export interface ShortlistRow {
   from: string;
   live: boolean;
   note?: string;
+  /** False for a researched supplier the owner hasn't approved: it can't be ticked until they are. */
+  approved: boolean;
+  /** Only the test-mode allowlist keeps this send simulated; the owner can allow the address in place. */
+  notAllowlisted?: boolean;
+}
+
+export interface RfqRow {
+  supplierId: string;
+  supplier: string;
+  channel: Channel;
+  to?: string;
+  simulated: boolean;
+  reason?: string;
+  /** The provider refused it: shown with the plain-words reason and a Retry, never as "asked". */
+  failed: boolean;
+  failure?: string;
 }
 
 export type DecisionView =
@@ -49,7 +66,8 @@ export type DecisionView =
       includeNew: boolean;
     }
   | { kind: "shortlist"; rows: ShortlistRow[]; searching: boolean; slow: boolean; allSimulated: boolean }
-  | { kind: "po"; number: string; supplier: string; total: string; quantity: number; unit: string; deliverBy: string; to: string; from: string; live: boolean; note?: string; blockers: string[]; held: boolean }
+  | { kind: "retry"; failed: RfqRow[]; sentCount: number }
+  | { kind: "po"; number: string; supplier: string; total: string; quantity: number; unit: string; deliverBy: string; to: string; from: string; live: boolean; note?: string; blockers: PoBlocker[]; held: boolean }
   | { kind: "blocked"; reason: string; total: string; limit: string; overBy: string; supplier: string; choices: { label: string; detail: string; choice: string }[] }
   | { kind: "question"; id: string; text: string; options: string[] };
 
@@ -69,9 +87,15 @@ export interface PurchaseView {
   decision?: DecisionView;
   /** More decisions waiting after this one (e.g. a question as well as the PO). */
   moreDecisions: number;
-  rfqs: { supplier: string; channel: Channel; simulated: boolean; reason?: string }[];
+  rfqs: RfqRow[];
   quotesIn: number;
+  /** Suppliers actually asked; failed sends are not counted. */
   quotesExpected: number;
+  failedSends: number;
+  /** Why the PO can't go out yet, each with a link to the exact Settings field. */
+  poBlockers: PoBlocker[];
+  /** The demo's "Deliver demo replies" action: whether it can run now, and if not, why. */
+  demoReplies?: { available: boolean; reason?: string };
   canCompareNow: boolean;
   /** Approved by the buyer but not sent yet (Zeke was offline, or the send failed). */
   poAwaitingSend?: string;
@@ -131,13 +155,16 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
       const supplier = supplierById(state, e.supplierId);
       const plan = supplier ? deliveryPlan(supplier, supplier.preferredChannel, state.company) : undefined;
       return {
+        approved: Boolean(supplier?.approved),
+        notAllowlisted: plan?.notAllowlisted,
         supplierId: e.supplierId,
         name: name(e.supplierId),
         channel: e.channel,
         isNew: e.isNew,
         fit: e.fit,
-        vettingNote: e.vettingNote,
-        draftMessage: e.draftMessage,
+        vettingNote: humanizeDates(e.vettingNote),
+        // The same plain-date copy sendRfqs sends, so what the owner approves is exactly what goes out.
+        draftMessage: humanizeDates(e.draftMessage),
         to: plan?.to ?? "",
         from: plan?.from ?? "",
         live: plan?.live ?? false,
@@ -145,6 +172,8 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
       };
     });
     decision = { kind: "shortlist", rows, searching, slow: discoveryIsSlow(r, now), allSimulated: rows.every((x) => !x.live) };
+  } else if (first?.kind === "retry") {
+    decision = { kind: "retry", failed: rfqRows(state, r).filter((x) => x.failed), sentCount: quoteCounts(r).expected };
   } else if (first?.kind === "po" && r.po) {
     const supplier = supplierById(state, r.po.supplierId);
     const plan = supplier ? deliveryPlan(supplier, "email", state.company) : undefined;
@@ -160,7 +189,7 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
       from: plan?.from ?? state.company.zekeEmail,
       live: plan?.live ?? false,
       note: plan?.note,
-      blockers: poBlockers(state.company, r.po),
+      blockers: poBlockerList(state.company, r.po, senderAddress(state.company)),
       held: r.po.status === "held",
     };
   } else if (first?.kind === "blocked" && r.block) {
@@ -188,7 +217,8 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     p.state === "needs-you" ? { ...p, owner: "You" as const } : { ...p, ...(STEP_OWNER[p.id] ?? { owner: "Zeke" as const }) },
   );
   const current = steps.find((s) => s.state === "needs-you" || s.state === "active" || s.state === "blocked") ?? steps.find((s) => s.state !== "done");
-  const quotesExpected = r.rfqs.length;
+  const counts = quoteCounts(r);
+  const quotesExpected = counts.expected;
   const statusChip: PurchaseView["statusChip"] =
     r.status === "sent"
       ? { label: "PO sent", tone: "success" }
@@ -196,6 +226,8 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
         ? { label: "Dropped", tone: "neutral" }
         : r.status === "blocked"
           ? { label: "Over your cap", tone: "error" }
+          : first?.kind === "retry"
+            ? { label: "Send failed", tone: "error" }
           : first
             ? { label: "Needs you", tone: "attention" }
             : risk.atRisk
@@ -213,6 +245,8 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
             : `${title} is low. Ask ${r.supplierIds.length} supplier${r.supplierIds.length === 1 ? "" : "s"} for quotes?`
           : first?.kind === "shortlist"
             ? `${r.shortlist?.entries.length ?? 0} supplier${r.shortlist?.entries.length === 1 ? "" : "s"} ready to ask${searching ? ", still looking for more" : ""}.`
+            : first?.kind === "retry"
+              ? `${counts.failed} quote request${counts.failed === 1 ? "" : "s"} didn't go out${counts.expected ? `; ${counts.received} of ${counts.expected} quotes in from the rest` : ""}.`
             : first?.kind === "po"
               ? `${r.po?.number} is drafted: best of ${r.quotes.length} quote${r.quotes.length === 1 ? "" : "s"}, inside your cap.`
               : first?.kind === "blocked"
@@ -220,7 +254,7 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
                 : first?.kind === "question"
                   ? "A supplier reply needs your answer."
                   : quotesExpected
-                    ? `${r.quotes.length} of ${quotesExpected} quotes in.`
+                    ? `${counts.received} of ${quotesExpected} quotes in.`
                     : current?.label ?? "Zeke is on it.";
 
   const summary =
@@ -246,12 +280,32 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     steps,
     decision,
     moreDecisions: Math.max(0, decisions.length - 1),
-    rfqs: r.rfqs.map((q) => ({ supplier: name(q.supplierId), channel: q.channel, simulated: q.simulated, reason: q.simulatedReason })),
-    quotesIn: r.quotes.length,
+    rfqs: rfqRows(state, r),
+    quotesIn: counts.received,
     quotesExpected,
+    failedSends: counts.failed,
+    poBlockers: r.po && r.status !== "sent" ? poBlockerList(state.company, r.po, senderAddress(state.company)) : [],
+    demoReplies: r.status === "collecting" || (r.status === "approved" && r.rfqs.length > 0) ? demoReplyAvailability(state, r) : undefined,
     poAwaitingSend: r.status === "po-review" && r.po?.status === "approved" ? r.po.number : undefined,
-    canCompareNow: r.status === "collecting" && r.quotes.length > 0 && r.quotes.length < quotesExpected && !r.quotes.some((q) => q.lowConfidence),
+    canCompareNow: r.status === "collecting" && counts.received > 0 && counts.received < quotesExpected && !r.quotes.some((q) => q.lowConfidence),
     sourcesChecked: (r.shortlist?.entries.length ?? r.supplierIds.length) + r.quotes.length + r.inbound.length,
     nextSteps,
   };
+}
+
+/** Every quote request on the purchase, sent, simulated or failed, with where it went. */
+export function rfqRows(state: ZekeState, r: Restock): RfqRow[] {
+  return r.rfqs.map((q) => {
+    const supplier = supplierById(state, q.supplierId);
+    return {
+      supplierId: q.supplierId,
+      supplier: supplier?.name ?? q.supplierId,
+      channel: q.channel,
+      to: supplier ? (q.channel === "email" ? supplier.email : supplier.phone) : undefined,
+      simulated: q.simulated,
+      reason: q.simulatedReason,
+      failed: Boolean(q.failed),
+      failure: q.failed ? failureText(q) : undefined,
+    };
+  });
 }

@@ -3,7 +3,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { ArchiveSearch } from "@/components/zeke/archive-search";
 import { NewRequestButton, ReviewBadge, TrayCard } from "@/components/zeke/orchestra";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
-import { longTime } from "@/lib/zeke/views";
+import { fullTime } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +46,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
                   >
                     <span className="truncate text-body-medium text-text-primary">{chat.title}</span>
                     <span className="shrink-0 text-caption-1-regular tabular-nums text-text-tertiary">
-                      {longTime(chat.at)} · {chat.messageCount} msgs
+                      {fullTime(chat.at)} · {chat.messageCount} msgs
                     </span>
                   </Link>
                 </li>

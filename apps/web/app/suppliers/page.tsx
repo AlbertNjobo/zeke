@@ -6,7 +6,7 @@ import { NewRequestButton } from "@/components/zeke/orchestra";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
 import { SupplierTable, type SupplierRowData } from "@/components/zeke/supplier-table";
 import { getState } from "@/lib/zeke/server";
-import { formatMoney, longTime, poTotals, type Supplier, type ZekeState } from "@/lib/zeke/views";
+import { formatMoney, humanizeDates, longTime, poTotals, type Supplier, type ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 export const dynamic = "force-dynamic";
@@ -105,7 +105,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                         </span>
                       </span>
                       <span className="text-caption-1-regular text-text-secondary">{s.categories}</span>
-                      <span className="text-body-2-regular text-text-secondary">{s.vettingNote ?? `Contact: ${s.contact}`}</span>
+                      <span className="text-body-2-regular text-text-secondary">{humanizeDates(s.vettingNote ?? `Contact: ${s.contact}`)}</span>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       {s.sourceUrl ? (

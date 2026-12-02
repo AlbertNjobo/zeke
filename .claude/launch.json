@@ -4,7 +4,13 @@
     {
       "name": "zeke-web",
       "runtimeExecutable": "/home/aj/.local/share/mise/installs/node/26/bin/node",
-      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "apps/web", "-p", "3100"],
+      "runtimeArgs": [
+        "node_modules/next/dist/bin/next",
+        "dev",
+        "apps/web",
+        "-p",
+        "3100"
+      ],
       "port": 3100
     },
     {
@@ -17,9 +23,36 @@
         "ZEKE_PHONE_ENABLED=",
         "ZEKE_STATE_FILE=/tmp/claude-1000/-home-aj--claude-spares-spare-t1JkN1/7037192d-de8c-44c1-9920-ac5d311976a7/scratchpad/zeke-state.json",
         "/home/aj/.local/share/mise/installs/node/26/bin/node",
-        "node_modules/next/dist/bin/next", "dev", "apps/web", "-p", "3101"
+        "node_modules/next/dist/bin/next",
+        "dev",
+        "apps/web",
+        "-p",
+        "3101"
       ],
       "port": 3101
+    },
+    {
+      "name": "zeke-web-uxfix",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "DATABASE_URL=",
+        "ZEKE_EMAIL_ENABLED=",
+        "ZEKE_PHONE_ENABLED=",
+        "ZEKE_WHATSAPP_ENABLED=1",
+        "WHATSAPP_ACCESS_TOKEN=invalid-test-token",
+        "WHATSAPP_PHONE_NUMBER_ID=100000000000000",
+        "WHATSAPP_RFQ_TEMPLATE=zeke_rfq",
+        "ZEKE_SUPPLIER_PHONES=al-noor=+971500000001",
+        "EVE_URL=http://127.0.0.1:9",
+        "ZEKE_STATE_FILE=/tmp/claude-1000/-home-aj-Projects-zeke/532ea4cb-d0f1-4bdd-bf9f-202c38354d14/scratchpad/zeke-state.json",
+        "/home/aj/.local/share/mise/installs/node/26/bin/node",
+        "node_modules/next/dist/bin/next",
+        "dev",
+        "apps/web",
+        "-p",
+        "3102"
+      ],
+      "port": 3102
     }
   ]
 }

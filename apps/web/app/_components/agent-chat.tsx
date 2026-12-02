@@ -12,14 +12,15 @@ import {
 } from "eve/events";
 import { useEveAgent } from "eve/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { RiAddLine, RiAlertLine, RiBrainLine, RiStopFill } from "@remixicon/react";
+import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiBrainLine, RiStopFill } from "@remixicon/react";
+import Link from "next/link";
 import {
   Conversation,
   ConversationContent,
   ConversationScrollButton,
   ConversationTopFade,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputButton,
@@ -44,6 +45,9 @@ export function AgentChat({
   embedded = false,
   onSessionStarted,
   emptyState,
+  history,
+  backHref,
+  backLabel,
 }: {
   readonly sessionId?: string;
   readonly sessionless?: boolean;
@@ -54,6 +58,11 @@ export function AgentChat({
   readonly onSessionStarted?: (sessionId: string) => void;
   /** Shown above the composer before the first message, in embedded mode. */
   readonly emptyState?: ReactNode;
+  /** A saved chat's text from the server, shown until the live session has replayed its messages. */
+  readonly history?: readonly { readonly role: "user" | "assistant"; readonly text: string }[];
+  /** Where the header's back link goes, e.g. the chat archive. */
+  readonly backHref?: string;
+  readonly backLabel?: string;
 }) {
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
@@ -112,7 +121,9 @@ export function AgentChat({
       ? "Zeke's model is busy right now (usually a rate limit). Nothing was lost: your purchases and approvals are saved. Try again in a minute."
       : failed?.message;
   const errorMessage = cancellationError ?? agent.error?.message ?? turnFailure;
-  const hasConversationContent = sessionless || !isEmpty || errorMessage !== undefined;
+  // Until the live stream has replayed this chat, paint the saved text so it never looks empty.
+  const showHistory = isEmpty && (history?.length ?? 0) > 0;
+  const hasConversationContent = sessionless || !isEmpty || showHistory || errorMessage !== undefined;
   const showConversationLayout = isResuming || hasConversationContent;
   const activeSessionId = sessionId ?? agent.session?.sessionId;
   // A session that ended outside eve never settles its requests, so they stay open, yet it
@@ -193,9 +204,15 @@ export function AgentChat({
   );
 
   return (
-    <div className={cx("flex flex-col overflow-hidden text-text-primary", embedded ? "h-full bg-background-primary-default" : "h-dvh bg-background-full")}>
+    <div
+      className={cx(
+        "flex flex-col overflow-hidden text-text-primary",
+        // Inside the app shell: fill the main column, above the phone tab bar, never under the rail.
+        embedded ? "h-full bg-background-primary-default" : "h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] bg-background-full lg:h-dvh",
+      )}
+    >
       {showConversationLayout && !embedded ? (
-        <ChatHeader canStartNewChat={activeSessionId !== undefined} />
+        <ChatHeader canStartNewChat={activeSessionId !== undefined} backHref={backHref} backLabel={backLabel} />
       ) : null}
 
       {showConversationLayout ? (
@@ -209,8 +226,17 @@ export function AgentChat({
               : `eve:web-chat-scroll:${activeSessionId}`
           }
         >
-          <ConversationTopFade className={embedded ? "top-0" : "top-14"} />
-          <ConversationContent className={embedded ? "w-full gap-5 px-4 pt-4 pb-6" : "mx-auto w-full max-w-3xl gap-6 px-4 pt-20 pb-36 sm:px-6"}>
+          <ConversationTopFade className="top-0" />
+          <ConversationContent className={embedded ? "w-full gap-5 px-4 pt-4 pb-6" : "mx-auto w-full max-w-3xl gap-6 px-4 pt-6 pb-8 sm:px-6"}>
+            {showHistory
+              ? history!.map((message, i) => (
+                  <Message key={`history-${i}`} from={message.role}>
+                    <MessageContent>
+                      {message.role === "assistant" ? <MessageResponse>{message.text}</MessageResponse> : <p className="whitespace-pre-wrap">{message.text}</p>}
+                    </MessageContent>
+                  </Message>
+                ))
+              : null}
             {agent.messages.map((message) =>
               showPendingThinking &&
               isPendingAssistantShell &&
@@ -249,7 +275,7 @@ export function AgentChat({
               ? "shrink-0 border-t border-separator-border px-3 py-3 sm:px-3"
               : "flex flex-1 flex-col justify-end gap-4 px-3 pb-3 sm:px-3"
             : showConversationLayout
-              ? "fixed bottom-0 left-1/2 z-20 max-w-3xl -translate-x-1/2 bg-linear-to-t from-background-full via-background-full to-transparent pt-4 pb-6"
+              ? "max-w-3xl shrink-0 pt-2 pb-4 md:pb-6"
               : "flex max-w-xl flex-1 flex-col items-center justify-center gap-8 pb-[10vh]",
         )}
       >
@@ -314,15 +340,25 @@ function ErrorMessage({ message }: { readonly message: string }) {
   );
 }
 
-function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) {
+function ChatHeader({ canStartNewChat, backHref, backLabel }: { readonly canStartNewChat: boolean; readonly backHref?: string; readonly backLabel?: string }) {
   return (
-    <header className="pointer-events-none fixed top-0 right-0 left-0 z-20 h-14">
+    <header className="relative z-20 h-14 shrink-0">
       <div className="relative mx-auto flex h-full w-full max-w-3xl items-center justify-center bg-background-full px-24">
+        {backHref ? (
+          <Link
+            href={backHref}
+            className="absolute start-4 top-1/2 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-md px-1.5 py-1 text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring sm:start-6"
+          >
+            <RiArrowLeftLine className="size-4 rtl:-scale-x-100" aria-hidden />
+            <span className="hidden sm:inline">{backLabel ?? "Back"}</span>
+            <span className="sr-only sm:hidden">{backLabel ?? "Back"}</span>
+          </Link>
+        ) : null}
         <span className="truncate text-body-regular text-text-tertiary">{AGENT_NAME}</span>
         {canStartNewChat ? (
           <Button
             aria-label="Start a new chat"
-            className="pointer-events-auto fixed top-3 end-6 pe-4"
+            className="absolute end-4 top-1/2 -translate-y-1/2 pe-4 sm:end-6"
             leadingIcon={RiAddLine}
             onClick={() => window.location.assign("/s")}
             size="small"

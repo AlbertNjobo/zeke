@@ -1,9 +1,14 @@
 import { createHash } from "node:crypto";
-import { findPlaceholders, poBlockers } from "./placeholders";
+import { findPlaceholders, poBlockerList, poBlockers } from "./placeholders";
 import { formatDeadline } from "./timeline";
 import type { Channel, Company, Supplier } from "./types";
 
-export { findPlaceholders, poBlockers };
+export { findPlaceholders, poBlockerList, poBlockers };
+
+/** The email address Zeke really sends from: the server's ZEKE_FROM_EMAIL when set, else the profile. */
+export function senderAddress(company: Company) {
+  return process.env.ZEKE_FROM_EMAIL?.trim().replace(/^.*<([^>]+)>.*$/, "$1") || company.zekeEmail;
+}
 import { sendSms, twilioConfigured } from "./sms";
 import { isRealNumber, sendWhatsapp, whatsappConfigured, whatsappDisplayNumber } from "./whatsapp";
 
@@ -41,6 +46,8 @@ export interface DeliveryPlan {
   live: boolean;
   /** Why it's simulated, in plain words. */
   note?: string;
+  /** Set when the only thing stopping a real send is the test-mode allowlist, so the app can offer to add it. */
+  notAllowlisted?: boolean;
 }
 
 /** Whether real email can leave at all (provider keys and the switch), before any per-recipient rule. */
@@ -102,7 +109,11 @@ export async function zekeIdentity(company: Company): Promise<ZekeIdentity[]> {
   ];
 }
 
-/** The owner's own addresses: Settings plus ZEKE_OWNER_EMAILS, lower-cased. */
+/**
+ * The test-mode allowlist: addresses real email may reach while emailMode is "owner-only" (the default).
+ * The owner's own inboxes and any test supplier contacts they own, from Settings plus
+ * ZEKE_OWNER_EMAILS, lower-cased. Everyone else is simulated, so testing never reaches a real business.
+ */
 export function ownerEmails(company: Company): string[] {
   const fromEnv = (process.env.ZEKE_OWNER_EMAILS ?? "").split(",");
   return [...new Set([...(company.ownerEmails ?? []), ...fromEnv].map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
@@ -137,7 +148,7 @@ export function deliveryPlan(supplier: Supplier, channel: Channel, company: Comp
         : !configured
           ? "Email sending is switched off"
           : ownerOnly && !ownerEmails(company).includes(email)
-            ? "Not one of your addresses (test mode)"
+            ? "Not on your test-mode allowlist"
             : undefined;
   return {
     channel,
@@ -146,6 +157,7 @@ export function deliveryPlan(supplier: Supplier, channel: Channel, company: Comp
     from: process.env.ZEKE_FROM_EMAIL?.trim().replace(/^.*<([^>]+)>.*$/, "$1") || company.zekeEmail,
     live: !problem,
     note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined,
+    notAllowlisted: problem === "Not on your test-mode allowlist" || undefined,
   };
 }
 

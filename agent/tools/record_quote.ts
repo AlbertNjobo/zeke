@@ -129,7 +129,7 @@ export default defineTool({
         supplierId: input.supplierId,
       });
 
-      const waitingOn = r.supplierIds.filter((id) => !r.quotes.some((q) => q.supplierId === id)).map((id) => supplierById(state, id)?.name);
+      const waitingOn = [...new Set(r.rfqs.filter((q) => !q.failed).map((q) => q.supplierId))].filter((id) => !r.quotes.some((q) => q.supplierId === id)).map((id) => supplierById(state, id)?.name);
       if (lowConfidence) {
         appendAudit(state, { actor: "zeke", action: "Flagged quote", detail: `${supplier.name}: ${lowConfidence}`, restockId: input.restockId, supplierId: input.supplierId });
       }

@@ -22,13 +22,17 @@ export default defineTool({
     if (result.kind === "skipped") {
       return { restockId, sent: [], note: `Nothing sent: ${result.reason} The app usually sends quote requests itself when the buyer approves.` };
     }
+    const failed = result.sent.filter((x) => x.error);
     return {
       restockId,
-      status: "collecting",
-      sent: result.sent.map(({ supplier, channel, to, message }) => ({ supplier, channel, to, message })),
-      note: result.sent.every((x) => x.simulated)
-        ? "Every send was simulated (demo addresses or channel not connected). Replies arrive as [Inbound …] or [Call transcript …] messages."
-        : "Real messages went out where the channel is connected; the rest were simulated. Replies are filed on this thread automatically.",
+      status: result.sent.some((x) => !x.error) ? "collecting" : "approved",
+      sent: result.sent.filter((x) => !x.error).map(({ supplier, channel, to, message }) => ({ supplier, channel, to, message })),
+      failed: failed.map(({ supplier, channel, error }) => ({ supplier, channel, error })),
+      note: failed.length
+        ? `${failed.length} request${failed.length === 1 ? "" : "s"} failed and were NOT sent. Tell the buyer plainly which ones and why; the app shows them with a Retry button. Don't claim they went out.`
+        : result.sent.every((x) => x.simulated)
+          ? "Every send was simulated (demo addresses or channel not connected). Replies arrive as [Inbound …] or [Call transcript …] messages."
+          : "Real messages went out where the channel is connected; the rest were simulated. Replies are filed on this thread automatically.",
     };
   },
 });

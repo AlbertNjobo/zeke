@@ -1,6 +1,6 @@
 "use client";
 
-import { RiArrowRightLine, RiCheckLine, RiErrorWarningLine, RiLoader4Line } from "@remixicon/react";
+import { RiArrowRightLine, RiCheckLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
@@ -9,16 +9,22 @@ import {
   approveRestock,
   approveShortlist,
   compareNow,
+  deliverDemoReplies,
   holdPo,
   rejectShortlist,
   resolveBlock,
+  retryFailedRfqs,
+  dropFailedRfqs,
   sendApprovedPo,
   skipRestock,
   stopDiscovery,
 } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
+import { FailedSends } from "@/components/zeke/failed-sends";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { PoBlockers } from "@/components/zeke/po-blockers";
+import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import type { OwnedStep, PurchaseView } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
@@ -98,7 +104,7 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
           Zeke · {view.agent} agent
         </span>
         <span className="ms-auto font-mono text-caption-2-medium text-text-secondary">{view.recordId}</span>
-        <ReviewBadge tone={view.statusChip.tone === "error" ? "attention" : view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
+        <ReviewBadge tone={view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
       </header>
 
       <div className="flex flex-col gap-3 px-4 py-3.5">
@@ -159,48 +165,19 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
         ) : null}
 
         {d?.kind === "shortlist" ? (
-          <div className="flex flex-col gap-3">
-            <ul className="flex flex-col divide-y divide-separator-border rounded-lg border border-border-button-default">
-              {d.rows.map((row) => {
-                const Icon = channelIcon[row.channel];
-                return (
-                  <li key={row.supplierId} className="flex flex-col gap-0.5 px-3 py-2">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-body-2-medium text-text-primary">{row.name}</span>
-                      {row.isNew ? <ReviewBadge>New</ReviewBadge> : null}
-                      {row.fit === "general" ? <ReviewBadge tone="neutral">May not stock it</ReviewBadge> : null}
-                      <span className="ms-auto inline-flex items-center gap-1 text-caption-1-regular text-text-secondary">
-                        <Icon className="size-3.5" aria-hidden />
-                        {channelLabel[row.channel]}
-                      </span>
-                    </span>
-                    <span className="truncate text-caption-1-regular text-text-secondary">
-                      To <bdi dir="ltr" className="font-mono">{row.to || "no address on file"}</bdi>
-                      {row.note ? ` · ${row.note}` : " · real send"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="text-caption-1-regular text-text-secondary">
-              Zeke asks only these {d.rows.length}, with the wording on the purchase page.{" "}
-              {d.allSimulated ? "Every send here is simulated." : ""}
-              {d.searching ? " Approving closes the search first, so nobody else is added or contacted." : ""}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="small" disabled={pending} onClick={() => run(() => approveShortlist(view.id), "Approved. Quote requests are going out.")}>
-                {d.searching ? "Stop searching and send" : `Approve & send to ${d.rows.length}`}
-              </Button>
-              {d.searching ? (
-                <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(view.id), "Search stopped.")}>
-                  Stop searching
-                </Button>
-              ) : null}
-              <Button size="small" variant="ghost" disabled={pending} onClick={() => run(() => rejectShortlist(view.id), "Rejected. Nobody was contacted.")}>
-                Reject
-              </Button>
-            </div>
-          </div>
+          <ShortlistPicker
+            compact
+            rows={d.rows}
+            searching={d.searching}
+            pending={pending}
+            onApprove={(ids) => run(() => approveShortlist(view.id, ids), `Approved. Sending to ${ids.length}.`)}
+            onStopSearch={() => run(() => stopDiscovery(view.id), "Search stopped.")}
+            onReject={() => run(() => rejectShortlist(view.id), "Rejected. Nobody was contacted.")}
+          />
+        ) : null}
+
+        {d?.kind === "retry" ? (
+          <FailedSends compact failed={d.failed} sentCount={d.sentCount} pending={pending} onRetry={() => run(() => retryFailedRfqs(view.id), "Sent.")} onDrop={() => run(() => dropFailedRfqs(view.id), "Carrying on with the others.")} />
         ) : null}
 
         {d?.kind === "po" ? (
@@ -215,12 +192,7 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
               {d.note ? `. ${d.note}.` : "."}
               {d.held ? " Held, not sent." : ""}
             </p>
-            {d.blockers.length ? (
-              <p role="alert" className="flex items-start gap-1.5 text-caption-1-regular text-text-error-primary">
-                <RiErrorWarningLine className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                Can&apos;t send yet: {d.blockers.join(" ")}
-              </p>
-            ) : null}
+            <PoBlockers blockers={d.blockers} />
             <div className="flex flex-wrap gap-2">
               <Button size="small" disabled={pending || d.blockers.length > 0} onClick={() => run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}>
                 Approve and send
@@ -273,10 +245,12 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
               {view.rfqs.map((q) => {
                 const Icon = channelIcon[q.channel];
                 return (
-                  <li key={`${q.supplier}-${q.channel}`} className="flex items-center gap-1.5">
+                  <li key={`${q.supplierId}-${q.channel}`} className="flex items-center gap-1.5">
                     <Icon className="size-3.5 shrink-0" aria-hidden />
                     <span className="text-text-primary">{q.supplier}</span>
-                    <span>· {q.simulated ? `simulated${q.reason ? ` (${q.reason})` : ""}` : "sent"}</span>
+                    <span className={q.failed ? "text-text-error-primary" : undefined}>
+                      · {q.failed ? "failed, not sent" : q.simulated ? `simulated${q.reason ? ` (${q.reason})` : ""}` : "sent"}
+                    </span>
                   </li>
                 );
               })}
@@ -288,6 +262,23 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
                 </Button>
               </div>
             ) : null}
+          </div>
+        ) : null}
+
+        {view.demoReplies ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border-button-default px-3 py-2">
+            <Button
+              size="small"
+              variant="secondary"
+              leadingIcon={RiInboxArchiveLine}
+              disabled={pending || !view.demoReplies.available}
+              onClick={() => run(() => deliverDemoReplies(view.id), "Demo replies delivered.")}
+            >
+              Deliver demo replies
+            </Button>
+            <span className="flex-1 text-caption-1-regular text-text-tertiary">
+              {view.demoReplies.available ? "Test mode: stands in for supplier replies." : view.demoReplies.reason}
+            </span>
           </div>
         ) : null}
 

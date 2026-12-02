@@ -4,11 +4,11 @@ import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
 import {
-  allPendingDecisions,
   appMood,
   characterExpression,
   formatMoney,
   isLow,
+  purchaseCounts,
   type ZekeMood,
 } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -25,7 +25,8 @@ interface AppShellProps {
 /** Collapsible Orchestra-style sidebar plus main canvas. */
 export async function AppShell({ children, zekeState, live = true, className }: AppShellProps) {
   const state = await getState();
-  const needsYouCount = allPendingDecisions(state).length;
+  // One source for every count of purchases: the same function the Overview and Purchases headers read.
+  const needsYouCount = purchaseCounts(state).needsYou;
   // Candidates found by research are reviewed on a purchase's shortlist, so only suppliers nobody
   // has put in front of the buyer yet count here.
   const onOpenShortlist = new Set(
@@ -35,7 +36,7 @@ export async function AppShell({ children, zekeState, live = true, className }: 
   const lowStockCount = state.items.filter((i) => i.tracked !== false && isLow(i)).length;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background-full text-text-primary md:flex-row">
+    <div className="flex min-h-dvh flex-col bg-background-full text-text-primary lg:flex-row">
       <AppRail
         zekeState={zekeState ?? appMood(state)}
         expression={characterExpression(state)}
@@ -45,7 +46,7 @@ export async function AppShell({ children, zekeState, live = true, className }: 
         companyName={state.company.name}
         orderLimitLabel={`AED ${formatMoney(state.company.orderLimit)} cap`}
       />
-      <main id="main" className={cx("@container flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0", className)}>
+      <main id="main" className={cx("@container flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0", className)}>
         {children}
       </main>
       {live ? <LiveRefresh /> : null}

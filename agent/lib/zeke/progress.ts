@@ -1,4 +1,4 @@
-import { formatMoney, openQuestions, supplierById } from "./logic";
+import { failedRfqs, failureText, formatMoney, openQuestions, quoteCounts, supplierById } from "./logic";
 import type { Restock, ZekeState } from "./types";
 
 /**
@@ -32,9 +32,11 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   const steps: ProgressStep[] = [];
   const isRequest = r.origin === "request";
   const shortlist = r.shortlist;
-  const asked = r.rfqs.length;
-  const quoted = r.quotes.length;
-  const pastShortlist = asked > 0 || ["collecting", "po-review", "blocked", "sent"].includes(r.status);
+  const counts = quoteCounts(r);
+  const asked = counts.expected;
+  const quoted = counts.received;
+  const failed = failedRfqs(r);
+  const pastShortlist = r.rfqs.length > 0 || ["collecting", "po-review", "blocked", "sent"].includes(r.status);
 
   if (isRequest) {
     steps.push(
@@ -113,17 +115,26 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
 
   const readyToAsk = isRequest ? shortlist?.status === "approved" || pastShortlist : r.status !== "proposed";
   const expected = r.supplierIds.length;
+  const nameOf = (id: string) => supplierById(state, id)?.name ?? id;
   steps.push(
-    asked > 0
+    failed.length
       ? {
+          // Never "done" while a request didn't leave: the owner sees who and why, and retries.
           id: "rfqs",
-          label: "Quote requests sent",
-          state: "done",
-          detail: r.rfqs.map((q) => supplierById(state, q.supplierId)?.name ?? q.supplierId).join(", "),
+          label: asked ? `${failed.length} of ${asked + failed.length} quote requests failed` : "Quote requests failed",
+          state: "blocked",
+          detail: `Not sent to ${failed.map((q) => nameOf(q.supplierId)).join(", ")}. ${failureText(failed[0])}`,
         }
-      : readyToAsk && r.status === "approved"
-        ? { id: "rfqs", label: "Sending quote requests", state: "active", detail: `To ${expected} supplier${expected === 1 ? "" : "s"}` }
-        : { id: "rfqs", label: "Send quote requests", state: "todo" },
+      : asked > 0
+        ? {
+            id: "rfqs",
+            label: "Quote requests sent",
+            state: "done",
+            detail: r.rfqs.map((q) => nameOf(q.supplierId)).join(", "),
+          }
+        : readyToAsk && r.status === "approved"
+          ? { id: "rfqs", label: "Sending quote requests", state: "active", detail: `To ${expected} supplier${expected === 1 ? "" : "s"}` }
+          : { id: "rfqs", label: "Send quote requests", state: "todo" },
   );
 
   // A closed purchase has nothing left to answer, even if a question was never picked up.

@@ -1,7 +1,6 @@
 import { appendAudit } from "./audit";
 import { formatMoney, nowIso, poTotals, restockById, supplierById } from "./logic";
-import { sendFromZeke, type OutboundResult } from "./outbound";
-import { poBlockers } from "./placeholders";
+import { poBlockers, senderAddress, sendFromZeke, type OutboundResult } from "./outbound";
 import { readState, updateState } from "./store";
 import type { Restock, ZekeState } from "./types";
 
@@ -18,7 +17,7 @@ export function poDenial(state: ZekeState, r: Restock | undefined): string | und
   if (r.po.status === "sent") return "This PO was already sent.";
   if (r.po.status !== "approved") return "The buyer hasn't approved this PO.";
   if (poTotals(r.po, state.company.vatRate).total > state.company.orderLimit) return "This PO is over the spend limit and can't be sent.";
-  const blockers = poBlockers(state.company, r.po);
+  const blockers = poBlockers(state.company, r.po, senderAddress(state.company));
   if (blockers.length) return `The PO still has missing details: ${blockers.join(" ")}`;
   if (!supplierById(state, r.po.supplierId)) return "The supplier on this PO no longer exists.";
   return undefined;

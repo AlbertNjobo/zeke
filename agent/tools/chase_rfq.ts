@@ -19,14 +19,14 @@ export default defineTool({
     const state = await readState();
     const r = restockById(state, restockId);
     if (!r) throw new Error(`No restock "${restockId}".`);
-    if (r.rfqs.length === 0) throw new Error("No RFQs have been sent on this restock yet.");
+    if (!r.rfqs.some((q) => !q.failed)) throw new Error("No RFQs have gone out on this restock yet (any that failed need a retry, not a chase).");
     const item = itemById(state, r.itemId);
-    const targets = supplierIds ?? r.rfqs.map((q) => q.supplierId);
+    const targets = supplierIds ?? r.rfqs.filter((q) => !q.failed).map((q) => q.supplierId);
     const sent: Array<{ supplierId: string; supplier: string; channel: "email" | "whatsapp" | "phone"; at: string; note: string; simulated: boolean }> = [];
     const skipped: Array<{ supplierId: string; reason: string }> = [];
 
     for (const supplierId of targets) {
-      const rfq = r.rfqs.find((q) => q.supplierId === supplierId);
+      const rfq = r.rfqs.find((q) => q.supplierId === supplierId && !q.failed);
       const supplier = supplierById(state, supplierId);
       if (!rfq || !supplier) {
         skipped.push({ supplierId, reason: "Not asked on this restock." });
