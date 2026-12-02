@@ -44,7 +44,8 @@ const previewOf = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 16
 
 function actionsFor(state: ZekeState, restockId: string): EmailAction[] {
   const r = state.restocks.find((restock) => restock.id === restockId);
-  if (!r) return [];
+  // A sent or dropped purchase asks nothing more of the owner (same rule as pendingDecisions).
+  if (!r || r.status === "sent" || r.status === "skipped") return [];
   const href = `/conversations/${r.id}`;
   const actions: EmailAction[] = [];
   if (r.status === "proposed") actions.push({ label: "Approve purchase", detail: `Ask suppliers for ${r.quantity} units`, href, attention: true });

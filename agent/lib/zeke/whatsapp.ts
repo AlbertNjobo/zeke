@@ -133,3 +133,26 @@ export async function downloadWhatsappMedia(mediaId: string): Promise<{ bytes: U
   if (!file.ok) return undefined;
   return { bytes: new Uint8Array(await file.arrayBuffer()), mimeType: mime_type };
 }
+
+let displayNumberCache: { value?: string; at: number } | undefined;
+
+/**
+ * The number Meta registered for Zeke (what suppliers see in WhatsApp), read from the Cloud API and
+ * cached for an hour. Undefined when WhatsApp isn't connected or the lookup fails.
+ */
+export async function whatsappDisplayNumber(): Promise<string | undefined> {
+  // Needs only the credentials, not the send switch: the number is Zeke's whether or not sending is on.
+  if (!process.env.WHATSAPP_ACCESS_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) return undefined;
+  if (displayNumberCache && Date.now() - displayNumberCache.at < 60 * 60 * 1000) return displayNumberCache.value;
+  try {
+    const response = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number`, {
+      headers: { authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}` },
+      signal: AbortSignal.timeout(3_000),
+    });
+    const json = (await response.json().catch(() => ({}))) as { display_phone_number?: string };
+    displayNumberCache = { value: response.ok ? json.display_phone_number : undefined, at: Date.now() };
+  } catch {
+    displayNumberCache = { value: undefined, at: Date.now() };
+  }
+  return displayNumberCache.value;
+}

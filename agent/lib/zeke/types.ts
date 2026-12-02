@@ -17,6 +17,12 @@ export interface Company {
   deliveryAddress: string;
   /** How many reminders Zeke may send one supplier on an open RFQ. */
   maxChases: number;
+  /** The owner's own addresses. Real email only ever goes to these unless emailMode is "everyone". */
+  ownerEmails?: string[];
+  /** "owner-only" (default): every other recipient is simulated, so testing never reaches a real business. */
+  emailMode?: "owner-only" | "everyone";
+  /** What Zeke's agents may do on their own (Settings → Agents). Missing keys use the defaults. */
+  agents?: { stockWatch?: boolean; discoverByDefault?: boolean; autoAward?: boolean };
 }
 
 export interface StockItem {
@@ -244,6 +250,8 @@ export interface RfqRecord {
   channel: Channel;
   sentAt: string;
   simulated: boolean;
+  /** Why it didn't really go out, e.g. "no email on file". */
+  simulatedReason?: string;
   /** Exact outbound copy, kept so the mail thread can show what was sent. */
   message?: string;
 }
@@ -302,6 +310,8 @@ export interface Restock {
   /** Cheapest quote that met every must-have, computed by compare_quotes. */
   recommendation?: QuoteComparison;
   shortlist?: Shortlist;
+  /** Set while the PO is being sent, so the app and the agent never both send it. */
+  poClaimAt?: string;
   /** Set while quote requests are being sent, so the app and the agent never both send. */
   rfqClaimAt?: string;
   /** Background search for new suppliers. Runs beside the shortlist; never blocks the buyer. */
@@ -334,6 +344,11 @@ export interface ZekeState {
   whatsappSent?: Record<string, { at: string; providerMessageId?: string }>;
   /** SMS digests already sent through Twilio, so a retried tool call cannot text twice. */
   smsSent?: Record<string, { at: string; providerMessageId?: string }>;
+  /**
+   * Messages for Zeke that couldn't be delivered (agent down or redeploying). Kept, not lost: they are
+   * delivered, oldest first, the next time the app reaches Zeke.
+   */
+  agentOutbox?: { restockId: string | null; message: string; at: string; attempts: number }[];
   /** Per email-thread state, keyed by restock id + supplier id. */
   emailThreads?: Record<string, { resolvedAt?: string }>;
 }

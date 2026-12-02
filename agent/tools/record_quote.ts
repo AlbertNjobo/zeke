@@ -1,6 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { appendAudit } from "../lib/zeke/audit";
+import { agentSettings } from "../lib/zeke/agents";
 import { autoAward } from "../lib/zeke/award";
 import { nowIso, restockById, supplierById } from "../lib/zeke/logic";
 import { updateState } from "../lib/zeke/store";
@@ -133,7 +134,8 @@ export default defineTool({
         appendAudit(state, { actor: "zeke", action: "Flagged quote", detail: `${supplier.name}: ${lowConfidence}`, restockId: input.restockId, supplierId: input.supplierId });
       }
       // The last quote in: compare and draft right here, so the buyer isn't waiting on another turn.
-      const award = autoAward(state, r);
+      // Award & PO agent: decide now only if the buyer lets it (Settings → Agents).
+      const award = agentSettings(state.company).autoAward ? autoAward(state, r) : ({ kind: "waiting", reason: "Auto-award is off." } as const);
       const awardNote =
         award.kind === "drafted"
           ? `All quotes are in. The app compared them and drafted ${award.poNumber} for ${award.supplier}. Tell the buyer it's ready to review; don't call compare_quotes or draft_po.`

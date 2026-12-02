@@ -5,13 +5,15 @@ import type { Channel, Company, Supplier } from "./types";
 
 export { findPlaceholders, poBlockers };
 import { sendSms, twilioConfigured } from "./sms";
-import { isRealNumber, sendWhatsapp, whatsappConfigured } from "./whatsapp";
+import { isRealNumber, sendWhatsapp, whatsappConfigured, whatsappDisplayNumber } from "./whatsapp";
 
 export interface OutboundResult {
   channel: Channel;
   to: string;
   message: string;
   simulated: boolean;
+  /** Why it was simulated, when it was. */
+  simulatedReason?: string;
   providerMessageId?: string;
 }
 
@@ -41,42 +43,127 @@ export interface DeliveryPlan {
   note?: string;
 }
 
+/** Whether real email can leave at all (provider keys and the switch), before any per-recipient rule. */
+export function emailConfigured() {
+  return process.env.ZEKE_EMAIL_ENABLED === "1" && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.ZEKE_FROM_EMAIL);
+}
+
+/** Live or off for each channel, with the sender, for Settings → Channels. */
+export function channelStatus(company: Company) {
+  return [
+    { channel: "email" as const, live: emailConfigured(), from: emailConfigured() ? process.env.ZEKE_FROM_EMAIL! : company.zekeEmail },
+    { channel: "whatsapp" as const, live: whatsappConfigured(), from: company.zekeWhatsapp },
+    { channel: "phone" as const, live: twilioConfigured(), from: process.env.TWILIO_FROM_NUMBER ?? "Not set" },
+  ];
+}
+
+export interface ZekeIdentity {
+  channel: Channel;
+  /** What suppliers see Zeke as on this channel: an address or a number. */
+  address: string;
+  live: boolean;
+  note: string;
+}
+
+/**
+ * Zeke's own contact details, the ones it sends from and suppliers reply to. Taken from the same
+ * settings the senders use, so what's shown is what's used. WhatsApp shows ZEKE_WHATSAPP_NUMBER when
+ * set, else the number Meta registered (looked up), else the profile's number.
+ */
+export async function zekeIdentity(company: Company): Promise<ZekeIdentity[]> {
+  // Show the real configured identity whether or not sending is switched on: "which address" and
+  // "is it live" are separate questions. Profile values are only the fallback when nothing is set.
+  const fromEnv = process.env.ZEKE_FROM_EMAIL?.trim();
+  const email = fromEnv ? fromEnv.replace(/^.*<([^>]+)>.*$/, "$1") : company.zekeEmail;
+  // No demo fallback for WhatsApp: a made-up number here would look like Zeke's real one.
+  const whatsapp = process.env.ZEKE_WHATSAPP_NUMBER || (await whatsappDisplayNumber()) || "";
+  const phone = process.env.TWILIO_FROM_NUMBER?.trim() || "";
+  const off = (what: string, configured: boolean) =>
+    configured ? `${what} is switched off on this server, so it's simulated` : `${what} isn't connected on this server, so it's simulated`;
+  return [
+    {
+      channel: "email",
+      address: email,
+      live: emailConfigured(),
+      note: emailConfigured() ? "Sends quote requests and POs; replies come back here" : off("Email", Boolean(fromEnv)),
+    },
+    {
+      channel: "whatsapp",
+      address: whatsapp || "Not set up on this server",
+      live: whatsappConfigured(),
+      note: whatsappConfigured() ? "Messages suppliers on WhatsApp" : off("WhatsApp", Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID)),
+    },
+    {
+      channel: "phone",
+      address: phone || "Not set up on this server",
+      live: twilioConfigured(),
+      note: twilioConfigured() ? "Texts suppliers; they can text or call back" : off("Phone", Boolean(phone)),
+    },
+  ];
+}
+
+/** The owner's own addresses: Settings plus ZEKE_OWNER_EMAILS, lower-cased. */
+export function ownerEmails(company: Company): string[] {
+  const fromEnv = (process.env.ZEKE_OWNER_EMAILS ?? "").split(",");
+  return [...new Set([...(company.ownerEmails ?? []), ...fromEnv].map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
+}
+
+/** Why a number can't be used, in plain words, or undefined when it can. */
+function phoneProblem(phone: string, channelOn: boolean, channelName: string): string | undefined {
+  if (!phone || phone === "not provided") return "No phone number on file";
+  if (!isRealNumber(phone)) return "Not a real phone number";
+  if (!channelOn) return `${channelName} sending is switched off`;
+  return undefined;
+}
+
 /** Exactly what sendFromZeke will do for this supplier and channel, without doing it. */
 export function deliveryPlan(supplier: Supplier, channel: Channel, company: Company): DeliveryPlan {
   if (channel === "whatsapp") {
-    const live = whatsappConfigured() && isRealNumber(supplier.phone);
-    return { channel, to: supplier.phone, from: `WhatsApp ${company.zekeWhatsapp}`, live, note: live ? undefined : "Demo: simulated, not sent" };
+    const problem = phoneProblem(supplier.phone, whatsappConfigured(), "WhatsApp");
+    return { channel, to: supplier.phone, from: `WhatsApp ${company.zekeWhatsapp}`, live: !problem, note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined };
   }
   if (channel === "phone") {
-    const live = twilioConfigured() && isRealNumber(supplier.phone);
-    return { channel, to: supplier.phone, from: "Zeke's phone line", live, note: live ? undefined : "Demo: simulated, not sent" };
+    const problem = phoneProblem(supplier.phone, twilioConfigured(), "Phone");
+    return { channel, to: supplier.phone, from: "Zeke's phone line", live: !problem, note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined };
   }
-  const configured =
-    process.env.ZEKE_EMAIL_ENABLED === "1" && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.ZEKE_FROM_EMAIL);
-  const demoAddress = isPlaceholderAddress(supplier.email);
+  const configured = emailConfigured();
+  const email = supplier.email.trim().toLowerCase();
+  const ownerOnly = (company.emailMode ?? "owner-only") === "owner-only";
+  const problem =
+    !email || email === "not provided"
+      ? "No email on file"
+      : isPlaceholderAddress(supplier.email)
+        ? "Demo address"
+        : !configured
+          ? "Email sending is switched off"
+          : ownerOnly && !ownerEmails(company).includes(email)
+            ? "Not one of your addresses (test mode)"
+            : undefined;
   return {
     channel,
     to: supplier.email,
-    from: configured ? process.env.ZEKE_FROM_EMAIL! : company.zekeEmail,
-    live: configured && !demoAddress,
-    note: configured && !demoAddress ? undefined : demoAddress ? "Demo address: simulated, not sent" : "Demo: simulated, not sent",
+    // Zeke's real sender whenever it's configured, even with sending off; the profile only as a fallback.
+    from: process.env.ZEKE_FROM_EMAIL?.trim().replace(/^.*<([^>]+)>.*$/, "$1") || company.zekeEmail,
+    live: !problem,
+    note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined,
   };
 }
 
 export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, company: Company): Promise<OutboundResult> {
   const leftovers = findPlaceholders(message);
   if (leftovers.length) throw new Error(`The message still has placeholder text (${leftovers.join(", ")}). Fix the copy before sending.`);
+  const plan = deliveryPlan(supplier, channel, company);
+  const why = plan.note?.replace(/^Simulated: /, "");
   if (channel === "whatsapp") {
     const result = await sendWhatsapp(supplier, message, { companyName: company.name });
-    return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
+    return { channel, to: result.to, message, simulated: result.simulated, simulatedReason: result.simulated ? why : undefined, providerMessageId: result.providerMessageId };
   }
   if (channel === "phone") {
     const result = await sendSms(supplier, message);
-    return { channel, to: result.to, message, simulated: result.simulated, providerMessageId: result.providerMessageId };
+    return { channel, to: result.to, message, simulated: result.simulated, simulatedReason: result.simulated ? why : undefined, providerMessageId: result.providerMessageId };
   }
-  const plan = deliveryPlan(supplier, channel, company);
   const to = plan.to;
-  if (!plan.live) return { channel, to, message, simulated: true };
+  if (!plan.live) return { channel, to, message, simulated: true, simulatedReason: why };
 
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);

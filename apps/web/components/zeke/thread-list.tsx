@@ -43,7 +43,7 @@ export function ThreadList({ threads }: { threads: Thread[] }) {
               className={cx(
                 "flex h-9 items-center gap-2 rounded-full px-3.5 text-body-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                 on
-                  ? "bg-text-primary text-text-white"
+                  ? "bg-text-primary text-background-primary-default"
                   : "border border-border-button-default bg-background-primary-default text-text-primary hover:border-border-button-hover",
               )}
             >

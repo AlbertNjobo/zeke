@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppRail } from "@/components/zeke/app-rail";
+import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
 import {
@@ -44,7 +45,7 @@ export async function AppShell({ children, zekeState, live = true, className }: 
         companyName={state.company.name}
         orderLimitLabel={`AED ${formatMoney(state.company.orderLimit)} cap`}
       />
-      <main id="main" className={cx("flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0", className)}>
+      <main id="main" className={cx("@container flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0", className)}>
         {children}
       </main>
       {live ? <LiveRefresh /> : null}
@@ -61,7 +62,10 @@ export function PageHeader({ children, actions }: PageHeaderProps) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-separator-border/70 px-5 py-4 md:px-8">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 text-body-medium">{children}</div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {actions}
+        <AskZekeButton />
+      </div>
     </header>
   );
 }

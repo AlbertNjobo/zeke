@@ -91,11 +91,11 @@ function recordSent(s: ZekeState, r: Restock, sent: Array<{ supplierId: string }
   const at = nowIso();
   r.status = "collecting";
   for (const x of sent) {
-    r.rfqs.push({ supplierId: x.supplierId, channel: x.channel, sentAt: at, simulated: x.simulated, message: x.message });
+    r.rfqs.push({ supplierId: x.supplierId, channel: x.channel, sentAt: at, simulated: x.simulated, simulatedReason: x.simulatedReason, message: x.message });
     supplierById(s, x.supplierId)?.history.unshift({
       channel: x.channel,
       title: `Zeke asked for a quote on ${r.quantity} ${name}`,
-      meta: `${x.channel === "phone" ? "Call" : x.channel === "email" ? "Email" : "WhatsApp"} · ${x.simulated ? "simulated, nothing left the machine" : "sent from Zeke"}`,
+      meta: `${x.channel === "phone" ? "Call" : x.channel === "email" ? "Email" : "WhatsApp"} · ${x.simulated ? `simulated (${x.simulatedReason ?? "not sent"})` : "sent from Zeke"}`,
       at,
     });
   }

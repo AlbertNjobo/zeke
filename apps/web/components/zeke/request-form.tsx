@@ -21,6 +21,8 @@ interface Props {
   initial?: Partial<PurchaseSpec>;
   currency: string;
   onSaved?: () => void;
+  /** Settings → Agents: whether new requests search beyond approved suppliers by default. */
+  discoverByDefault?: boolean;
 }
 
 type FieldErrors = Partial<Record<"need" | "quantity" | "unit" | "spec" | "deliveryCity" | "deliverBy", string>>;
@@ -40,7 +42,7 @@ function toCalendarDate(value?: string): CalendarDate | null {
  * The structured path into a purchase: what, how many, where, by when, and any must-haves.
  * Saving creates a proposal the buyer still confirms; nothing goes to a supplier from this form.
  */
-export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
+export function RequestForm({ restockId, initial, currency, onSaved, discoverByDefault }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
@@ -53,7 +55,7 @@ export function RequestForm({ restockId, initial, currency, onSaved }: Props) {
   const [deliverBy, setDeliverBy] = useState<CalendarDate | null>(toCalendarDate(initial?.deliverBy));
   const [budget, setBudget] = useState(initial?.budget ? String(initial.budget) : "");
   const [mustHaves, setMustHaves] = useState((initial?.mustHaves ?? []).join("\n"));
-  const [includeNew, setIncludeNew] = useState(initial?.includeNewSuppliers ?? true);
+  const [includeNew, setIncludeNew] = useState(initial?.includeNewSuppliers ?? discoverByDefault ?? true);
 
   function clearField(key: keyof FieldErrors) {
     if (fieldErrors[key]) setFieldErrors((prev) => ({ ...prev, [key]: undefined }));

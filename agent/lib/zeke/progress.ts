@@ -17,6 +17,12 @@ export interface ProgressStep {
 
 /** After this long, a running search says so and offers to carry on without it. */
 export const DISCOVERY_SLOW_MS = 90_000;
+/** After this long with no result the search is treated as stalled: Zeke likely stopped, so offer a retry. */
+export const DISCOVERY_STALE_MS = 10 * 60_000;
+
+export function discoveryIsStale(r: Restock, now = Date.now()) {
+  return r.discovery?.status === "running" && now - Date.parse(r.discovery.startedAt) > DISCOVERY_STALE_MS;
+}
 
 export function discoveryIsSlow(r: Restock, now = Date.now()) {
   return r.discovery?.status === "running" && now - Date.parse(r.discovery.startedAt) > DISCOVERY_SLOW_MS;
@@ -61,7 +67,14 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
       const d = r.discovery;
       const slow = discoveryIsSlow(r, now);
       steps.push(
-        d.status === "running"
+        d.status === "running" && discoveryIsStale(r, now)
+          ? {
+              id: "discover",
+              label: "Supplier search stalled",
+              state: "blocked",
+              detail: "Zeke hasn't reported back. Search again, or go ahead with who's on the list.",
+            }
+          : d.status === "running"
           ? {
               id: "discover",
               label: "Searching for new suppliers",
@@ -113,7 +126,8 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
         : { id: "rfqs", label: "Send quote requests", state: "todo" },
   );
 
-  const questions = openQuestions(r).length;
+  // A closed purchase has nothing left to answer, even if a question was never picked up.
+  const questions = r.status === "sent" ? 0 : openQuestions(r).length;
   const allIn = asked > 0 && quoted >= asked;
   steps.push(
     questions > 0

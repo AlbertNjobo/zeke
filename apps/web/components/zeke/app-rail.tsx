@@ -2,15 +2,12 @@
 
 import {
   RiAddLine,
-  RiArchiveLine,
   RiBox3Line,
   RiChat3Line,
-  RiHistoryLine,
   RiHome5Line,
   RiInboxLine,
   RiMenuLine,
-  RiMicLine,
-  RiPaletteLine,
+  RiSettings3Line,
   RiShieldCheckLine,
   RiSideBarLine,
   RiTeamLine,
@@ -22,6 +19,7 @@ import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { ZekeFace } from "@/components/zeke/zeke-face";
+import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -39,12 +37,17 @@ const PRIMARY_NAV = [
   { href: "/inbox", label: "Inbox", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
 ] as const;
 
-/** Everything else, kept out of the way: under "More" on desktop, in the menu on phones. */
+/**
+ * Omnea-style: the rail holds only where the owner works. Business profile, channels, audit log and
+ * appearance live behind the Settings gear; chat history and voice live in the Zeke panel.
+ */
 const WORKSPACE_NAV = [
-  { href: "/audit", label: "Audit log", icon: RiHistoryLine, match: (p: string) => p.startsWith("/audit") },
-  { href: "/talk", label: "Voice", icon: RiMicLine, match: (p: string) => p.startsWith("/talk") },
-  { href: "/archive", label: "Chat archive", icon: RiArchiveLine, match: (p: string) => p.startsWith("/archive") },
-  { href: "/screen", label: "Appearance", icon: RiPaletteLine, match: (p: string) => p.startsWith("/screen") },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: RiSettings3Line,
+    match: (p: string) => p.startsWith("/settings") || p.startsWith("/audit") || p.startsWith("/screen"),
+  },
 ] as const;
 
 export interface AppRailProps {
@@ -95,6 +98,7 @@ export function AppRail({
           <span className="text-body-semibold text-text-primary" translate="no">Zeke</span>
         </Link>
         <div className="flex items-center gap-1.5">
+          <AskZekeButton compact className="size-9 justify-center px-0" />
           <Link
             href="/requests/new"
             aria-label="New purchase request"
@@ -111,7 +115,7 @@ export function AppRail({
                   <DrawerBody className="flex flex-col gap-5">
                     <MenuList items={PRIMARY_NAV} pathname={pathname} countFor={countFor} onNavigate={close} />
                     <div className="flex flex-col gap-1 border-t border-separator-border pt-4">
-                      <span className="px-2.5 pb-1 text-caption-1-medium text-text-tertiary">More</span>
+                      <span className="sr-only">Settings</span>
                       <MenuList items={WORKSPACE_NAV} pathname={pathname} countFor={() => 0} onNavigate={close} />
                     </div>
                     <div className="border-t border-separator-border pt-4">
@@ -250,9 +254,9 @@ export function AppRail({
           </ul>
 
           <div className="flex flex-col gap-1 border-t border-separator-border pt-4">
-            {!collapsed ? (
-              <span className="px-2.5 pb-1 text-caption-1-medium text-text-tertiary">More</span>
-            ) : null}
+            <div className={cx("pb-1", collapsed ? "flex justify-center" : "px-0.5")}>
+              <AskZekeButton compact={collapsed} className={collapsed ? "size-9 justify-center px-0" : "w-full justify-start"} />
+            </div>
             <ul className="flex flex-col gap-0.5">
               {WORKSPACE_NAV.map(({ href, label, icon: Icon, match }) => {
                 const active = match(pathname);
@@ -284,12 +288,13 @@ export function AppRail({
           <div className={cx("flex", collapsed && "justify-center")}>
             <ThemeToggle collapsed={collapsed} />
           </div>
-          <div
+          <Link
+            href="/settings"
             className={cx(
-              "flex items-center gap-2.5 rounded-xl bg-background-primary-default/70 px-2.5 py-2",
+              "flex items-center gap-2.5 rounded-xl bg-background-primary-default/70 px-2.5 py-2 outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring",
               collapsed && "justify-center px-0",
             )}
-            title={collapsed ? `${companyName} · ${orderLimitLabel}` : undefined}
+            title={collapsed ? `${companyName} · ${orderLimitLabel}` : "Business profile"}
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-100 text-accent-700">
               <RiShieldCheckLine className="size-4" aria-hidden />
@@ -302,7 +307,7 @@ export function AppRail({
                 </span>
               </div>
             ) : null}
-          </div>
+          </Link>
         </div>
       </div>
     </aside>

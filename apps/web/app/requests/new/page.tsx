@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/zeke/app-shell";
+import { agentSettings } from "@zeke/agents";
 import { RequestForm } from "@/components/zeke/request-form";
 import { getState } from "@/lib/zeke/server";
 
@@ -18,7 +19,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           </p>
         </div>
         <section className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
-          <RequestForm currency={company.currency} initial={need ? { need: need.slice(0, 120) } : undefined} />
+          <RequestForm currency={company.currency} initial={need ? { need: need.slice(0, 120) } : undefined} discoverByDefault={agentSettings(company).discoverByDefault} />
         </section>
       </div>
     </AppShell>

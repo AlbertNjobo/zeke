@@ -32,7 +32,10 @@ export function EmailList({
   selectedKey,
   query,
   channelFilter,
+  purchases = {},
 }: {
+  /** Purchase name and stage per restock id: threads are grouped under the purchase they're about. */
+  purchases?: Record<string, { title: string; stage: string; needsYou: boolean }>;
   threads: EmailThreadView[];
   selectedKey?: string;
   query: string;
@@ -53,6 +56,11 @@ export function EmailList({
     if (filter === "sent") return thread.messages.some((m) => m.direction === "out" && m.kind !== "quote");
     return true;
   });
+
+  // One section per purchase, ordered by its most recent thread (Merlin and Omnea organise by request).
+  const order: string[] = [];
+  for (const t of shown) if (!order.includes(t.restockId)) order.push(t.restockId);
+  const grouped = [...shown].sort((a, b) => order.indexOf(a.restockId) - order.indexOf(b.restockId));
 
   function hrefWith(params: { t?: string; c?: ChannelFilter }) {
     const search = new URLSearchParams();
@@ -146,7 +154,7 @@ export function EmailList({
                 className={cx(
                   "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-caption-1-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                   on
-                    ? "bg-text-primary text-text-white"
+                    ? "bg-text-primary text-background-primary-default"
                     : "bg-background-secondary-default text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -160,14 +168,24 @@ export function EmailList({
 
       <div className="relative min-h-0 flex-1">
         <ul onScroll={fade.onScroll} className="h-full overflow-y-auto">
-          {shown.map((thread, i) => {
+          {grouped.map((thread, i) => {
             const selected = thread.key === selectedKey;
+            const header = i === 0 || grouped[i - 1].restockId !== thread.restockId ? purchases[thread.restockId] : undefined;
             const PrimaryIcon = channelIcon[thread.primaryChannel];
             return (
               <li
                 key={thread.key}
                 className={cx(i > 0 && "border-t border-separator-border", selected && "bg-background-secondary-default")}
               >
+                {header ? (
+                  <Link
+                    href={`/conversations/${thread.restockId}`}
+                    className="flex items-center gap-2 border-b border-separator-border bg-background-secondary-default px-4 py-2 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-caption-1-medium text-text-primary">{header.title}</span>
+                    <span className={cx("text-caption-2-medium", header.needsYou ? "text-accent-700" : "text-text-secondary")}>{header.stage}</span>
+                  </Link>
+                ) : null}
                 <Link
                   href={hrefWith({ t: thread.key })}
                   aria-current={selected ? "page" : undefined}
@@ -182,7 +200,7 @@ export function EmailList({
                         {thread.unread}
                       </span>
                     ) : null}
-                    <span className="whitespace-nowrap text-caption-1-regular tabular-nums text-text-tertiary">
+                    <span className="whitespace-nowrap text-caption-1-regular tabular-nums text-text-secondary">
                       {shortTime(thread.at)}
                     </span>
                   </span>

@@ -48,16 +48,8 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import {
-  InlinePoCard,
-  InlineQuestionCard,
-  InlineRequestForm,
-  InlineRestockProposalCard,
-  InlineShortlistCard,
-  SavedRequestCard,
-  type ClarifyDraftInput,
-} from "@/components/zeke/chat-request-card";
-import type { Channel } from "@/lib/zeke/views";
+import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
+import { LivePurchaseCard } from "@/components/zeke/live-purchase-card";
 import { cx } from "@/utils/cx";
 
 export type AgentAnswer = {
@@ -94,96 +86,44 @@ export function AgentMessage({
       ? message.parts.filter((p): p is EveToolPart => p.type === "tool" && p.output !== undefined)
       : [];
 
-  const interactiveCards = toolParts.flatMap((p) => {
-    if (p.name === "clarify_or_structure_request") {
-      const out = p.output as { saved?: boolean; missing?: string[]; restockId?: string; request?: ClarifyDraftInput };
-      if (isLatest && onSendText && out.saved === false && (out.missing?.length ?? 0) > 0) {
-        return [
-          <InlineRequestForm
-            key={`clarify-${p.callId}`}
-            draft={p.input as ClarifyDraftInput | undefined}
-            onSubmit={onSendText}
-          />,
-        ];
+  // Every purchase Zeke touched in its latest reply gets one live card: it shows the stage the purchase
+  // is really in and the decision waiting, with working buttons, instead of a frozen per-tool card.
+  const restockIds = isLatest
+    ? [
+        ...new Set(
+          toolParts.flatMap((p) => {
+            const out = p.output as { restockId?: unknown; saved?: unknown } | undefined;
+            const inp = p.input as { restockId?: unknown } | undefined;
+            if (p.name === "clarify_or_structure_request" && out?.saved !== true) return [];
+            const id = typeof out?.restockId === "string" ? out.restockId : typeof inp?.restockId === "string" ? inp.restockId : undefined;
+            return id ? [id] : [];
+          }),
+        ),
+      ]
+    : [];
+
+  const interactiveCards = [
+    ...toolParts.flatMap((p) => {
+      if (p.name === "clarify_or_structure_request") {
+        const out = p.output as { saved?: boolean; missing?: string[] };
+        if (isLatest && onSendText && out.saved === false && (out.missing?.length ?? 0) > 0) {
+          return [<InlineRequestForm key={`clarify-${p.callId}`} draft={p.input as ClarifyDraftInput | undefined} onSubmit={onSendText} />];
+        }
       }
-      if (out.saved === true && out.restockId) {
-        return [<SavedRequestCard key={`saved-${p.callId}`} restockId={out.restockId} request={out.request} />];
+      // A question not tied to a purchase has no live card to carry it.
+      if (p.name === "ask_buyer" && isLatest) {
+        const inp = p.input as { restockId?: string; question?: string; options?: string[] } | undefined;
+        const out = p.output as { questionId?: string; restockId?: string; question?: string; options?: string[] };
+        const question = out.question ?? inp?.question;
+        const options = out.options ?? inp?.options ?? [];
+        if (!(out.restockId ?? inp?.restockId) && question && options.length > 0) {
+          return [<InlineQuestionCard key={`ask-${p.callId}`} questionId={out.questionId} question={question} options={options} onSendText={onSendText} />];
+        }
       }
-    }
-    if (p.name === "ask_buyer" && isLatest) {
-      const inp = p.input as { restockId?: string; question?: string; options?: string[] } | undefined;
-      const out = p.output as { questionId?: string; restockId?: string; question?: string; options?: string[] };
-      const question = out.question ?? inp?.question;
-      const options = out.options ?? inp?.options ?? [];
-      if (question && options.length > 0) {
-        return [
-          <InlineQuestionCard
-            key={`ask-${p.callId}`}
-            restockId={out.restockId ?? inp?.restockId}
-            questionId={out.questionId}
-            question={question}
-            options={options}
-            onSendText={onSendText}
-          />,
-        ];
-      }
-    }
-    if (p.name === "propose_restock" && isLatest) {
-      const out = p.output as {
-        restockId?: string;
-        status?: string;
-        quantity?: number;
-        estimateInclVat?: string;
-        suppliers?: string[];
-      };
-      if (out.restockId && out.status === "proposed") {
-        return [
-          <InlineRestockProposalCard
-            key={`restock-${p.callId}`}
-            restockId={out.restockId}
-            quantity={out.quantity}
-            estimateInclVat={out.estimateInclVat}
-            suppliers={out.suppliers}
-          />,
-        ];
-      }
-    }
-    if (p.name === "propose_shortlist" && isLatest) {
-      const out = p.output as {
-        restockId?: string;
-        entries?: Array<{ supplier?: string; channel?: Channel; isNew?: boolean }>;
-      };
-      if (out.restockId && out.entries?.length) {
-        return [<InlineShortlistCard key={`shortlist-${p.callId}`} restockId={out.restockId} entries={out.entries} />];
-      }
-    }
-    if (p.name === "draft_po" && isLatest) {
-      const inp = p.input as { restockId?: string } | undefined;
-      const out = p.output as {
-        poNumber?: string;
-        supplier?: string;
-        totalInclVat?: string | number;
-        blocked?: boolean;
-        limit?: number;
-        largestQuantityUnderLimit?: number;
-      };
-      if (inp?.restockId && (out.poNumber || out.blocked)) {
-        return [
-          <InlinePoCard
-            key={`po-${p.callId}`}
-            restockId={inp.restockId}
-            poNumber={out.poNumber}
-            supplier={out.supplier}
-            totalInclVat={out.totalInclVat}
-            blocked={out.blocked}
-            limit={out.limit}
-            largestQuantityUnderLimit={out.largestQuantityUnderLimit}
-          />,
-        ];
-      }
-    }
-    return [];
-  });
+      return [];
+    }),
+    ...restockIds.map((id) => <LivePurchaseCard key={`live-${id}`} restockId={id} className="mt-3" />),
+  ];
 
   return (
     <Message

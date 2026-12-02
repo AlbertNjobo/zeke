@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { DirectionProvider } from "@/components/foundations/direction/direction";
+import { ZekePanelProvider } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
 import "./globals.css";
 
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
         >
           Skip to main content
         </a>
-        <DirectionProvider locale="en-US">{children}</DirectionProvider>
+        <DirectionProvider locale="en-US">
+          <ZekePanelProvider>{children}</ZekePanelProvider>
+        </DirectionProvider>
       </body>
     </html>
   );
