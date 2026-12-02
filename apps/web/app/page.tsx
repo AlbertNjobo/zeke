@@ -5,6 +5,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { TaskList, type TaskRow } from "@/components/zeke/task-list";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
@@ -40,7 +41,11 @@ export default async function HomePage() {
   const open = state.restocks.filter((r) => r.status !== "sent" && r.status !== "skipped");
   const cards = open.flatMap((r) => decisionRows(state, r));
   // Moving without the buyer: anything waiting on a decision is a card above, not a row here.
-  const working = open.filter((r) => (r.status === "approved" || r.status === "collecting") && pendingDecisions(r).length === 0);
+  const working = open.filter((r) => pendingDecisions(r).length === 0);
+  const done = state.restocks
+    .filter((r) => r.status === "sent" || r.status === "skipped")
+    .sort((a, b) => (b.timeline.at(-1)?.at ?? b.createdAt).localeCompare(a.timeline.at(-1)?.at ?? a.createdAt))
+    .slice(0, 10);
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
   const lowNotOrdered = lowItems.filter((i) => !open.some((r) => r.itemId === i.id));
@@ -123,79 +128,24 @@ export default async function HomePage() {
 
         <Section
           id="needs-you"
-          title="Needs your approval"
-          badge={cards.length > 0 ? <span className="text-body-2-regular tabular-nums text-text-tertiary">{cards.length} pending</span> : undefined}
-        >
-          {cards.length === 0 ? (
-            <div className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
-              <p className="text-body-regular text-text-secondary">
-                All clear. Restock proposals, supplier shortlists, and draft purchase orders will appear here before anything leaves the building.
-              </p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-separator-border overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
-              {cards.map((row) => (
-                <DecisionRow key={row.key} row={row} />
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section
-          title="With Zeke"
+          title="Tasks"
           action={
             <Link
               href="/conversations"
               className="text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
-              View all purchases
+              All purchases
             </Link>
           }
         >
-          <div className="divide-y divide-separator-border overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
-            {working.map((r) => {
-              const item = itemById(state, r.itemId);
-              const risk = purchaseRisk(state, r);
-              const step = purchaseProgress(state, r).find((s) => s.state !== "done");
-              return (
-                <Link
-                  key={r.id}
-                  href={`/conversations/${r.id}`}
-                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-background-secondary-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-                >
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-body-medium text-text-primary">{r.request?.need ?? item?.name ?? r.itemId}</span>
-                    <span className="text-caption-1-regular text-text-tertiary">
-                      {r.quantity} {item?.unit ?? "units"} · Due {formatDeadline(r.deadline, r.createdAt)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-5">
-                    {r.rfqs.length > 0 ? (
-                      <span className="text-body-2-regular tabular-nums text-text-secondary">
-                        {r.quotes.length}/{r.rfqs.length} quotes
-                      </span>
-                    ) : null}
-                    {r.estimate > 0 ? (
-                      <span className="text-body-2-medium tabular-nums text-text-primary">AED {formatMoney(r.estimate)}</span>
-                    ) : null}
-                    <span className={risk.atRisk ? "text-caption-1-medium text-text-error-primary" : "text-caption-1-medium text-text-tertiary"}>
-                      {risk.atRisk ? "At risk" : (step?.label ?? "With Zeke")}
-                    </span>
-                    <RiArrowRightLine className="size-4 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
-                  </div>
-                </Link>
-              );
-            })}
-            <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3">
-              <div className="flex items-center gap-2 text-body-2-regular text-text-secondary">
-                <RiRepeatLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
-                <span>Morning Stock Watch · Daily at 06:00 Dubai</span>
-              </div>
-              <span className="text-caption-1-regular tabular-nums text-text-tertiary">
-                {stocked.length} tracked · {lowItems.length} below reorder
-              </span>
-            </div>
-          </div>
+          <TaskList
+            initial={cards.length ? "needs" : "zeke"}
+            tabs={[
+              { id: "needs", label: "Needs you", rows: cards, empty: "All clear. Nothing is waiting on you." },
+              { id: "zeke", label: "With Zeke", rows: working.map((r) => workingRow(state, r)), empty: "Zeke isn't working on anything right now." },
+              { id: "done", label: "Done", rows: done.map((r) => doneRow(state, r)), empty: "Nothing finished yet." },
+            ]}
+          />
         </Section>
 
         <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
@@ -259,15 +209,50 @@ function KpiCard({
   );
 }
 
-interface DecisionRowData {
-  key: string;
-  href: string;
-  chip: string;
-  title: string;
-  line: string;
-  amount?: string;
-  due?: string;
-  action: string;
+type DecisionRowData = TaskRow;
+
+const DECISION_GROUP: Record<string, string> = {
+  confirm: "Requests and restocks to approve",
+  shortlist: "Suppliers to approve",
+  po: "Orders to approve",
+  blocked: "Over your spend cap",
+  question: "Supplier questions",
+};
+
+/** Purchases moving without the owner, grouped by which of Zeke's agents has them. */
+function workingRow(state: ZekeState, r: Restock): TaskRow {
+  const item = itemById(state, r.itemId);
+  const step = purchaseProgress(state, r).find((s) => s.state !== "done");
+  const risk = purchaseRisk(state, r);
+  const searching = r.status === "approved" && !r.rfqs.length;
+  return {
+    key: r.id,
+    href: `/conversations/${r.id}`,
+    group: searching ? "Finding suppliers" : r.rfqs.length && r.quotes.length < r.rfqs.length ? "Waiting on quotes" : "Comparing and drafting",
+    chip: risk.atRisk ? "At risk" : r.rfqs.length ? `${r.quotes.length}/${r.rfqs.length} quotes` : "Searching",
+    chipTone: risk.atRisk ? "attention" : "neutral",
+    title: r.request?.need ?? item?.name ?? r.itemId,
+    line: step?.label ?? "With Zeke",
+    amount: r.estimate > 0 ? `~AED ${formatMoney(r.estimate)}` : undefined,
+    due: formatDeadline(r.deadline, r.createdAt),
+    action: "Open",
+  };
+}
+
+function doneRow(state: ZekeState, r: Restock): TaskRow {
+  const item = itemById(state, r.itemId);
+  const sent = r.status === "sent" && r.po;
+  return {
+    key: r.id,
+    href: `/conversations/${r.id}`,
+    group: sent ? "Orders sent" : "Dropped",
+    chip: sent ? "PO sent" : "Dropped",
+    chipTone: sent ? "success" : "neutral",
+    title: r.request?.need ?? item?.name ?? r.itemId,
+    line: sent ? `${r.po!.number} to ${supplierById(state, r.po!.supplierId)?.name ?? r.po!.supplierId}${r.po!.simulated ? " · simulated" : ""}` : "Nothing was sent",
+    amount: sent ? `AED ${formatMoney(poTotals(r.po!, state.company.vatRate).total)}` : undefined,
+    action: sent ? "View" : "Open",
+  };
 }
 
 /**
@@ -281,13 +266,15 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
   const due = formatDeadline(r.deadline, r.createdAt);
   const href = `/conversations/${r.id}`;
   return pendingDecisions(r).map((d): DecisionRowData => {
+    const group = DECISION_GROUP[d.kind];
     switch (d.kind) {
       case "confirm":
         return r.origin === "request"
-          ? { key: `${r.id}-confirm`, href, chip: "To confirm", title: name, line: `${r.quantity} ${unit} · check the spec, then Zeke shortlists suppliers`, due, action: "Confirm" }
+          ? { key: `${r.id}-confirm`, href, group, chip: "To confirm", title: name, line: `${r.quantity} ${unit} · check the spec, then Zeke shortlists suppliers`, due, action: "Confirm" }
           : {
               key: `${r.id}-confirm`,
               href,
+              group,
               chip: "Restock",
               title: name,
               line: `Ask ${r.supplierIds.length} supplier${r.supplierIds.length === 1 ? "" : "s"} for ${r.quantity} ${unit}`,
@@ -297,13 +284,14 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
             };
       case "shortlist": {
         const names = r.shortlist?.entries.map((e) => supplierById(state, e.supplierId)?.name ?? e.supplierId) ?? [];
-        return { key: `${r.id}-shortlist`, href, chip: "Shortlist", title: name, line: `Ask ${names.join(", ")} for quotes?`, due, action: "Approve" };
+        return { key: `${r.id}-shortlist`, href, group, chip: "Shortlist", title: name, line: `Ask ${names.join(", ")} for quotes?`, due, action: "Approve" };
       }
       case "po": {
         const winner = r.po ? (supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId) : "";
         return {
           key: `${r.id}-po`,
           href,
+          group,
           chip: "Order ready",
           title: name,
           line: `${r.po?.number ?? "PO"} to ${winner}, best of ${r.quotes.length} quote${r.quotes.length === 1 ? "" : "s"}`,
@@ -316,6 +304,7 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
         return {
           key: `${r.id}-blocked`,
           href,
+          group,
           chip: "Over cap",
           title: name,
           line: `Best quote is over your AED ${formatMoney(state.company.orderLimit)} cap. Nothing sent.`,
@@ -325,33 +314,10 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
         };
       default: {
         const q = r.questions.find((x) => x.id === d.questionId);
-        return { key: d.questionId ?? `${r.id}-q`, href, chip: "Question", title: name, line: q?.text ?? "A supplier reply needs your answer", due, action: "Answer" };
+        return { key: d.questionId ?? `${r.id}-q`, href, group, chip: "Question", title: name, line: q?.text ?? "A supplier reply needs your answer", due, action: "Answer" };
       }
     }
   });
-}
-
-function DecisionRow({ row }: { row: DecisionRowData }) {
-  return (
-    <li>
-      <Link
-        href={row.href}
-        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4.5 py-3.5 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring md:grid-cols-[7rem_minmax(0,1fr)_auto_6rem_auto]"
-      >
-        <ReviewBadge className="justify-self-start">{row.chip}</ReviewBadge>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-body-medium text-text-primary">{row.title}</span>
-          <span className="truncate text-body-2-regular text-text-secondary">{row.line}</span>
-        </span>
-        <span className="hidden text-body-2-medium tabular-nums text-text-primary md:block">{row.amount ?? ""}</span>
-        <span className="hidden text-body-2-regular text-text-secondary md:block">{row.due ? `Due ${row.due}` : ""}</span>
-        <span className="inline-flex items-center gap-1 text-body-2-medium text-accent-700">
-          {row.action}
-          <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-        </span>
-      </Link>
-    </li>
-  );
 }
 
 function QuickChip({ href, icon: Icon, children }: { href: string; icon: typeof RiRepeatLine; children: ReactNode }) {

@@ -35,7 +35,7 @@ export function SupplierHistory({ supplier }: { supplier: Supplier }) {
               className={cx(
                 "h-8 rounded-full px-3 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                 filter === key
-                  ? "bg-text-primary text-text-white"
+                  ? "bg-text-primary text-background-primary-default"
                   : "border border-border-button-default bg-background-primary-default hover:border-border-button-hover",
               )}
             >
@@ -53,7 +53,7 @@ export function SupplierHistory({ supplier }: { supplier: Supplier }) {
                 className={cx(
                   "flex size-8.5 shrink-0 items-center justify-center rounded-xl",
                   e.channel === "phone" && "bg-accent-50 text-accent-700",
-                  e.channel === "po" && "bg-text-primary text-text-white",
+                  e.channel === "po" && "bg-text-primary text-background-primary-default",
                   (e.channel === "email" || e.channel === "whatsapp") && "bg-background-secondary-default text-foreground-icon-primary",
                 )}
               >

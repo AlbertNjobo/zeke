@@ -1,0 +1,135 @@
+"use client";
+
+import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
+import Link from "next/link";
+import { useState } from "react";
+import { ReviewBadge } from "@/components/zeke/orchestra";
+import { cx } from "@/utils/cx";
+
+export interface TaskRow {
+  key: string;
+  href: string;
+  /** Rows are grouped under this heading, in the order groups first appear. */
+  group: string;
+  chip: string;
+  chipTone?: "attention" | "success" | "neutral";
+  title: string;
+  line: string;
+  amount?: string;
+  due?: string;
+  action: string;
+}
+
+export interface TaskTab {
+  id: string;
+  label: string;
+  rows: TaskRow[];
+  empty: string;
+}
+
+/**
+ * Omnea's task list: tabs across the top (here Needs you / With Zeke / Done), rows grouped under
+ * collapsible headings with counts, and the same columns in every row: kind, item and what's needed,
+ * money, date, one action.
+ */
+export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string }) {
+  const [active, setActive] = useState(initial ?? tabs[0]?.id);
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const tab = tabs.find((t) => t.id === active) ?? tabs[0];
+  const groups: { name: string; rows: TaskRow[] }[] = [];
+  for (const row of tab?.rows ?? []) {
+    const g = groups.find((x) => x.name === row.group);
+    if (g) g.rows.push(row);
+    else groups.push({ name: row.group, rows: [row] });
+  }
+
+  return (
+    <div className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
+      <div role="tablist" aria-label="Tasks" className="flex gap-1 overflow-x-auto border-b border-separator-border px-3">
+        {tabs.map((t) => {
+          const on = t.id === tab?.id;
+          return (
+            <button
+              key={t.id}
+              role="tab"
+              type="button"
+              aria-selected={on}
+              onClick={() => setActive(t.id)}
+              className={cx(
+                "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                on ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+              )}
+            >
+              {t.label}
+              <span
+                className={cx(
+                  "min-w-4.5 rounded-full px-1.5 text-center text-caption-2-medium tabular-nums",
+                  t.id === "needs" && t.rows.length ? "bg-accent-500 text-text-white" : "bg-background-tertiary-default text-text-secondary",
+                )}
+              >
+                {t.rows.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {groups.length === 0 ? (
+        <p className="px-5 py-8 text-center text-body-2-regular text-text-secondary">{tab?.empty}</p>
+      ) : (
+        <div role="tabpanel">
+          {groups.map((g) => {
+            const isClosed = closed.has(g.name);
+            return (
+              <section key={g.name} aria-label={g.name}>
+                <button
+                  type="button"
+                  aria-expanded={!isClosed}
+                  onClick={() =>
+                    setClosed((s) => {
+                      const next = new Set(s);
+                      if (next.has(g.name)) next.delete(g.name);
+                      else next.add(g.name);
+                      return next;
+                    })
+                  }
+                  className="flex w-full items-center gap-2 border-b border-separator-border bg-background-secondary-default px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
+                >
+                  <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform", isClosed && "-rotate-90")} aria-hidden />
+                  <span className="text-caption-1-medium text-text-primary">{g.name}</span>
+                  <span className="rounded-full bg-background-tertiary-default px-1.5 text-caption-2-medium tabular-nums text-text-secondary">{g.rows.length}</span>
+                </button>
+                {isClosed ? null : (
+                  <ul className="divide-y divide-separator-border border-b border-separator-border last:border-b-0">
+                    {g.rows.map((row) => (
+                      <li key={row.key}>
+                        <Link
+                          href={row.href}
+                          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @2xl:grid-cols-[7.5rem_minmax(0,1fr)_auto_6.5rem_auto]"
+                        >
+                          <ReviewBadge tone={row.chipTone} className="justify-self-start">
+                            {row.chip}
+                          </ReviewBadge>
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate text-body-medium text-text-primary">{row.title}</span>
+                            <span className="truncate text-body-2-regular text-text-secondary">{row.line}</span>
+                          </span>
+                          <span className="hidden text-body-2-medium tabular-nums text-text-primary @2xl:block">{row.amount ?? ""}</span>
+                          <span className="hidden text-body-2-regular text-text-secondary @2xl:block">{row.due ? `Due ${row.due}` : ""}</span>
+                          <span className="inline-flex items-center gap-1 text-body-2-medium text-accent-700">
+                            {row.action}
+                            <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

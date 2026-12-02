@@ -258,7 +258,7 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
     >
       <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
       {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
-      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-tertiary lg:inline">⌘J</kbd>}
+      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
     </button>
   );
 }

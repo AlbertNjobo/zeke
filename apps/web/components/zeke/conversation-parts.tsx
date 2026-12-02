@@ -49,7 +49,7 @@ export function ZekeSays({ state = "idle", children }: { state?: ZekeState; chil
 
 export function YouSaid({ children }: { children: ReactNode }) {
   return (
-    <p className="max-w-[80%] self-end rounded-[20px] rounded-ee-md bg-text-primary px-4 py-3 text-body-medium text-text-white">{children}</p>
+    <p className="max-w-[80%] self-end rounded-[20px] rounded-ee-md bg-text-primary px-4 py-3 text-body-medium text-background-primary-default">{children}</p>
   );
 }
 

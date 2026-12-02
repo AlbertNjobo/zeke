@@ -70,6 +70,16 @@
 }
 
 .dark {
+  /*
+   * The accent ramp inverts its ends in dark mode: tint backgrounds (50–200) become deep tangerine and
+   * accent text (700–800) becomes light, so every "accent-50 bg + text" pairing stays readable. The
+   * mid tones (300–600) that fill buttons, dots and counts keep Zeke's colour.
+   */
+  --color-accent-50: #2a1409;
+  --color-accent-100: #3a1a0b;
+  --color-accent-200: #5a2810;
+  --color-accent-700: #ff9a6b;
+  --color-accent-800: #ffb896;
   /* shadcn dark: near-black page and cards, separated by zinc-800 hairlines rather than fills. */
   --color-background-full: var(--color-neutral-950);
   --color-background-primary-default: var(--color-neutral-950);
@@ -80,8 +90,9 @@
   --gradient-button-primary-default: linear-gradient(var(--color-neutral-50), var(--color-neutral-50));
   --gradient-button-primary-hover: linear-gradient(var(--color-neutral-200), var(--color-neutral-200));
   --gradient-button-primary-active: linear-gradient(var(--color-neutral-300), var(--color-neutral-300));
-  --color-text-secondary: var(--color-neutral-400);
-  --color-text-tertiary: var(--color-neutral-500);
+  /* Muted text one step lighter in dark, so small labels on zinc-900 bands stay above 4.5:1. */
+  --color-text-secondary: var(--color-neutral-300);
+  --color-text-tertiary: var(--color-neutral-400);
   --color-button-ghost-background: transparent;
   --color-button-ghost-hover: var(--color-neutral-900);
   --color-button-ghost-active: var(--color-neutral-800);

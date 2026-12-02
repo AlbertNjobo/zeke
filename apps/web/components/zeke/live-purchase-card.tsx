@@ -97,7 +97,7 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
         <span className="font-mono text-caption-2-medium uppercase tracking-wide text-text-secondary">
           Zeke · {view.agent} agent
         </span>
-        <span className="ms-auto font-mono text-caption-2-medium text-text-tertiary">{view.recordId}</span>
+        <span className="ms-auto font-mono text-caption-2-medium text-text-secondary">{view.recordId}</span>
         <ReviewBadge tone={view.statusChip.tone === "error" ? "attention" : view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
       </header>
 
