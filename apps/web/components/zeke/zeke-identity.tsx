@@ -42,7 +42,7 @@ export function ZekeIdentityCard({ identity, compact = false }: { identity: Zeke
     >
       {identity.map((i) => {
         const Icon = channelIcon[i.channel];
-        const usable = i.address && i.address !== "Not set up";
+        const usable = Boolean(i.address) && !i.address.startsWith("Not set up");
         return (
           <li key={i.channel} className={cx("flex items-center gap-3", compact ? "py-2" : "px-4 py-3.5")}>
             <Icon className={cx("shrink-0 text-foreground-icon-secondary", compact ? "size-4" : "size-5")} aria-hidden />

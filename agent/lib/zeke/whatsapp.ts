@@ -141,7 +141,8 @@ let displayNumberCache: { value?: string; at: number } | undefined;
  * cached for an hour. Undefined when WhatsApp isn't connected or the lookup fails.
  */
 export async function whatsappDisplayNumber(): Promise<string | undefined> {
-  if (!whatsappConfigured()) return undefined;
+  // Needs only the credentials, not the send switch: the number is Zeke's whether or not sending is on.
+  if (!process.env.WHATSAPP_ACCESS_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) return undefined;
   if (displayNumberCache && Date.now() - displayNumberCache.at < 60 * 60 * 1000) return displayNumberCache.value;
   try {
     const response = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number`, {

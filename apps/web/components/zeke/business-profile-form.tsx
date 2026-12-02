@@ -5,7 +5,16 @@ import { updateBusinessProfile, type BusinessProfileInput } from "@/app/actions"
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 
-export function BusinessProfileForm({ initial, currency }: { initial: BusinessProfileInput; currency: string }) {
+export function BusinessProfileForm({
+  initial,
+  currency,
+  senderFromServer,
+}: {
+  initial: BusinessProfileInput;
+  currency: string;
+  /** The address Zeke really sends from when the server sets it; then the field is read-only. */
+  senderFromServer?: string;
+}) {
   const [form, setForm] = useState({
     ...initial,
     orderLimit: String(initial.orderLimit),
@@ -35,7 +44,17 @@ export function BusinessProfileForm({ initial, currency }: { initial: BusinessPr
     >
       <div className="grid gap-4 md:grid-cols-2">
         <Input label="Business name" value={form.name} onChange={set("name")} isRequired />
-        <Input label="Zeke's email (sender)" type="email" value={form.zekeEmail} onChange={set("zekeEmail")} isRequired />
+        {senderFromServer ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-body-2-medium text-text-primary">Zeke&apos;s email (sender)</span>
+            <bdi dir="ltr" className="rounded-lg border border-border-button-default bg-background-secondary-default px-3 py-2 font-mono text-body-2-regular text-text-primary">
+              {senderFromServer}
+            </bdi>
+            <span className="text-caption-1-regular text-text-tertiary">Set on the server; this is the address suppliers see.</span>
+          </div>
+        ) : (
+          <Input label="Zeke's email (sender)" type="email" value={form.zekeEmail} onChange={set("zekeEmail")} isRequired />
+        )}
         <div className="md:col-span-2">
           <Input label="Delivery address" value={form.deliveryAddress} onChange={set("deliveryAddress")} hint="Printed on purchase orders; used when a request doesn't say where." isRequired />
         </div>

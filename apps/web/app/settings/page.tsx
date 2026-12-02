@@ -22,6 +22,7 @@ export default async function BusinessProfilePage() {
           maxChases: company.maxChases,
         }}
         currency={company.currency}
+        senderFromServer={process.env.ZEKE_FROM_EMAIL?.trim().replace(/^.*<([^>]+)>.*$/, "$1") || undefined}
       />
     </section>
   );

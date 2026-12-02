@@ -71,13 +71,34 @@ export interface ZekeIdentity {
  * set, else the number Meta registered (looked up), else the profile's number.
  */
 export async function zekeIdentity(company: Company): Promise<ZekeIdentity[]> {
-  const email = emailConfigured() ? process.env.ZEKE_FROM_EMAIL!.replace(/^.*<([^>]+)>.*$/, "$1") : company.zekeEmail;
-  const whatsapp = process.env.ZEKE_WHATSAPP_NUMBER || (await whatsappDisplayNumber()) || company.zekeWhatsapp;
-  const phone = process.env.TWILIO_FROM_NUMBER || "";
+  // Show the real configured identity whether or not sending is switched on: "which address" and
+  // "is it live" are separate questions. Profile values are only the fallback when nothing is set.
+  const fromEnv = process.env.ZEKE_FROM_EMAIL?.trim();
+  const email = fromEnv ? fromEnv.replace(/^.*<([^>]+)>.*$/, "$1") : company.zekeEmail;
+  // No demo fallback for WhatsApp: a made-up number here would look like Zeke's real one.
+  const whatsapp = process.env.ZEKE_WHATSAPP_NUMBER || (await whatsappDisplayNumber()) || "";
+  const phone = process.env.TWILIO_FROM_NUMBER?.trim() || "";
+  const off = (what: string, configured: boolean) =>
+    configured ? `${what} is switched off on this server, so it's simulated` : `${what} isn't connected on this server, so it's simulated`;
   return [
-    { channel: "email", address: email, live: emailConfigured(), note: emailConfigured() ? "Sends quote requests and POs; replies come back here" : "Not connected, so email is simulated" },
-    { channel: "whatsapp", address: whatsapp, live: whatsappConfigured(), note: whatsappConfigured() ? "Messages suppliers on WhatsApp" : "Not connected, so WhatsApp is simulated" },
-    { channel: "phone", address: phone || "Not set up", live: twilioConfigured(), note: twilioConfigured() ? "Texts suppliers; they can text or call back" : "Not connected, so calls and texts are simulated" },
+    {
+      channel: "email",
+      address: email,
+      live: emailConfigured(),
+      note: emailConfigured() ? "Sends quote requests and POs; replies come back here" : off("Email", Boolean(fromEnv)),
+    },
+    {
+      channel: "whatsapp",
+      address: whatsapp || "Not set up on this server",
+      live: whatsappConfigured(),
+      note: whatsappConfigured() ? "Messages suppliers on WhatsApp" : off("WhatsApp", Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID)),
+    },
+    {
+      channel: "phone",
+      address: phone || "Not set up on this server",
+      live: twilioConfigured(),
+      note: twilioConfigured() ? "Texts suppliers; they can text or call back" : off("Phone", Boolean(phone)),
+    },
   ];
 }
 
