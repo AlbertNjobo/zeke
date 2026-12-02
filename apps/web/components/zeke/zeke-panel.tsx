@@ -17,6 +17,7 @@ import { AgentChat } from "@/app/_components/agent-chat";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon } from "@/components/zeke/channel";
 import { ZekeFace } from "@/components/zeke/zeke-face";
+import { LivePurchaseCard } from "@/components/zeke/live-purchase-card";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import type { ZekeIdentity } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -144,6 +145,7 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
   const onChatPage = pathname === "/s" || pathname.startsWith("/s/");
   const showPanel = open && hydrated && !onChatPage;
   const suggestions = suggestionsFor(pathname);
+  const purchaseId = pathname.match(/^\/conversations\/([^/?#]+)/)?.[1];
 
   return (
     <Ctx.Provider value={value}>
@@ -192,6 +194,7 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
               <Button size="small" variant="ghost" iconOnly leadingIcon={RiCloseLine} aria-label="Close Zeke" onClick={() => setOpen(false)} />
             </header>
             <ZekeContacts />
+            {purchaseId ? <PinnedPurchase key={purchaseId} restockId={purchaseId} /> : null}
             <div className="min-h-0 flex-1">
               <AgentChat
                 key={chatKey}
@@ -235,7 +238,10 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
 
 /** The Ask Zeke button for page headers and the top bar. */
 export function AskZekeButton({ className, compact = false }: { className?: string; compact?: boolean }) {
-  const { open, toggle } = useZekePanel();
+  // Outside the provider (error and not-found boundaries) there's no panel to open: render nothing.
+  const ctx = useContext(Ctx);
+  if (!ctx) return null;
+  const { open, toggle } = ctx;
   return (
     <button
       type="button"
@@ -252,7 +258,7 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
     >
       <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
       {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
-      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-tertiary lg:inline">⌘J</kbd>}
+      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
     </button>
   );
 }
@@ -291,6 +297,29 @@ function ZekeContacts() {
           <Link href="/settings/zeke" className="text-caption-1-medium text-accent-700 hover:underline">
             Manage in Settings
           </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** On a purchase page, that purchase's live card sits above the chat, collapsible. */
+function PinnedPurchase({ restockId }: { restockId: string }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="shrink-0 border-b border-separator-border">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2 px-3 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      >
+        <span className="flex-1 text-caption-1-medium text-text-secondary">This purchase</span>
+        <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open ? (
+        <div className="max-h-[45dvh] overflow-y-auto px-3 pb-3">
+          <LivePurchaseCard restockId={restockId} />
         </div>
       ) : null}
     </div>

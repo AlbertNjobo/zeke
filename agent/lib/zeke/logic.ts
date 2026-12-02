@@ -75,7 +75,8 @@ export function pendingDecisions(r: Restock): Decision[] {
   const out: Decision[] = [];
   if (r.status === "proposed") out.push({ kind: "confirm", restockId: r.id });
   if (r.status === "approved" && r.shortlist?.status === "proposed" && r.shortlist.entries.length > 0) out.push({ kind: "shortlist", restockId: r.id });
-  if (r.status === "po-review") out.push({ kind: "po", restockId: r.id });
+  // An approved PO is Zeke's to send, not the buyer's to decide.
+  if (r.status === "po-review" && r.po?.status !== "approved") out.push({ kind: "po", restockId: r.id });
   if (r.status === "blocked") out.push({ kind: "blocked", restockId: r.id });
   for (const q of openQuestions(r)) out.push({ kind: "question", restockId: r.id, questionId: q.id });
   return out;

@@ -142,7 +142,8 @@ export function deliveryPlan(supplier: Supplier, channel: Channel, company: Comp
   return {
     channel,
     to: supplier.email,
-    from: configured ? process.env.ZEKE_FROM_EMAIL! : company.zekeEmail,
+    // Zeke's real sender whenever it's configured, even with sending off; the profile only as a fallback.
+    from: process.env.ZEKE_FROM_EMAIL?.trim().replace(/^.*<([^>]+)>.*$/, "$1") || company.zekeEmail,
     live: !problem,
     note: problem ? `Simulated: ${problem.toLowerCase()}` : undefined,
   };

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
+import { agentSettings, type AgentSettings } from "@zeke/agents";
 import { autoAward, type AwardOutcome } from "@zeke/award";
 import { fileInboundMessage } from "@zeke/inbound";
 import { findPlaceholders, ownerEmails, poBlockers, rfqMessage, sendFromZeke, zekeIdentity, type ZekeIdentity } from "@zeke/outbound";
@@ -9,6 +10,7 @@ import { formatMoney, isLow, itemById, newId, nowIso, restockById, supplierById 
 import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
+import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
 import { readState, resetState, updateState } from "@zeke/store";
 import type { StockItem } from "@zeke/types";
@@ -97,6 +99,20 @@ export async function retryDiscovery(restockId: string): Promise<TellResult> {
   return told;
 }
 
+/** Send a PO the buyer already approved that hasn't gone out (Zeke was offline, or a send failed). */
+export async function sendApprovedPo(restockId: string): Promise<TellResult> {
+  try {
+    const out = await sendPurchaseOrder(restockId);
+    refresh();
+    if (out.kind === "skipped") return { ok: false, error: out.reason };
+    await tellZeke(restockId, `[App] ${out.poNumber} was sent to the supplier from the app${out.result.simulated ? ` (simulated: ${out.result.simulatedReason ?? "not sent"})` : ""}. Don't call send_po.`);
+    return { ok: true };
+  } catch (error) {
+    refresh();
+    return { ok: false, error: error instanceof Error ? error.message : "Sending failed." };
+  }
+}
+
 /** The buyer stops the background search; whatever is on the shortlist stays. */
 export async function stopDiscovery(restockId: string): Promise<TellResult> {
   await updateState((s) => {
@@ -141,7 +157,22 @@ export async function approvePo(restockId: string): Promise<TellResult> {
     return r.po.number;
   });
   refresh();
-  return tellZeke(restockId, `[App] The buyer approved PO ${poNumber} on restock ${restockId}. Send it.`);
+  // The click is the approval, so the PO goes now (same gate and claim as send_po), not on a model turn.
+  try {
+    const out = await sendPurchaseOrder(restockId);
+    refresh();
+    if (out.kind === "sent") {
+      await tellZeke(
+        restockId,
+        `[App] The buyer approved ${poNumber} and the app sent it to the supplier${out.result.simulated ? ` (simulated: ${out.result.simulatedReason ?? "not sent"})` : ""}. Don't call send_po. Confirm delivery with the supplier only if they reply.`,
+      );
+      return { ok: true };
+    }
+    return tellZeke(restockId, `[App] The buyer approved PO ${poNumber} on restock ${restockId}, but the app didn't send it (${out.reason}). Check and send it if allowed.`);
+  } catch (error) {
+    refresh();
+    return { ok: false, error: error instanceof Error ? `Approved, but sending failed: ${error.message}` : "Approved, but sending failed." };
+  }
 }
 
 export async function holdPo(restockId: string): Promise<TellResult> {
@@ -197,7 +228,7 @@ export async function confirmQuote(restockId: string, supplierId: string): Promi
     quote.lowConfidence = undefined;
     r.recommendation = undefined;
     r.timeline.push({ at, text: `You confirmed ${supplierName}'s quote` });
-    return { supplierName, award: autoAward(s, r) };
+    return { supplierName, award: agentSettings(s.company).autoAward ? autoAward(s, r) : ({ kind: "waiting", reason: "auto-award is off in Settings" } as const) };
   });
   refresh();
   return tellZeke(restockId, `[App] The buyer checked and confirmed ${name.supplierName}'s quote on restock ${restockId}. ${awardMessage(name.award)}`);
@@ -801,4 +832,21 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: 
 /** Zeke's email, WhatsApp and phone, for the side panel (which is a client component). */
 export async function getZekeIdentity(): Promise<ZekeIdentity[]> {
   return zekeIdentity((await readState()).company);
+}
+
+/** What Zeke's agents may do on their own. Sending quote requests and POs always needs the owner. */
+export async function updateAgentSettings(patch: Partial<AgentSettings>): Promise<{ ok: boolean; error?: string }> {
+  const keys: (keyof AgentSettings)[] = ["stockWatch", "discoverByDefault", "autoAward"];
+  const clean = Object.fromEntries(Object.entries(patch).filter(([k, v]) => keys.includes(k as keyof AgentSettings) && typeof v === "boolean"));
+  if (!Object.keys(clean).length) return { ok: false, error: "Nothing to change." };
+  await updateState((s) => {
+    s.company.agents = { ...(s.company.agents ?? {}), ...clean };
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated agent settings",
+      detail: Object.entries(clean).map(([k, v]) => `${k} ${v ? "on" : "off"}`).join(", "),
+    });
+  });
+  refresh();
+  return { ok: true };
 }

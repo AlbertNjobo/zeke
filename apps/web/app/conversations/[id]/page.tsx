@@ -3,12 +3,23 @@ import { AppShell } from "@/components/zeke/app-shell";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
 import { getState } from "@/lib/zeke/server";
 import { deliveryPlan } from "@zeke/outbound";
+import { purchaseView } from "@/lib/zeke/purchase-view";
 import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTimeline, threadView, type DeliveryPlan } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
-export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
+const SECTIONS = ["overview", "tasks", "suppliers", "messages", "activity"] as const;
+
+export default async function ConversationPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const { id } = await params;
+  const { tab } = await searchParams;
+  const section = (SECTIONS as readonly string[]).includes(tab ?? "") ? (tab as (typeof SECTIONS)[number]) : "overview";
   const state = await getState();
   const restock = state.restocks.find((r) => r.id === id);
   if (!restock) notFound();
@@ -41,6 +52,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         progress={purchaseProgress(state, restock)}
         discoverySlow={discoveryIsSlow(restock)}
         plans={plans}
+        section={section}
+        view={purchaseView(state, restock)}
       />
     </AppShell>
   );

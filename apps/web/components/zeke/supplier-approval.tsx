@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { approveSupplier } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 
-export function SupplierApproval({ supplierId, name }: { supplierId: string; name: string }) {
+export function SupplierApproval({ supplierId, name, compact = false }: { supplierId: string; name: string; compact?: boolean }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
 
@@ -12,6 +12,7 @@ export function SupplierApproval({ supplierId, name }: { supplierId: string; nam
     <div className="flex flex-wrap items-center gap-2.5">
       <Button
         size="small"
+        aria-label={`Approve ${name}`}
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -24,7 +25,7 @@ export function SupplierApproval({ supplierId, name }: { supplierId: string; nam
           })
         }
       >
-        Approve {name}
+        {compact ? "Approve" : `Approve ${name}`}
       </Button>
       {error ? <span role="alert" className="text-body-2-regular text-text-error-primary">{error}</span> : null}
     </div>

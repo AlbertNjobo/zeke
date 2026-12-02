@@ -1,3 +1,4 @@
+import { agentSettings } from "./agents";
 import { appendAudit } from "./audit";
 import { nowIso } from "./logic";
 import type { PurchaseSpec, Restock, StockItem, Supplier, ZekeState } from "./types";
@@ -39,7 +40,7 @@ export function missingFields(spec: DraftSpec) {
   return REQUIRED.filter((f) => blank(spec[f.key])).map((f) => ({ field: f.key, question: f.question }));
 }
 
-export function completeSpec(spec: DraftSpec, currency: string, defaults: { deliveryAddress: string }): PurchaseSpec {
+export function completeSpec(spec: DraftSpec, currency: string, defaults: { deliveryAddress: string; discoverByDefault?: boolean }): PurchaseSpec {
   const missing = missingFields(spec);
   if (missing.length) throw new Error(`Missing: ${missing.map((m) => m.field).join(", ")}.`);
   return {
@@ -52,7 +53,7 @@ export function completeSpec(spec: DraftSpec, currency: string, defaults: { deli
     budget: spec.budget && spec.budget > 0 ? spec.budget : undefined,
     currency: (spec.currency ?? currency).toUpperCase(),
     mustHaves: (spec.mustHaves ?? []).map((m) => m.trim()).filter(Boolean),
-    includeNewSuppliers: spec.includeNewSuppliers ?? true,
+    includeNewSuppliers: spec.includeNewSuppliers ?? defaults.discoverByDefault ?? true,
   };
 }
 
@@ -98,7 +99,7 @@ function catalogItem(spec: PurchaseSpec, id: string): StockItem {
 
 /** Create a proposed request. The buyer confirms the spec in the app before Zeke looks for suppliers. */
 export function createRequest(state: ZekeState, draft: DraftSpec, by: "zeke" | "buyer"): Restock {
-  const spec = completeSpec(draft, state.company.currency, state.company);
+  const spec = completeSpec(draft, state.company.currency, { deliveryAddress: state.company.deliveryAddress, discoverByDefault: agentSettings(state.company).discoverByDefault });
   const id = `${slug(spec.need)}-${Date.now().toString(36)}`;
   const item = catalogItem(spec, id);
   state.items.push(item);
@@ -141,7 +142,7 @@ export function updateRequest(state: ZekeState, restockId: string, draft: DraftS
   const r = state.restocks.find((x) => x.id === restockId);
   if (!r || r.origin !== "request" || !r.request) throw new Error("No such request.");
   if (r.status !== "proposed") throw new Error("This request is already confirmed; its spec can't change.");
-  const spec = completeSpec({ ...r.request, ...draft }, state.company.currency, state.company);
+  const spec = completeSpec({ ...r.request, ...draft }, state.company.currency, { deliveryAddress: state.company.deliveryAddress, discoverByDefault: agentSettings(state.company).discoverByDefault });
   r.request = spec;
   r.quantity = spec.quantity;
   r.deadline = spec.deliverBy;

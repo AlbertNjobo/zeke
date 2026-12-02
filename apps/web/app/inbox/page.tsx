@@ -6,7 +6,7 @@ import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { emailThreads } from "@/lib/zeke/email-views";
 import { InboxContext } from "@/components/zeke/inbox-context";
 import { getState } from "@/lib/zeke/server";
-import { purchaseProgress, type Channel } from "@/lib/zeke/views";
+import { pendingDecisions, purchaseProgress, type Channel } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,13 @@ export default async function InboxPage({
   const visibleThreads =
     channelFilter === "all" ? allThreads : allThreads.filter((thread) => thread.channels.includes(channelFilter));
   const selected = visibleThreads.find((thread) => thread.key === t) ?? visibleThreads[0];
+  const purchases = Object.fromEntries(
+    state.restocks.map((r) => {
+      const step = purchaseProgress(state, r).find((p) => p.state === "needs-you" || p.state === "active") ?? purchaseProgress(state, r).find((p) => p.state !== "done");
+      const title = r.request?.need ?? state.items.find((i) => i.id === r.itemId)?.name ?? r.itemId;
+      return [r.id, { title, stage: r.status === "sent" ? "PO sent" : r.status === "skipped" ? "Dropped" : (step?.label ?? "With Zeke"), needsYou: pendingDecisions(r).length > 0 }];
+    }),
+  );
   const selectedRestock = selected ? state.restocks.find((r) => r.id === selected.restockId) : undefined;
   const unreadTotal = allThreads.reduce((sum, thread) => sum + (thread.resolvedAt ? 0 : thread.unread), 0);
 
@@ -50,6 +57,7 @@ export default async function InboxPage({
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <aside className="flex max-h-96 min-h-0 flex-col border-b border-separator-border md:max-h-none md:w-96 md:shrink-0 md:border-b-0 md:border-e">
           <EmailList
+            purchases={purchases}
             threads={allThreads}
             selectedKey={selected?.key}
             query={q ?? ""}

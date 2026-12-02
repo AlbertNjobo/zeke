@@ -126,7 +126,8 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
         : { id: "rfqs", label: "Send quote requests", state: "todo" },
   );
 
-  const questions = openQuestions(r).length;
+  // A closed purchase has nothing left to answer, even if a question was never picked up.
+  const questions = r.status === "sent" ? 0 : openQuestions(r).length;
   const allIn = asked > 0 && quoted >= asked;
   steps.push(
     questions > 0
