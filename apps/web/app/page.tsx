@@ -98,21 +98,15 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section aria-label="At a glance" className="grid grid-cols-2 gap-3 md:gap-4 @4xl:grid-cols-4">
+        <section aria-label="At a glance" className="grid grid-cols-1 gap-3 md:gap-4 @xl:grid-cols-3">
+          {/* One purchases card: how many are open and how many wait on you, counted once. */}
           <KpiCard
-            href="#needs-you"
-            label="Needs you"
-            value={String(counts.needsYou)}
-            valueSuffix={counts.needsYou ? `purchase${counts.needsYou === 1 ? "" : "s"}` : undefined}
-            badge={cards.length ? { text: `${cards.length} decision${cards.length === 1 ? "" : "s"}`, tone: "attention" } : { text: "All clear", tone: "success" }}
-            foot={cards.length ? "Nothing sent without you" : "Nothing waiting"}
-          />
-          <KpiCard
-            href="/conversations"
-            label="Open"
+            href={counts.needsYou ? "#needs-you" : "/conversations"}
+            label="Purchases"
             value={String(counts.open)}
-            badge={risky ? { text: `${risky} at risk`, tone: "attention" } : { text: "On track", tone: "success" }}
-            foot={`${counts.needsYou} waiting on you`}
+            valueSuffix="open"
+            badge={counts.needsYou ? { text: `${counts.needsYou} need${counts.needsYou === 1 ? "s" : ""} you`, tone: "attention" } : { text: "All clear", tone: "success" }}
+            foot={risky ? `${risky} at risk · nothing sent without you` : "On track · nothing sent without you"}
           />
           <KpiCard
             href="/audit"
@@ -272,7 +266,9 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
   const unit = r.request?.unit ?? item?.unit ?? "units";
   const due = formatDeadline(r.deadline, r.createdAt);
   const href = `/conversations/${r.id}`;
-  return pendingDecisions(r).map((d): DecisionRowData => {
+  // One row per purchase: the decision due first. The rest show on the purchase once this one is done,
+  // so the Tasks count and the Purchases card always agree.
+  return pendingDecisions(r).slice(0, 1).map((d): DecisionRowData => {
     const group = DECISION_GROUP[d.kind];
     switch (d.kind) {
       case "confirm":
@@ -282,7 +278,7 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
               key: `${r.id}-confirm`,
               href,
               group,
-              chip: "Restock",
+              chip: "Reorder",
               title: name,
               line: `Ask ${r.supplierIds.length} supplier${r.supplierIds.length === 1 ? "" : "s"} for ${r.quantity} ${unit}`,
               amount: r.estimate ? `~AED ${formatMoney(r.estimate)}` : undefined,
@@ -296,7 +292,7 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
       case "retry": {
         const failed = failedRfqs(r);
         const names = failed.map((q) => supplierById(state, q.supplierId)?.name ?? q.supplierId).join(", ");
-        return { key: `${r.id}-retry`, href: `${href}?tab=tasks#decision-retry`, group, chip: "Send failed", title: name, line: `Not sent to ${names}. ${failureText(failed[0])}`, due, action: "Retry" };
+        return { key: `${r.id}-retry`, href: `${href}#decision-retry`, group, chip: "Send failed", title: name, line: `Not sent to ${names}. ${failureText(failed[0])}`, due, action: "Retry" };
       }
       case "po": {
         const winner = r.po ? (supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId) : "";

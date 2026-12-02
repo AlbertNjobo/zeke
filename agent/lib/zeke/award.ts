@@ -126,6 +126,6 @@ export function autoAward(state: ZekeState, r: Restock, opts: { force?: boolean 
 
   const comparison = recordComparison(state, r);
   if (!comparison.winner) return { kind: "no-winner", comparison };
-  const result = draftPo(state, r, comparison.winner.supplierId, "Cheapest quote that meets every must-have, chosen in code.");
+  const result = draftPo(state, r, comparison.winner.supplierId, "Cheapest quote that meets every must-have, inside your cap.");
   return { comparison, ...result };
 }

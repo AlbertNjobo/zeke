@@ -62,7 +62,8 @@ export const AGENTS: AgentDefinition[] = [
     job: "Sends quote requests by email, WhatsApp and phone, files every reply on its purchase, and chases within your limit.",
     alone: ["Files replies on the right purchase", "Sends reminders up to your limit"],
     asksFirst: ["Sends quote requests only after you approve the shortlist"],
-    actions: ["Sent RFQs", "Chased suppliers", "Filed inbound message"],
+    // Older audit logs say "Sent RFQs"; keep matching them.
+    actions: ["Sent quote requests", "Quote request failed", "Sent RFQs", "Chased suppliers", "Filed inbound message"],
     corrections: [],
   },
   {
@@ -77,7 +78,7 @@ export const AGENTS: AgentDefinition[] = [
   {
     id: "award",
     name: "Award & PO",
-    job: "Compares quotes in code against your must-haves and spend cap, then drafts the purchase order.",
+    job: "Compares quotes against your must-haves and spend cap, then drafts the purchase order.",
     alone: ["Picks the cheapest quote that meets every must-have", "Stops at your spend cap"],
     asksFirst: ["You approve every PO before it's sent"],
     actions: ["Compared quotes", "Closed quoting early", "Drafted PO-", "Blocked over limit", "Sent PO-"],

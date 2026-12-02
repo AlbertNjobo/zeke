@@ -85,7 +85,7 @@ export function threadView(state: ZekeState, r: Restock): ThreadView {
   const status: ThreadStatus = base === "working" && risk.atRisk ? "at-risk" : base;
   return {
     id: r.id,
-    title: `${r.origin === "request" ? "Request" : "Restock"} · ${name}`,
+    title: `${r.origin === "request" ? "Request" : "Reorder"} · ${name}`,
     status,
     face: FACE[status],
     line: status === "at-risk" ? risk.reasons[0] : restockLine(state, r),

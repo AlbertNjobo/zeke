@@ -8,18 +8,13 @@ import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTime
 
 export const dynamic = "force-dynamic";
 
-const SECTIONS = ["overview", "tasks", "suppliers", "messages", "activity"] as const;
-
 export default async function ConversationPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
 }) {
+  // One page per purchase: old "?tab=…" links still land here, and their #decision-… anchors still work.
   const { id } = await params;
-  const { tab } = await searchParams;
-  const section = (SECTIONS as readonly string[]).includes(tab ?? "") ? (tab as (typeof SECTIONS)[number]) : "overview";
   const state = await getState();
   const restock = state.restocks.find((r) => r.id === id);
   if (!restock) notFound();
@@ -52,7 +47,6 @@ export default async function ConversationPage({
         progress={purchaseProgress(state, restock)}
         discoverySlow={discoveryIsSlow(restock)}
         plans={plans}
-        section={section}
         view={purchaseView(state, restock)}
       />
     </AppShell>

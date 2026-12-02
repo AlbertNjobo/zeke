@@ -285,7 +285,28 @@ export function seedState(): ZekeState {
         createdAt: dubai("07:50"),
         approvedAt: dubai("08:02"),
         rfqs: [{ supplierId: "gulf-medical", channel: "email", sentAt: dubai("08:05"), simulated: true }],
-        quotes: [],
+        // The quote that tripped the cap, so the purchase shows "1 of 1 quotes in" and the table has it.
+        quotes: [
+          {
+            supplierId: "gulf-medical",
+            channel: "email",
+            perUnit: 90,
+            deliveryLabel: "2 working days",
+            meetsDeadline: true,
+            paymentTerms: "30 days",
+            receivedAt: dubai("10:45"),
+            source: {
+              kind: "email",
+              from: "sana@gulfmedical.example",
+              subject: "Re: Quote request · exam couch paper × 60",
+              body: "Hi Zeke, we can supply 60 rolls at AED 90.00 each plus VAT, delivered within 2 working days. Regards, Sana",
+              fields: [
+                { label: "Price", value: "AED 90.00 / roll", used: true },
+                { label: "Lead time", value: "2 working days", used: true },
+              ],
+            },
+          },
+        ],
         questions: [],
         chases: [],
         inbound: [],

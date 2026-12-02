@@ -120,10 +120,11 @@ export function pendingDecisions(r: Restock): Decision[] {
   if (r.status === "approved" && r.shortlist?.status === "proposed" && r.shortlist.entries.length > 0) out.push({ kind: "shortlist", restockId: r.id });
   // A quote request the provider refused waits on the owner: retry it, or carry on without them.
   if ((r.status === "approved" || r.status === "collecting") && failedRfqs(r).length > 0) out.push({ kind: "retry", restockId: r.id });
+  // A supplier question comes before the PO: its answer can change which quote wins.
+  for (const q of openQuestions(r)) out.push({ kind: "question", restockId: r.id, questionId: q.id });
   // An approved PO is Zeke's to send, not the buyer's to decide.
   if (r.status === "po-review" && r.po?.status !== "approved") out.push({ kind: "po", restockId: r.id });
   if (r.status === "blocked") out.push({ kind: "blocked", restockId: r.id });
-  for (const q of openQuestions(r)) out.push({ kind: "question", restockId: r.id, questionId: q.id });
   return out;
 }
 

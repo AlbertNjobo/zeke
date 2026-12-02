@@ -8,7 +8,7 @@ export default async function BusinessProfilePage() {
       <div className="flex flex-col gap-1">
         <h2 className="text-headline-semibold text-text-primary">Company &amp; sending</h2>
         <p className="text-body-2-regular text-text-secondary">
-          Goes on every purchase order and quote request. The spend cap is enforced in code on every order.
+          Goes on every purchase order and quote request. Zeke never sends an order over your spend cap.
         </p>
       </div>
       <BusinessProfileForm

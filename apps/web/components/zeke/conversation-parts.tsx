@@ -56,7 +56,7 @@ export function YouSaid({ children }: { children: ReactNode }) {
 /** Indented under Zeke's face, for cards that belong to Zeke's last message. */
 export function Indented({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <div id={id} className={cx("ms-9.5 scroll-mt-6", className)}>
+    <div id={id} className={cx("scroll-mt-6 md:ms-9.5", className)}>
       {children}
     </div>
   );

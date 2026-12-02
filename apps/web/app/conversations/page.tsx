@@ -79,7 +79,7 @@ export default async function ConversationsPage() {
                     footer={
                       <>
                         <span className="text-caption-1-regular tabular-nums">
-                          {r.origin === "request" ? "Request" : "Restock"}
+                          {r.origin === "request" ? "Request" : "Reorder"}
                         </span>
                         <Link
                           href={`/conversations/${r.id}`}

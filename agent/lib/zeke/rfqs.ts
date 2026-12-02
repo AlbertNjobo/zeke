@@ -138,7 +138,7 @@ function recordSent(s: ZekeState, r: Restock, sent: SentRfq[]) {
   }
   appendAudit(s, {
     actor: "zeke",
-    action: failed.length ? "RFQ send failed" : "Sent RFQs",
+    action: failed.length ? "Quote request failed" : "Sent quote requests",
     detail: `${ok.length} sent (${ok.filter((x) => x.simulated).length} simulated)${failed.length ? `, ${failed.length} failed: ${failed.map((x) => `${x.supplier} by ${x.channel} (${x.error})`).join("; ")}` : ""}, after the buyer approved ${r.id}.`,
     restockId: r.id,
   });

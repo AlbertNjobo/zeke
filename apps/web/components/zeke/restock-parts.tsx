@@ -116,7 +116,7 @@ export function QuoteTable({
     <ul className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-caption-1-regular text-text-tertiary" aria-label="Legend">
       <li className="flex items-center gap-1.5">
         <span className="size-2 rounded-full bg-state-success-mark" aria-hidden />
-        Best value: cheapest total incl. VAT that meets every must-have, compared in code
+        Best value: the cheapest total incl. VAT that meets every must-have
       </li>
       <li className="flex items-center gap-1.5">
         <span className="size-2 rounded-full bg-accent-500" aria-hidden />

@@ -259,7 +259,7 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
 
   const summary =
     current?.detail ??
-    (r.status === "collecting" ? "Zeke files each reply as it arrives and compares them in code when the last one is in." : r.reason);
+    (r.status === "collecting" ? "Zeke files each reply as it arrives and compares them when the last one is in." : r.reason);
 
   const nextSteps: PurchaseView["nextSteps"] = [{ label: "Open the purchase", href: `/conversations/${r.id}` }];
   if (r.rfqs.length) nextSteps.push({ label: "See supplier messages", href: `/inbox` });

@@ -334,6 +334,7 @@ function phrase(state: ZekeState, e: AuditEvent): string | undefined {
   const on = item ? ` for ${item}` : "";
   switch (e.action) {
     case "Sent RFQs":
+    case "Sent quote requests":
       return `asked suppliers for quotes${on}`;
     case "Chased suppliers":
       return `chased ${e.detail.split(".")[0]}${on}`;

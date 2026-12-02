@@ -100,9 +100,7 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
     >
       <header className="flex items-center gap-2 border-b border-separator-border bg-background-secondary-default px-3.5 py-2">
         <ZekeFace state={view.terminal ? "done" : d ? "waiting" : "working"} size={18} decorative />
-        <span className="font-mono text-caption-2-medium uppercase tracking-wide text-text-secondary">
-          Zeke · {view.agent} agent
-        </span>
+        <span className="text-caption-1-semibold text-text-secondary">Zeke</span>
         <span className="ms-auto font-mono text-caption-2-medium text-text-secondary">{view.recordId}</span>
         <ReviewBadge tone={view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
       </header>
@@ -306,9 +304,6 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
       </div>
 
       <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-separator-border px-4 py-2.5">
-        <span className="text-caption-1-regular text-text-tertiary">
-          {view.sourcesChecked} source{view.sourcesChecked === 1 ? "" : "s"} checked
-        </span>
         <span className="ms-auto flex flex-wrap items-center gap-3">
           {view.nextSteps.map((n) => (
             <Link key={n.href} href={n.href} className="inline-flex items-center gap-1 text-caption-1-medium text-accent-700 hover:underline">
@@ -341,7 +336,7 @@ function StepDots({ steps }: { steps: OwnedStep[] }) {
         {steps.map((s, i) => (
           <li
             key={s.id}
-            title={`${s.label} · ${s.owner}${s.agent ? ` (${s.agent})` : ""}`}
+            title={`${s.label} · ${s.owner}`}
             className={cx(
               "h-1.5 flex-1 rounded-full",
               s.state === "done" && "bg-state-success-mark",
@@ -356,7 +351,7 @@ function StepDots({ steps }: { steps: OwnedStep[] }) {
       </ol>
       {current ? (
         <span className="text-caption-1-regular text-text-secondary">
-          Step {index + 1} of {steps.length}: <span className="text-text-primary">{current.label}</span> · {current.owner === "Zeke" ? `Zeke (${current.agent})` : current.owner}
+          Step {index + 1} of {steps.length}: <span className="text-text-primary">{current.label}</span> · {current.owner}
           {current.detail ? ` · ${current.detail}` : ""}
         </span>
       ) : null}

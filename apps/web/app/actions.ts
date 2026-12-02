@@ -394,7 +394,7 @@ export async function approveShortlist(restockId: string, supplierIds?: string[]
       appendAudit(s, {
         actor: "buyer",
         action: "Approved shortlist",
-        detail: `Approved ${picked.length} supplier${picked.length === 1 ? "" : "s"} (${picked.map((id) => supplierById(s, id)?.name ?? id).join(", ")}) and the exact RFQ copy${left ? `; left ${left} off` : ""}.`,
+        detail: `Approved ${picked.length} supplier${picked.length === 1 ? "" : "s"} (${picked.map((id) => supplierById(s, id)?.name ?? id).join(", ")}) and the exact quote request wording${left ? `; left ${left} off` : ""}.`,
         restockId,
       });
       return picked.length;
@@ -460,7 +460,7 @@ export async function dropFailedRfqs(restockId: string): Promise<TellResult> {
       for (const e of r.shortlist?.entries ?? []) if (ids.has(e.supplierId)) e.excluded = true;
       const at = nowIso();
       r.timeline.push({ at, text: `You carried on without ${names}. They were never contacted.` });
-      appendAudit(s, { actor: "buyer", action: "Dropped failed RFQs", detail: `Carried on without ${names} after their quote requests failed.`, restockId });
+      appendAudit(s, { actor: "buyer", action: "Dropped failed quote requests", detail: `Carried on without ${names} after their quote requests failed.`, restockId });
       if (agentSettings(s.company).autoAward) autoAward(s, r);
     });
   } catch (error) {
@@ -478,7 +478,7 @@ export async function retryFailedRfqs(restockId: string): Promise<TellResult> {
   if (!r || !failedRfqs(r).length) return { ok: false, error: "Nothing failed on this purchase, so there's nothing to retry." };
   await updateState((s) => {
     const rr = restockById(s, restockId);
-    if (rr) appendAudit(s, { actor: "buyer", action: "Retried RFQs", detail: `Asked Zeke to retry ${failedRfqs(rr).length} failed quote request(s).`, restockId });
+    if (rr) appendAudit(s, { actor: "buyer", action: "Retried quote requests", detail: `Asked Zeke to retry ${failedRfqs(rr).length} failed quote request(s).`, restockId });
   });
   return sendAndTell(restockId, `[App] The buyer retried the failed quote requests on ${restockId}.`);
 }
@@ -490,7 +490,7 @@ export async function rejectShortlist(restockId: string): Promise<TellResult> {
     r.shortlist.status = "rejected";
     r.shortlist.decidedAt = nowIso();
     r.timeline.push({ at: nowIso(), text: "You rejected the shortlist. Nobody was contacted." });
-    appendAudit(s, { actor: "buyer", action: "Rejected shortlist", detail: "No RFQs were sent.", restockId });
+    appendAudit(s, { actor: "buyer", action: "Rejected shortlist", detail: "No quote requests were sent.", restockId });
   });
   refresh();
   return tellZeke(restockId, `[App] The buyer rejected the shortlist for restock ${restockId}. Do not contact anyone about it.`);

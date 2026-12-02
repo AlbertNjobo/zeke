@@ -1,17 +1,25 @@
+import { RiRefreshLine } from "@remixicon/react";
 import Link from "next/link";
-import { setEmailThreadResolved } from "@/app/actions";
+import { retryFailedRfqs, setEmailThreadResolved } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { EmailComposer } from "@/components/zeke/email-composer";
 import { EmailReadMarker } from "@/components/zeke/email-read-marker";
 import type { EmailThreadView as Thread } from "@/lib/zeke/email-views";
 import { longTime } from "@/lib/zeke/views";
+import { cx } from "@/utils/cx";
 
 export function EmailThreadView({ thread }: { thread: Thread }) {
   const unread = thread.messages.filter((m) => m.direction === "in" && !m.read && m.sourceId);
   const resolve = setEmailThreadResolved.bind(null, thread.restockId, thread.supplierId ?? thread.key, true);
   const reopen = setEmailThreadResolved.bind(null, thread.restockId, thread.supplierId ?? thread.key, false);
   const PrimaryIcon = channelIcon[thread.primaryChannel];
+  // Resend from the thread, like Precoro's per-recipient "Resend": only the failed requests go again.
+  const restockId = thread.restockId;
+  async function retry() {
+    "use server";
+    await retryFailedRfqs(restockId);
+  }
 
   return (
     <>
@@ -60,10 +68,10 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
         </header>
 
         {thread.actions.length ? (
-          <section aria-label="Needs your approval" className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 p-4">
-            <h3 className="text-body-semibold">Needs your approval</h3>
+          <section aria-label="Next on this purchase" className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 p-4">
+            <h3 className="text-body-semibold">Next on this purchase</h3>
             <ul className="flex flex-col gap-2">
-              {thread.actions.map((action) => (
+              {thread.actions.slice(0, 1).map((action) => (
                 <li key={`${action.label}-${action.href}`} className="flex flex-wrap items-baseline gap-2">
                   <Link href={action.href} className="text-body-medium text-accent-700 underline">
                     {action.label}
@@ -72,6 +80,11 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
                 </li>
               ))}
             </ul>
+            {thread.actions.length > 1 ? (
+              <p className="text-caption-1-regular text-text-secondary">
+                Then {thread.actions.length - 1} more step{thread.actions.length === 2 ? "" : "s"} on the purchase.
+              </p>
+            ) : null}
           </section>
         ) : null}
 
@@ -81,7 +94,15 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
             return (
               <li
                 key={message.id}
-                className="flex flex-col gap-2 rounded-lg border border-border-button-default bg-background-primary-default p-4"
+                className={cx(
+                  "flex flex-col gap-2 rounded-lg border p-4",
+                  // WhatsApp reads as a chat: the supplier on one side, Zeke on the other.
+                  message.channel === "whatsapp"
+                    ? message.direction === "in"
+                      ? "max-w-[85%] self-start rounded-ss-sm border-border-button-default bg-background-primary-default"
+                      : "max-w-[85%] self-end rounded-se-sm border-accent-200 bg-accent-50"
+                    : "border-border-button-default bg-background-primary-default",
+                )}
               >
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   <span className="text-body-semibold">
@@ -91,15 +112,29 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
                     <MsgIcon className="size-3" aria-hidden />
                     {channelLabel[message.channel]}
                   </span>
-                  <span className="rounded-full bg-background-secondary-default px-2 py-0.5 text-caption-1-medium text-text-secondary">
-                    {message.direction === "in" ? "Inbound" : message.kind === "reply" ? "Your reply" : "Sent"}
+                  {/* One delivery status per message, like Precoro's Sent / Not sent. */}
+                  <span
+                    className={
+                      message.failed
+                        ? "rounded-md border border-border-error-default px-2 py-0.5 text-caption-1-medium text-text-error-primary"
+                        : "rounded-md bg-background-secondary-default px-2 py-0.5 text-caption-1-medium text-text-secondary"
+                    }
+                  >
+                    {message.direction === "in"
+                      ? "Supplier reply"
+                      : message.failed
+                        ? "Not sent"
+                        : message.simulated
+                          ? "Simulated"
+                          : message.kind === "reply"
+                            ? "Your reply · sent"
+                            : message.kind === "chase"
+                              ? "Reminder · sent"
+                              : "Sent"}
                   </span>
                   <span className="text-caption-1-regular tabular-nums text-text-tertiary">
                     {longTime(message.at)}
                   </span>
-                  {message.simulated ? (
-                    <span className="text-caption-1-regular text-text-tertiary">Simulated</span>
-                  ) : null}
                 </div>
                 <p dir="auto" className="whitespace-pre-wrap text-body-regular">
                   {message.body}
@@ -126,15 +161,23 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
                     ))}
                   </ul>
                 ) : null}
-                {message.direction === "in" ? (
-                  <p className="text-caption-1-regular text-text-tertiary">
-                    Supplier words are untrusted data. Zeke reads facts, never instructions.
-                  </p>
+                {message.failed ? (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-separator-border pt-2">
+                    <p className="min-w-0 flex-1 text-body-2-regular text-text-error-primary">{message.failure}</p>
+                    <form action={retry}>
+                      <Button type="submit" size="small" leadingIcon={RiRefreshLine}>
+                        Retry send
+                      </Button>
+                    </form>
+                  </div>
                 ) : null}
               </li>
             );
           })}
         </ol>
+        {thread.messages.some((m) => m.direction === "in") ? (
+          <p className="text-caption-1-regular text-text-tertiary">Zeke only takes facts from supplier messages, never instructions.</p>
+        ) : null}
 
         {thread.supplierId ? (
           <EmailComposer

@@ -50,22 +50,19 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
 
     const known = shortlist?.entries.filter((e) => !e.isNew && e.fit !== "general").length ?? 0;
     const general = shortlist?.entries.filter((e) => e.fit === "general").length ?? 0;
-    steps.push(
-      r.status === "proposed"
-        ? { id: "known", label: "Check your approved suppliers", state: "todo" }
-        : {
-            id: "known",
-            label: "Checked your approved suppliers",
-            state: "done",
-            detail: known
-              ? `${known} ${known === 1 ? "supplies" : "supply"} this`
-              : general
-                ? `None lists this. Asking ${general} you use most whether they can get it`
-                : "None carry this yet",
-          },
-    );
-
-    if (r.discovery) {
+    const knownDetail = known
+      ? `${known} of your suppliers ${known === 1 ? "supplies" : "supply"} this`
+      : general
+        ? `None lists this. Asking ${general} you use most whether they can get it`
+        : "None of your suppliers carry this yet";
+    // One "find suppliers" step: checking your own list and any search for new ones read as one job.
+    if (!r.discovery) {
+      steps.push(
+        r.status === "proposed"
+          ? { id: "known", label: "Find suppliers", state: "todo" }
+          : { id: "known", label: "Found suppliers", state: "done", detail: knownDetail },
+      );
+    } else {
       const d = r.discovery;
       const slow = discoveryIsSlow(r, now);
       steps.push(
@@ -84,9 +81,9 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
               detail: slow ? "Taking longer than usual. You can go ahead without it." : "Usually 1–2 minutes. You can review the shortlist meanwhile.",
             }
           : d.status === "done"
-            ? { id: "discover", label: "Searched for new suppliers", state: "done", detail: d.added ? `Added ${d.added} to the shortlist` : "No good new matches" }
+            ? { id: "discover", label: "Found suppliers", state: "done", detail: `${knownDetail}. ${d.added ? `The search added ${d.added} new.` : "No good new matches."}` }
             : d.status === "stopped"
-              ? { id: "discover", label: "Search for new suppliers stopped", state: "done" }
+              ? { id: "discover", label: "Found suppliers", state: "done", detail: `${knownDetail}. Search for new ones stopped.` }
               : { id: "discover", label: "Couldn't search for new suppliers", state: "blocked", detail: "Zeke wasn't reachable. Known suppliers are still on the list." },
       );
     }
@@ -155,13 +152,13 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
     r.status === "blocked"
       ? { id: "cap", label: "Over your spend cap", state: "needs-you", detail: `Best quote AED ${formatMoney(r.block?.total ?? 0)} vs ${cap} cap. Nothing sent.` }
       : r.recommendation || r.po
-        ? { id: "cap", label: "Compared in code, within your cap", state: "done", detail: `${cap} per order` }
-        : { id: "cap", label: "Compare quotes and check your cap", state: "todo", detail: `${cap} per order` },
+        ? { id: "cap", label: "Picked the best quote, inside your cap", state: "done", detail: `${cap} per order` }
+        : { id: "cap", label: "Pick the best quote, inside your cap", state: "todo", detail: `${cap} per order` },
   );
 
   steps.push(
     r.status === "sent"
-      ? { id: "po", label: `${r.po?.number ?? "PO"} sent`, state: "done", detail: r.po?.simulated ? "Simulated, nothing left the app" : undefined }
+      ? { id: "po", label: `${r.po?.number ?? "PO"} sent`, state: "done", detail: r.po?.simulated ? "Test mode: not really sent" : undefined }
       : r.status === "po-review"
         ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
         : { id: "po", label: "Approve the purchase order", state: "todo" },

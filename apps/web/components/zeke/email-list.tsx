@@ -213,7 +213,6 @@ export function EmailList({
                       {channelLabel[thread.primaryChannel]}
                     </span>
                     {thread.hasAttachment ? <span>Attachment</span> : null}
-                    {thread.actions.length ? <span className="text-accent-700">Purchase needs you</span> : null}
                   </span>
                 </Link>
               </li>
@@ -237,6 +236,7 @@ export function EmailList({
  */
 function threadStatus(thread: EmailThreadView): { label: string; className: string } {
   if (thread.resolvedAt) return { label: "Resolved", className: "bg-background-secondary-default text-text-secondary" };
+  if (thread.failed) return { label: "Not sent", className: "border border-border-error-default text-text-error-primary" };
   const last = thread.messages.at(-1);
   if (last?.direction === "in" && last.kind === "quote") return { label: "Quote in", className: "bg-state-success-base text-state-success-text" };
   if (last?.direction === "in") return { label: "Needs reply", className: "bg-accent-50 text-accent-700" };

@@ -156,12 +156,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 </Fact>
                 <Fact label="Payment terms">{po.payment}</Fact>
                 <Fact label="Deliver to">{state.company.deliveryAddress}</Fact>
-                <Fact label="Created by">Zeke · Award agent, {longTime(po.draftedAt)}</Fact>
+                <Fact label="Created by">Zeke, {longTime(po.draftedAt)}</Fact>
                 <Fact label="Buyer">{state.company.name}</Fact>
               </dl>
               {po.checks.length ? (
                 <div className="flex flex-col gap-1.5 border-t border-separator-border pt-3">
-                  <span className="text-caption-1-medium text-text-tertiary">Checked in code before drafting</span>
+                  <span className="text-caption-1-medium text-text-tertiary">Zeke checked the prices and your cap before drafting</span>
                   <ul className="flex flex-col gap-1">
                     {po.checks.map((c) => (
                       <li key={c} className="flex items-center gap-1.5 text-body-2-regular text-text-primary">

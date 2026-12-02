@@ -45,7 +45,7 @@ export function EmailComposer({
       setText("");
       setNotice(
         result.simulated
-          ? `Reply recorded via ${channelName} (simulated — nothing left the machine).`
+          ? `Reply recorded via ${channelName} (test mode: not really sent).`
           : `Reply sent via ${channelName}.`,
       );
     });

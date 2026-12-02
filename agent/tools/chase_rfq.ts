@@ -14,7 +14,7 @@ export default defineTool({
     supplierIds: z.array(z.string()).optional().describe("Defaults to every asked supplier who has not quoted."),
     note: z.string().optional().describe("Context for the audit log, e.g. the buyer asked you to chase."),
   }),
-  label: { start: () => "Chase unanswered RFQs" },
+  label: { start: () => "Remind suppliers who haven't quoted" },
   async execute({ restockId, supplierIds, note }) {
     const state = await readState();
     const r = restockById(state, restockId);

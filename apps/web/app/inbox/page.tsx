@@ -73,7 +73,7 @@ export default async function InboxPage({
               <div className="flex flex-col gap-2">
                 <span className="text-headline-medium">No conversations</span>
                 <span className="text-body-regular text-text-secondary">
-                  Supplier RFQs and replies across email, WhatsApp, and phone will appear here.
+                  Quote requests and supplier replies across email, WhatsApp, and phone will appear here.
                 </span>
               </div>
             </div>

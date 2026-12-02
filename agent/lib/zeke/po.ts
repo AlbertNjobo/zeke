@@ -77,7 +77,7 @@ export async function sendPurchaseOrder(restockId: string): Promise<SendPoResult
     appendAudit(s, {
       actor: "zeke",
       action: `Sent ${rr.po.number}`,
-      detail: `${supplier.name}, AED ${formatMoney(total, 2)} incl. VAT, after the buyer approved the PO.${result.simulated ? ` Simulated: ${result.simulatedReason ?? "nothing left the machine"}.` : ""}`,
+      detail: `${supplier.name}, AED ${formatMoney(total, 2)} incl. VAT, after the buyer approved the PO.${result.simulated ? ` Simulated: ${result.simulatedReason ?? "test mode, not really sent"}.` : ""}`,
       restockId,
       supplierId: supplier.id,
     });
