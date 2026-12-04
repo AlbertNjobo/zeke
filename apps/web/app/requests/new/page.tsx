@@ -1,4 +1,6 @@
-import { AppShell } from "@/components/zeke/app-shell";
+import { RiArrowLeftLine } from "@remixicon/react";
+import Link from "next/link";
+import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { agentSettings } from "@zeke/agents";
 import { RequestForm } from "@/components/zeke/request-form";
 import { getState } from "@/lib/zeke/server";
@@ -11,16 +13,29 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   const { need } = await searchParams;
   return (
     <AppShell>
-      <div className="flex w-full max-w-180 flex-col gap-5 px-5 py-7 md:px-10">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-display-4-semibold tracking-tight">New request</h1>
-          <p className="text-body-regular text-text-secondary">
-            Tell Zeke what to buy. You&apos;ll confirm the spec, then approve who Zeke asks before anyone is contacted. You can also just ask Zeke in chat.
-          </p>
-        </div>
-        <section className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-5">
-          <RequestForm currency={company.currency} initial={need ? { need: need.slice(0, 120) } : undefined} discoverByDefault={agentSettings(company).discoverByDefault} />
-        </section>
+      <PageHeader>
+        <Link
+          href="/conversations"
+          className="inline-flex items-center gap-1 text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <RiArrowLeftLine className="size-4 rtl:-scale-x-100" aria-hidden />
+          Purchases
+        </Link>
+        <span className="text-text-tertiary" aria-hidden>/</span>
+        <h1 className="text-title-2-semibold tracking-tight text-text-primary">New request</h1>
+      </PageHeader>
+
+      <div className="flex w-full max-w-300 flex-col gap-5 px-5 py-6 md:px-8">
+        <p className="max-w-180 text-body-regular text-text-secondary">
+          Tell Zeke what to buy. You&apos;ll confirm the spec and approve the supplier shortlist before anyone is contacted.
+        </p>
+        <RequestForm
+          currency={company.currency}
+          orderLimit={company.orderLimit}
+          showWorkflowPreview
+          initial={need ? { need: need.slice(0, 120) } : undefined}
+          discoverByDefault={agentSettings(company).discoverByDefault}
+        />
       </div>
     </AppShell>
   );

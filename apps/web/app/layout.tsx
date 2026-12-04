@@ -14,9 +14,14 @@ export const metadata: Metadata = {
   description: "Zeke watches your stock, asks before it buys, and chases suppliers by email, WhatsApp and phone.",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{if(localStorage.getItem("boardui:theme")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
-    <html className={cx(sans.variable, mono.variable)} lang="en-US" dir="ltr">
+    <html className={cx(sans.variable, mono.variable)} lang="en-US" dir="ltr" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="font-sans">
         <a
           href="#main"

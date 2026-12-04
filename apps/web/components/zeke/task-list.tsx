@@ -45,7 +45,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
-      <div role="tablist" aria-label="Tasks" className="flex gap-1 overflow-x-auto border-b border-separator-border px-3">
+      <div role="tablist" aria-label="Tasks" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-3">
         {tabs.map((t) => {
           const on = t.id === tab?.id;
           return (
@@ -56,7 +56,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
               aria-selected={on}
               onClick={() => setActive(t.id)}
               className={cx(
-                "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                "flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                 on ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
               )}
             >

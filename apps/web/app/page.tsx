@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
+import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { TaskList, type TaskRow } from "@/components/zeke/task-list";
 import { StockBar } from "@/components/zeke/stock-bar";
@@ -30,15 +31,8 @@ import {
   type ZekeState,
 } from "@/lib/zeke/views";
 
-// Rendered per request: the greeting follows Dubai time and the cards follow Zeke's live state.
+// Rendered per request so the cards follow Zeke's live state.
 export const dynamic = "force-dynamic";
-
-function greeting() {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Dubai" }).format(new Date()));
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 export default async function HomePage() {
   const state = await getState();
@@ -76,8 +70,15 @@ export default async function HomePage() {
           <div className="flex w-full max-w-184 flex-col items-center gap-4">
             {/* Just a greeting and the box: the counts live in the cards below, said once. */}
             <div className="flex flex-col items-center gap-2.5">
-              <ZekeFace state={mood} expression={characterExpression(state)} size={40} decorative interactive />
-              <h2 className="text-title-2-medium tracking-tight text-text-primary">{greeting()}. What do you need?</h2>
+              <ZekeFace state={mood} expression={characterExpression(state)} size={42} decorative interactive />
+              <div className="flex flex-col items-center gap-1">
+                <h2 className="text-title-2-medium tracking-tight text-text-primary">
+                  <LocalGreeting />. What do you need?
+                </h2>
+                <p className="text-body-2-regular text-text-secondary">
+                  Ask Zeke in plain English — nothing is sent to a supplier until you approve.
+                </p>
+              </div>
             </div>
             <div className="flex w-full flex-col gap-2.5 text-start">
               <Composer placeholder="e.g. 20 litres of hand sanitiser by Friday…" />
@@ -147,23 +148,25 @@ export default async function HomePage() {
           />
         </Section>
 
-        <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-headline-medium text-text-primary">Stock watch</h2>
-            <Link
-              href="/stock"
-              className="inline-flex items-center gap-1 text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-            >
-              All stock items
-              <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-            </Link>
+        {lowItems.length > 0 ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-headline-medium text-text-primary">Low stock</h2>
+              <Link
+                href="/stock"
+                className="inline-flex items-center gap-1 text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+              >
+                All stock ({stocked.length})
+                <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
+              {lowItems.slice(0, 4).map((item) => (
+                <StockBar key={item.id} item={item} />
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-            {watch.map((item) => (
-              <StockBar key={item.id} item={item} />
-            ))}
-          </div>
-        </div>
+        ) : null}
       </div>
     </AppShell>
   );
@@ -193,9 +196,9 @@ function KpiCard({
       href={href}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card outline-none md:gap-4 md:p-5 transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="text-body-2-regular text-text-secondary">{label}</span>
-        <ReviewBadge tone={badge.tone} className="hidden sm:inline-flex">
+        <ReviewBadge tone={badge.tone}>
           {badge.text}
         </ReviewBadge>
       </div>
