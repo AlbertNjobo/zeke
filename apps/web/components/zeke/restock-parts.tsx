@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelIcon } from "@/components/zeke/channel";
-import { formatDeadline, formatMoney, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, humanizeDates, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
 import { poBlockerList, type PoBlocker } from "@zeke/placeholders";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { cx } from "@/utils/cx";
@@ -277,7 +277,7 @@ export function PurchaseOrderView({ po, supplier, company, blockers }: { po: Pur
             {po.checks.map((check) => (
               <li key={check} className="flex items-center gap-2.5">
                 <RiCheckLine className="size-4 shrink-0 text-state-success-mark" aria-hidden />
-                {check}
+                {humanizeDates(check)}
               </li>
             ))}
           </ul>

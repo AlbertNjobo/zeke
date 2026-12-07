@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { AppRail } from "@/components/zeke/app-rail";
 import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
-import { chatSessions } from "@/lib/zeke/chat-sessions";
 import { getState } from "@/lib/zeke/server";
 import {
   appMood,
@@ -25,8 +24,7 @@ interface AppShellProps {
 
 /** Collapsible Orchestra-style sidebar plus main canvas. */
 export async function AppShell({ children, zekeState, live = true, className }: AppShellProps) {
-  const [state, chats] = await Promise.all([getState(), chatSessions().catch(() => [])]);
-  const recentChats = chats.slice(0, 5).map((c) => ({ sessionId: c.sessionId, title: c.title }));
+  const state = await getState();
   // One source for every count of purchases: the same function the Overview and Purchases headers read.
   const needsYouCount = purchaseCounts(state).needsYou;
   // Candidates found by research are reviewed on a purchase's shortlist, so only suppliers nobody
@@ -45,7 +43,6 @@ export async function AppShell({ children, zekeState, live = true, className }: 
         needsYouCount={needsYouCount}
         pendingSuppliersCount={pendingSuppliersCount}
         lowStockCount={lowStockCount}
-        recentChats={recentChats}
         companyName={state.company.name}
         orderLimitLabel={`AED ${formatMoney(state.company.orderLimit)} cap`}
       />

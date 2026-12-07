@@ -31,6 +31,12 @@ export function seedIsStale(r: Restock, now = Date.now()) {
 export function refreshSeedPurchases(state: ZekeState, now = Date.now()): string[] {
   const fresh = seedState();
   const refreshed: string[] = [];
+  // Also replace any legacy bracketed placeholders on the company profile with clean demo values.
+  const isPlaceholder = (v: string) => /\[|\]|yourco/i.test(v);
+  if (isPlaceholder(state.company.zekeWhatsapp)) state.company.zekeWhatsapp = fresh.company.zekeWhatsapp;
+  if (isPlaceholder(state.company.zekeEmail)) state.company.zekeEmail = fresh.company.zekeEmail;
+  if (isPlaceholder(state.company.deliveryAddress)) state.company.deliveryAddress = fresh.company.deliveryAddress;
+
   state.restocks = state.restocks.map((r) => {
     if (!seedIsStale(r, now)) return r;
     const copy = fresh.restocks.find((x) => x.id === r.id);

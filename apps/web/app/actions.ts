@@ -10,7 +10,7 @@ import { failedRfqs, failureText, quoteCounts, formatMoney, isLow, itemById, new
 import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
-import { refreshSeedPurchases } from "@zeke/demo-tidy";
+import { refreshSeedPurchases, SEED_RESTOCK_IDS } from "@zeke/demo-tidy";
 import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
 import { readState, resetState, updateState } from "@zeke/store";
@@ -839,6 +839,26 @@ export async function updateStockItem(
   });
   refresh();
   return { ok: true };
+}
+
+export async function clearTestRequests(): Promise<{ ok: boolean; removed: number }> {
+  const removed = await updateState((s) => {
+    const keep = new Set<string>(SEED_RESTOCK_IDS);
+    const before = s.restocks.length;
+    s.restocks = s.restocks.filter((r) => keep.has(r.id));
+    const count = before - s.restocks.length;
+    refreshSeedPurchases(s);
+    if (count > 0) {
+      appendAudit(s, {
+        actor: "buyer",
+        action: "Cleared test requests",
+        detail: `Removed ${count} non-demo test request${count === 1 ? "" : "s"} and refreshed demo profile details.`,
+      });
+    }
+    return count;
+  });
+  refresh();
+  return { ok: true, removed };
 }
 
 export async function resetDemo() {

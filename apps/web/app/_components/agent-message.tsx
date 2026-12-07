@@ -24,6 +24,7 @@ import {
   RiWrenchLine,
 } from "@remixicon/react";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { OpenUIMessageText } from "@/components/zeke/openui-message";
 import { BashToolContent, ToolInput, ToolOutput } from "@/components/ai-elements/tool";
 import { Button, ButtonLink } from "@/components/base/buttons/button";
 import {
@@ -135,7 +136,13 @@ export function AgentMessage({
           Array.isArray(block) ? (
             <Steps asks={asks} key={partKey(block[0]!, index)} steps={block} view={view} />
           ) : (
-            <AgentMessagePart asks={asks} key={partKey(block, index)} part={block} />
+            <AgentMessagePart
+              asks={asks}
+              isAssistant={message.role === "assistant"}
+              key={partKey(block, index)}
+              onSendText={onSendText}
+              part={block}
+            />
           ),
         )}
         {interactiveCards}
@@ -165,9 +172,28 @@ function blocksOf(parts: readonly EveMessagePart[], asks: Asks): (EveMessagePart
   return blocks;
 }
 
-function AgentMessagePart({ asks, part }: { readonly asks: Asks; readonly part: EveMessagePart }) {
+function AgentMessagePart({
+  asks,
+  isAssistant,
+  onSendText,
+  part,
+}: {
+  readonly asks: Asks;
+  readonly isAssistant: boolean;
+  readonly onSendText?: (text: string) => void | Promise<void>;
+  readonly part: EveMessagePart;
+}) {
   switch (part.type) {
     case "text":
+      if (isAssistant) {
+        return (
+          <OpenUIMessageText
+            isStreaming={part.state === "streaming"}
+            onSendText={onSendText}
+            text={part.text}
+          />
+        );
+      }
       return (
         <MessageResponse caret="block" isAnimating={part.state === "streaming"}>
           {part.text}

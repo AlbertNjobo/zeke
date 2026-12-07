@@ -1,7 +1,8 @@
 "use client";
 
 import { RiShieldCheckLine } from "@remixicon/react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { allowInTestMode, approveSupplier } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
@@ -33,10 +34,11 @@ export function ShortlistPicker({
   onReject: () => void;
   onStopSearch?: () => void;
 }) {
+  const router = useRouter();
   // Approved suppliers start ticked; one the owner hasn't approved can't be ticked until they are.
   const [picked, setPicked] = useState<Set<string>>(() => new Set(rows.filter((r) => r.approved).map((r) => r.supplierId)));
   const seen = useRef(new Set(rows.map((r) => r.supplierId)));
-  const [busy, start] = useTransition();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>();
 
   // Suppliers added while the owner looks (the background search) arrive ticked if already approved.
@@ -55,7 +57,8 @@ export function ShortlistPicker({
   const chosen = rows.filter((r) => picked.has(r.supplierId));
   const simulated = chosen.filter((r) => !r.live).length;
   const unapproved = rows.filter((r) => !r.approved).length;
-  const disabled = pending || busy;
+  // Never lock supplier checkboxes while a single row's "allow address" or "approve supplier" action runs.
+  const disabled = pending;
 
   function toggle(id: string, on: boolean) {
     setPicked((current) => {
@@ -66,13 +69,19 @@ export function ShortlistPicker({
     });
   }
 
-  function act(action: () => Promise<{ ok: boolean; error?: string }>, then?: () => void) {
+  async function act(key: string, action: () => Promise<{ ok: boolean; error?: string }>, then?: () => void) {
     setNotice(undefined);
-    start(async () => {
+    setBusyKey(key);
+    try {
       const res = await action();
       if (!res.ok) setNotice(res.error ?? "That didn't go through.");
-      else then?.();
-    });
+      else {
+        then?.();
+        router.refresh();
+      }
+    } finally {
+      setBusyKey((current) => (current === key ? null : current));
+    }
   }
 
   return (
@@ -114,15 +123,20 @@ export function ShortlistPicker({
                         size="small"
                         variant="secondary"
                         leadingIcon={RiShieldCheckLine}
-                        disabled={disabled}
-                        onClick={() => act(() => approveSupplier(row.supplierId), () => toggle(row.supplierId, true))}
+                        disabled={disabled || busyKey === `approve:${row.supplierId}`}
+                        onClick={() => void act(`approve:${row.supplierId}`, () => approveSupplier(row.supplierId), () => toggle(row.supplierId, true))}
                       >
-                        Approve {row.name}
+                        {busyKey === `approve:${row.supplierId}` ? "Approving…" : `Approve ${row.name}`}
                       </Button>
                     ) : null}
                     {row.notAllowlisted ? (
-                      <Button size="small" variant="ghost" disabled={disabled} onClick={() => act(() => allowInTestMode(row.supplierId))}>
-                        Allow this address in test mode
+                      <Button
+                        size="small"
+                        variant="ghost"
+                        disabled={disabled || busyKey === `allow:${row.supplierId}`}
+                        onClick={() => void act(`allow:${row.supplierId}`, () => allowInTestMode(row.supplierId))}
+                      >
+                        {busyKey === `allow:${row.supplierId}` ? "Allowing…" : "Allow this address in test mode"}
                       </Button>
                     ) : null}
                   </div>

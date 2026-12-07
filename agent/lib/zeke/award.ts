@@ -1,5 +1,6 @@
 import { appendAudit } from "./audit";
 import { compareQuotes, formatMoney, itemById, nowIso, openQuestions, poTotals, round2, supplierById } from "./logic";
+import { formatDeadline } from "./timeline";
 import type { QuoteComparison, Restock, ZekeState } from "./types";
 
 /**
@@ -85,7 +86,7 @@ export function draftPo(state: ZekeState, r: Restock, supplierId: string, why: s
     checks: [
       `Under your AED ${formatMoney(limit)} limit for one order`,
       `Price matches ${supplier?.name ?? "the supplier"}'s quote`,
-      ...(quote.meetsDeadline ? [`Meets your must-have: delivered by ${r.deadline}`] : []),
+      ...(quote.meetsDeadline ? [`Meets your must-have: delivered by ${formatDeadline(r.deadline, r.createdAt)}`] : []),
       ...(supplier?.approved ? [`${supplier.name} is on your approved list`] : []),
     ],
     status: "draft",

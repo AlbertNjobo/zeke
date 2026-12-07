@@ -3,6 +3,7 @@
 import {
   RiAddLine,
   RiArrowDownSLine,
+  RiArrowLeftLine,
   RiCloseLine,
   RiExpandDiagonalLine,
   RiHistoryLine,
@@ -15,11 +16,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { getZekeIdentity } from "@/app/actions";
 import { AgentChat } from "@/app/_components/agent-chat";
 import { Button } from "@/components/base/buttons/button";
+import { SearchField } from "@/components/base/search-field/search-field";
+import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon } from "@/components/zeke/channel";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { LivePurchaseCard } from "@/components/zeke/live-purchase-card";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
-import type { ZekeIdentity } from "@/lib/zeke/views";
+import { shortTime, type ZekeIdentity } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 /**
@@ -44,6 +47,10 @@ export function useZekePanel() {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useZekePanel needs ZekePanelProvider");
   return ctx;
+}
+
+export function useOptionalZekePanel() {
+  return useContext(Ctx);
 }
 
 /** Suggestions that fit the page the owner is on. Each is sent as a first message. */
@@ -97,6 +104,7 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
   // A new key remounts the chat: for "New chat", or to send a suggestion as the first message.
   const [chatKey, setChatKey] = useState(0);
   const [firstPrompt, setFirstPrompt] = useState<string>();
+  const [showHistory, setShowHistory] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -116,6 +124,16 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     setSessionId(undefined);
     setResumeId(undefined);
     setFirstPrompt(prompt);
+    setShowHistory(false);
+    setChatKey((k) => k + 1);
+  }, []);
+
+  const openSession = useCallback((id: string) => {
+    localStorage.setItem(SESSION_KEY, id);
+    setSessionId(id);
+    setResumeId(id);
+    setFirstPrompt(undefined);
+    setShowHistory(false);
     setChatKey((k) => k + 1);
   }, []);
 
@@ -165,14 +183,15 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
                 <span className="truncate text-caption-1-regular text-text-tertiary">On {pageLabel(pathname)}</span>
               </div>
               <Button size="small" variant="ghost" iconOnly leadingIcon={RiAddLine} aria-label="New chat" onClick={() => startNew()} />
-              <Link
-                href="/archive"
+              <Button
+                size="small"
+                variant={showHistory ? "secondary" : "ghost"}
+                iconOnly
+                leadingIcon={RiHistoryLine}
                 aria-label="Chat history"
-                title="Chat history"
-                className="flex size-8 items-center justify-center rounded-md text-foreground-icon-secondary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              >
-                <RiHistoryLine className="size-4" aria-hidden />
-              </Link>
+                aria-pressed={showHistory}
+                onClick={() => setShowHistory((h) => !h)}
+              />
               <Link
                 href="/talk"
                 aria-label="Talk to Zeke"
@@ -181,7 +200,7 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
               >
                 <RiMicLine className="size-4" aria-hidden />
               </Link>
-              {sessionId ? (
+              {sessionId && !showHistory ? (
                 <Link
                   href={`/s/${sessionId}`}
                   aria-label="Open full screen"
@@ -193,42 +212,53 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
               ) : null}
               <Button size="small" variant="ghost" iconOnly leadingIcon={RiCloseLine} aria-label="Close Zeke" onClick={() => setOpen(false)} />
             </header>
-            <ZekeContacts />
-            {purchaseId ? <PinnedPurchase key={purchaseId} restockId={purchaseId} /> : null}
-            <div className="min-h-0 flex-1">
-              <AgentChat
-                key={chatKey}
-                embedded
-                sessionId={resumeId}
-                initialPrompt={firstPrompt}
-                onSessionStarted={(id) => {
-                  localStorage.setItem(SESSION_KEY, id);
-                  setFirstPrompt(undefined);
-                  setSessionId(id);
-                }}
-                emptyState={
-                  <div className="flex flex-col gap-3">
-                    <p className="text-headline-medium text-text-primary">What do you need?</p>
-                    <p className="text-body-2-regular text-text-secondary">
-                      Zeke can buy, reorder, find suppliers and answer questions. Nothing goes to a supplier without your yes.
-                    </p>
-                    <div className="flex flex-col gap-1.5">
-                      {suggestions.map((s) => (
-                        <button
-                          key={s.label}
-                          type="button"
-                          onClick={() => startNew(s.prompt)}
-                          className="flex items-center gap-2 rounded-lg border border-border-button-default px-3 py-2 text-start text-body-2-medium text-text-primary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-                        >
-                          <RiSparkling2Line className="size-4 shrink-0 text-accent-600" aria-hidden />
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                }
+            {showHistory ? (
+              <PanelHistory
+                activeSessionId={sessionId}
+                onPick={openSession}
+                onNewChat={() => startNew()}
+                onBack={() => setShowHistory(false)}
               />
-            </div>
+            ) : (
+              <>
+                <ZekeContacts />
+                {purchaseId ? <PinnedPurchase key={purchaseId} restockId={purchaseId} /> : null}
+                <div className="min-h-0 flex-1">
+                  <AgentChat
+                    key={chatKey}
+                    embedded
+                    sessionId={resumeId}
+                    initialPrompt={firstPrompt}
+                    onSessionStarted={(id) => {
+                      localStorage.setItem(SESSION_KEY, id);
+                      setFirstPrompt(undefined);
+                      setSessionId(id);
+                    }}
+                    emptyState={
+                      <div className="flex flex-col gap-3">
+                        <p className="text-headline-medium text-text-primary">What do you need?</p>
+                        <p className="text-body-2-regular text-text-secondary">
+                          Zeke can buy, reorder, find suppliers and answer questions. Nothing goes to a supplier without your yes.
+                        </p>
+                        <div className="flex flex-col gap-1.5">
+                          {suggestions.map((s) => (
+                            <button
+                              key={s.label}
+                              type="button"
+                              onClick={() => startNew(s.prompt)}
+                              className="flex items-center gap-2 rounded-lg border border-border-button-default px-3 py-2 text-start text-body-2-medium text-text-primary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                            >
+                              <RiSparkling2Line className="size-4 shrink-0 text-accent-600" aria-hidden />
+                              {s.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    }
+                  />
+                </div>
+              </>
+            )}
           </aside>
         ) : null}
       </div>
@@ -322,6 +352,116 @@ function PinnedPurchase({ restockId }: { restockId: string }) {
           <LivePurchaseCard restockId={restockId} />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+interface ChatSummary {
+  sessionId: string;
+  title: string;
+  at: string;
+  messageCount: number;
+}
+
+/** Inline chat history inside the Zeke Side Copilot (Omnea / Notion / Ramp pattern). */
+function PanelHistory({
+  activeSessionId,
+  onPick,
+  onNewChat,
+  onBack,
+}: {
+  activeSessionId?: string;
+  onPick: (sessionId: string) => void;
+  onNewChat: () => void;
+  onBack: () => void;
+}) {
+  const [chats, setChats] = useState<ChatSummary[] | null>(null);
+  const [query, setQuery] = useState("");
+  const fade = useScrollFade();
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/chats")
+      .then((res) => (res.ok ? res.json() : { chats: [] }))
+      .then((data: { chats?: ChatSummary[] }) => {
+        if (active) setChats(data.chats ?? []);
+      })
+      .catch(() => {
+        if (active) setChats([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    if (!chats) return [];
+    const q = query.trim().toLowerCase();
+    return q ? chats.filter((c) => c.title.toLowerCase().includes(q)) : chats;
+  }, [chats, query]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col gap-2.5 border-b border-separator-border p-3">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1 rounded-md text-caption-1-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            <RiArrowLeftLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+            Back to chat
+          </button>
+          <Button size="small" variant="secondary" leadingIcon={RiAddLine} onClick={onNewChat}>
+            New chat
+          </Button>
+        </div>
+        <SearchField
+          aria-label="Search past chats"
+          placeholder="Search chat history…"
+          size="small"
+          value={query}
+          onChange={setQuery}
+        />
+      </div>
+
+      <div className="relative min-h-0 flex-1">
+        <div onScroll={fade.onScroll} className="h-full overflow-y-auto p-2">
+          {chats === null ? (
+            <p className="px-2 py-6 text-center text-caption-1-regular text-text-tertiary">Loading chats…</p>
+          ) : filtered.length === 0 ? (
+            <p className="px-2 py-6 text-center text-caption-1-regular text-text-secondary">
+              {chats.length === 0 ? "No past chats yet." : "No chats match your search."}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-0.5">
+              {filtered.map((chat) => {
+                const isCurrent = chat.sessionId === activeSessionId;
+                return (
+                  <li key={chat.sessionId}>
+                    <button
+                      type="button"
+                      onClick={() => onPick(chat.sessionId)}
+                      className={cx(
+                        "flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-2 text-start outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                        isCurrent
+                          ? "bg-background-secondary-default text-text-primary"
+                          : "text-text-primary hover:bg-background-secondary-hover",
+                      )}
+                    >
+                      <span className="truncate text-body-2-medium">{chat.title}</span>
+                      <span className="text-caption-2-regular tabular-nums text-text-tertiary">
+                        {shortTime(chat.at)} · {chat.messageCount} msgs
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <ScrollFade progress={fade.progress} />
+      </div>
     </div>
   );
 }

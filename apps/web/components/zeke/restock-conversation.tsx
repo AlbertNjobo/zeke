@@ -98,7 +98,10 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
       try {
         const result = await action();
         if (!result.ok) setNotice({ tone: "error", text: result.error ?? "Zeke didn't get that." });
-        else if (okText) setNotice({ tone: "ok", text: okText });
+        else {
+          if (okText) setNotice({ tone: "ok", text: okText });
+          router.refresh();
+        }
       } catch (error) {
         setNotice({ tone: "error", text: error instanceof Error ? error.message : "That didn't work. Try again." });
       }

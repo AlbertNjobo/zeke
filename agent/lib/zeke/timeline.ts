@@ -149,6 +149,8 @@ export function purchaseRisk(state: ZekeState, r: Restock, now = Date.now()): Ri
   const when = formatDeadline(r.deadline, r.createdAt, now);
 
   if (left < 0) {
+    // Old expired demo/test deadlines (more than 3 days past) are stale dates to clean up, not live emergencies.
+    if (left < -3 * DAY) return { atRisk: false, reasons: [], dueAt };
     reasons.push(`The ${when} deadline has passed and nothing has been ordered.`);
     return { atRisk: true, reasons, dueAt };
   }

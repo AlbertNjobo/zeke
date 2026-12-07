@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { InputBase, TextField } from "@/components/base/input/input";
+import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
 
 interface ComposerProps {
@@ -15,15 +16,21 @@ interface ComposerProps {
 }
 
 /**
- * Message box for Zeke. Sending opens the live agent chat (/s), where the eve agent answers.
- * The typed text is carried over so the conversation starts from it.
+ * Message box for Zeke. Sending opens the Zeke side copilot right beside the current page,
+ * carrying the typed prompt so the buyer never loses their place in the workspace.
  */
 export function Composer({ id, placeholder, hint, className }: ComposerProps) {
   const router = useRouter();
+  const panel = useOptionalZekePanel();
   const [value, setValue] = useState("");
 
   function send() {
     const text = value.trim();
+    setValue("");
+    if (panel) {
+      panel.show(text || undefined);
+      return;
+    }
     router.push(text ? `/s?q=${encodeURIComponent(text)}` : "/s");
   }
 

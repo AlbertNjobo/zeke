@@ -4,7 +4,6 @@ import {
   RiAddLine,
   RiBox3Line,
   RiChat3Line,
-  RiHistoryLine,
   RiHome5Line,
   RiInboxLine,
   RiMenuLine,
@@ -38,13 +37,11 @@ const PRIMARY_NAV = [
   { href: "/inbox", label: "Inbox", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
 ] as const;
 
+/**
+ * Operations App + Side Copilot (Omnea / Notion / Ramp): the left rail holds only work areas.
+ * Chat and chat history live inside the Ask Zeke side panel (⌘J).
+ */
 const WORKSPACE_NAV = [
-  {
-    href: "/archive",
-    label: "Chat history",
-    icon: RiHistoryLine,
-    match: (p: string) => p.startsWith("/archive") || p.startsWith("/s"),
-  },
   {
     href: "/settings",
     label: "Settings",
@@ -53,18 +50,12 @@ const WORKSPACE_NAV = [
   },
 ] as const;
 
-export interface RecentChatItem {
-  sessionId: string;
-  title: string;
-}
-
 export interface AppRailProps {
   zekeState: ZekeState;
   expression?: string;
   needsYouCount: number;
   pendingSuppliersCount: number;
   lowStockCount: number;
-  recentChats?: RecentChatItem[];
   companyName: string;
   orderLimitLabel: string;
 }
@@ -75,7 +66,6 @@ export function AppRail({
   needsYouCount,
   pendingSuppliersCount,
   lowStockCount,
-  recentChats = [],
   companyName,
   orderLimitLabel,
 }: AppRailProps) {
@@ -264,9 +254,6 @@ export function AppRail({
           </ul>
 
           <div className="flex flex-col gap-1 border-t border-separator-border pt-4">
-            <div className={cx("pb-1", collapsed ? "flex justify-center" : "px-0.5")}>
-              <AskZekeButton compact={collapsed} className={collapsed ? "size-9 justify-center px-0" : "w-full justify-start"} />
-            </div>
             <ul className="flex flex-col gap-0.5">
               {WORKSPACE_NAV.map(({ href, label, icon: Icon, match }) => {
                 const active = match(pathname);
@@ -291,45 +278,6 @@ export function AppRail({
                 );
               })}
             </ul>
-
-            {!collapsed && recentChats.length > 0 ? (
-              <div className="mt-2 flex flex-col gap-1 px-1">
-                <div className="flex items-center justify-between px-1.5">
-                  <span className="text-caption-2-medium text-text-tertiary">Recent chats</span>
-                  <Link
-                    href="/s"
-                    aria-label="New chat with Zeke"
-                    title="New chat"
-                    className="rounded-md p-0.5 text-text-tertiary outline-none hover:bg-background-secondary-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-                  >
-                    <RiAddLine className="size-3.5" aria-hidden />
-                  </Link>
-                </div>
-                <ul className="flex flex-col gap-0.5">
-                  {recentChats.map((chat) => {
-                    const href = `/s/${chat.sessionId}`;
-                    const active = pathname === href;
-                    return (
-                      <li key={chat.sessionId}>
-                        <Link
-                          href={href}
-                          aria-current={active ? "page" : undefined}
-                          title={chat.title}
-                          className={cx(
-                            "block truncate rounded-lg px-2 py-1.5 text-caption-1-regular outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                            active
-                              ? "bg-background-secondary-default text-text-primary"
-                              : "text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
-                          )}
-                        >
-                          {chat.title}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
           </div>
         </nav>
 

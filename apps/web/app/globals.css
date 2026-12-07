@@ -1,5 +1,6 @@
 @import "../styles/globals.css";
 @import "tw-animate-css";
+@import "@openuidev/react-ui/layered/styles/index.css";
 @source "../node_modules/streamdown/dist/*.js";
 
 /*

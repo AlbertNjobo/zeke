@@ -1,14 +1,16 @@
 "use client";
 
-import { RiArrowDownSLine, RiCalendarCheckLine, RiFlaskLine, RiRefreshLine, RiSearchEyeLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiCalendarCheckLine, RiDeleteBin6Line, RiFlaskLine, RiRefreshLine, RiSearchEyeLine } from "@remixicon/react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { refreshDemoDates, resetDemo, runStockCheck } from "@/app/actions";
+import { clearTestRequests, refreshDemoDates, resetDemo, runStockCheck } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Popover, PopoverHeader, PopoverTrigger } from "@/components/base/popover/popover";
 
 export function HomeActions() {
+  const router = useRouter();
   const [pending, start] = useTransition();
-  const [busyAction, setBusyAction] = useState<"reset" | "stock" | "dates" | null>(null);
+  const [busyAction, setBusyAction] = useState<"reset" | "stock" | "dates" | "tidy" | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDates, setConfirmDates] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
@@ -26,6 +28,7 @@ export function HomeActions() {
       try {
         await resetDemo();
         setNotice({ tone: "ok", text: "Demo data reset." });
+        router.refresh();
       } catch (e) {
         setNotice({ tone: "error", text: e instanceof Error ? e.message : "Could not reset demo. Try again." });
       } finally {
@@ -47,6 +50,7 @@ export function HomeActions() {
     setBusyAction("dates");
     start(async () => {
       const result = await refreshDemoDates();
+      if (result.ok) router.refresh();
       setNotice(
         !result.ok
           ? { tone: "error", text: result.error ?? "Couldn't refresh the demo." }
@@ -65,6 +69,7 @@ export function HomeActions() {
     start(async () => {
       try {
         const result = await runStockCheck();
+        if (result.ok) router.refresh();
         setNotice(
           result.ok
             ? { tone: "ok", text: "Stock check started." }
@@ -72,6 +77,28 @@ export function HomeActions() {
         );
       } catch (e) {
         setNotice({ tone: "error", text: e instanceof Error ? e.message : "Stock check failed. Try again." });
+      } finally {
+        setBusyAction(null);
+      }
+    });
+  }
+
+  function handleClearTests() {
+    setConfirmReset(false);
+    setConfirmDates(false);
+    setBusyAction("tidy");
+    start(async () => {
+      try {
+        const result = await clearTestRequests();
+        setNotice({
+          tone: "ok",
+          text: result.removed
+            ? `Removed ${result.removed} test request${result.removed === 1 ? "" : "s"} and refreshed demo details.`
+            : "No extra test requests found; demo details refreshed.",
+        });
+        router.refresh();
+      } catch (e) {
+        setNotice({ tone: "error", text: e instanceof Error ? e.message : "Could not clear test requests." });
       } finally {
         setBusyAction(null);
       }
@@ -92,6 +119,9 @@ export function HomeActions() {
           </Button>
           <Button variant="secondary" size="small" leadingIcon={RiCalendarCheckLine} disabled={pending} onClick={handleRefreshDates}>
             {busyAction === "dates" ? "Refreshing…" : confirmDates ? "Confirm refresh?" : "Refresh demo dates"}
+          </Button>
+          <Button variant="secondary" size="small" leadingIcon={RiDeleteBin6Line} disabled={pending} onClick={handleClearTests}>
+            {busyAction === "tidy" ? "Clearing…" : "Clear test requests"}
           </Button>
           <Button
             variant="secondary"
