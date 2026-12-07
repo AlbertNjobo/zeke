@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { InputBase, TextField } from "@/components/base/input/input";
-import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
 
 interface ComposerProps {
@@ -16,21 +15,17 @@ interface ComposerProps {
 }
 
 /**
- * Message box for Zeke. Sending opens the Zeke side copilot right beside the current page,
- * carrying the typed prompt so the buyer never loses their place in the workspace.
+ * Primary message box on Overview. Sending opens Zeke in the full center canvas (/s)
+ * so purchase forms, quote comparisons, and OpenUI views have full width; the side copilot
+ * (⌘J) stays available as a quick helper while browsing other pages.
  */
 export function Composer({ id, placeholder, hint, className }: ComposerProps) {
   const router = useRouter();
-  const panel = useOptionalZekePanel();
   const [value, setValue] = useState("");
 
   function send() {
     const text = value.trim();
     setValue("");
-    if (panel) {
-      panel.show(text || undefined);
-      return;
-    }
     router.push(text ? `/s?q=${encodeURIComponent(text)}` : "/s");
   }
 

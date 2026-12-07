@@ -109,7 +109,7 @@ export function InlineRequestForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mt-3 w-full">
+    <form onSubmit={handleSubmit} noValidate className="@container mt-3 w-full">
       <TrayCard
         attention
         footer={
@@ -144,7 +144,7 @@ export function InlineRequestForm({
             isRequired
           />
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @md:grid-cols-2">
             <Input
               name="quantity"
               autoComplete="off"
@@ -191,7 +191,7 @@ export function InlineRequestForm({
             hint={fieldErrors.spec}
           />
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @md:grid-cols-2">
             <Input
               name="deliveryCity"
               autoComplete="off"

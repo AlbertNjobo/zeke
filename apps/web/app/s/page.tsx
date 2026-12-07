@@ -6,7 +6,7 @@ export default async function NewSessionPage({ searchParams }: { readonly search
   const { q } = await searchParams;
   return (
     <AppShell zekeState="thinking">
-      <AgentChat sessionless initialPrompt={q} />
+      <AgentChat sessionless initialPrompt={q} backHref="/chats" backLabel="Chat history" />
     </AppShell>
   );
 }
