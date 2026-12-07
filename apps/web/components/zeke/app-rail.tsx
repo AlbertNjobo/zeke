@@ -252,36 +252,33 @@ export function AppRail({
               );
             })}
           </ul>
-
-          <div className="flex flex-col gap-1 border-t border-separator-border pt-4">
-            <ul className="flex flex-col gap-0.5">
-              {WORKSPACE_NAV.map(({ href, label, icon: Icon, match }) => {
-                const active = match(pathname);
-                return (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      aria-current={active ? "page" : undefined}
-                      title={collapsed ? label : undefined}
-                      className={cx(
-                        "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                        collapsed && "justify-center px-0",
-                        active
-                          ? "border border-transparent bg-background-secondary-default text-text-primary"
-                          : "border border-transparent text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
-                      )}
-                    >
-                      <Icon className="size-4.5 shrink-0" aria-hidden />
-                      {!collapsed ? <span className="truncate">{label}</span> : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
         </nav>
 
         <div className="flex flex-col gap-2 border-t border-separator-border p-3">
+          <ul className="flex flex-col gap-0.5">
+            {WORKSPACE_NAV.map(({ href, label, icon: Icon, match }) => {
+              const active = match(pathname);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    title={collapsed ? label : undefined}
+                    className={cx(
+                      "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                      collapsed && "justify-center px-0",
+                      active
+                        ? "border border-transparent bg-background-secondary-default text-text-primary"
+                        : "border border-transparent text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary",
+                    )}
+                  >
+                    <Icon className="size-4.5 shrink-0" aria-hidden />
+                    {!collapsed ? <span className="truncate">{label}</span> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
           <div className={cx("flex", collapsed && "justify-center")}>
             <ThemeToggle collapsed={collapsed} />
           </div>
