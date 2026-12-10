@@ -31,7 +31,7 @@ export const MessageContent = ({ children, className, ...props }: MessageContent
   <div
     className={cx(
       "flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-body-regular",
-      "group-[.is-user]:ms-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-accent-600 group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:text-text-white",
+      "group-[.is-user]:ms-auto group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-badge-new-background group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-text-primary",
       // Streamdown links default to text-primary, which matches the user bubble background.
       "group-[.is-user]:[&_[data-streamdown=link]]:text-current",
       "group-[.is-assistant]:w-full group-[.is-assistant]:text-text-primary",

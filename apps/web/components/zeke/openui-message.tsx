@@ -4,14 +4,12 @@ import { BuiltinActionType, Renderer, type ActionEvent } from "@openuidev/react-
 import { ThemeProvider } from "@openuidev/react-ui";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
-import { library } from "@/lib/openui";
+import { zekeChatLibrary } from "@/lib/openui";
 
 function toModelMessage(event: ActionEvent): string {
-  const lines = [`User clicked: ${event.humanFriendlyMessage}`];
-  if (event.formState && Object.keys(event.formState).length > 0) {
-    lines.push(`Form values: ${JSON.stringify(event.formState)}`);
-  }
-  return lines.join("\n");
+  // A tapped next step reads as the buyer saying it; only a form needs its values spelled out.
+  if (!event.formState || Object.keys(event.formState).length === 0) return event.humanFriendlyMessage;
+  return [`User submitted: ${event.humanFriendlyMessage}`, `Form values: ${JSON.stringify(event.formState)}`].join("\n");
 }
 
 type Segment =
@@ -89,10 +87,10 @@ export function OpenUIMessageText({
       {segments.map((seg, i) =>
         seg.kind === "openui" ? (
           <ThemeProvider key={`openui-${i}`} mode={mode}>
-            <div className="w-full overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card">
+            <div className="w-full min-w-0">
               <Renderer
                 response={seg.content}
-                library={library}
+                library={zekeChatLibrary}
                 isStreaming={isStreaming}
                 onAction={handleAction}
               />
