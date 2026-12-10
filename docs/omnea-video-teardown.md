@@ -289,3 +289,24 @@ Source: https://www.youtube.com/watch?v=vMkzm852NyU. Paul Mumford (Product Direc
 5. **A due-date banner on the purchase.** "Quotes due Thu 12 Dec" at the top of the purchase while Zeke waits, with the expected finish date in the header.
 
 **What to leave out:** questionnaires and forms, weighted section scoring, confidence percentages, multi-owner workflows and internal/external comment threads. They suit a procurement team running a $125k RFP, not a clinic manager buying sanitiser. One buyer, one approval, plain words: §6 still holds.
+
+## 9. Third video: "Price Intelligence | Omnea x Tropic" (4:04)
+
+Source: https://www.youtube.com/watch?v=8dpGVLiTS1c. Josh (senior PM) explains it around one question: *are we getting a fair price?* The vendor knows what everyone else paid and the buyer doesn't. Benchmark tools sit in a separate app, so people rarely open them, and finding out you overpaid doesn't make anyone renegotiate.
+
+**Screens shown**
+- **0:55 Workflow builder.** A "Price Intelligence" block that auto-completes instantly on every request, using the quote from the intake form. A "Renegotiate Contract" task follows it, but only on the "High savings potential" branch, so the team spends time only where there is money to save.
+- **1:20 Price Intelligence panel** on the request (Jira, $175 per licence per year). The quote file is linked. A red-to-green bar has a "Market median" marker and a black "Your price" marker. It shows "$28 above market median ($147)", a "Savings opportunity: High" tag, and a red **Renegotiate** verdict with one sentence of reasoning and the saving ("about $21,084 a year"). The data source is credited.
+- **2:05 Below it, collapsible:** *Market insights*, a *Negotiation playbook* (target price, volume, price protection, timing, terms) ending in "What would you like to do next? **Draft supplier email** · **Generate call notes**", and *Key competitors* as alternatives. Reject and Approve buttons sit at the bottom.
+- **2:55 Chat.** "Is this a good renewal quote for Gong?" plus the quote file gives a benchmark straight away, before any request exists.
+
+**What Zeke should take**
+Zeke has no market benchmark data, but it has something just as useful for an SMB: **its own history**. That means past POs, past quotes for the same item, and every quote in the current round.
+1. **A price check on every quote, run automatically.** For each item, compare the quoted unit price with what the business last paid, its usual range and the other quotes in this round. Show one bar with "Usual" and "This quote" markers and a verdict in plain words: *Good price*, *Normal*, or *High: AED 3.20 above what you paid last time (AED 18.50 in October)*. Put it in the quote comparison and the review card. It needs no new data source, only `orders` and `quotes` from state.
+2. **Act only when it matters.** If a quote is more than about 10% above the usual price (or the cheapest current quote), Zeke suggests one action: *Ask for a better price*. It drafts a short, polite email or WhatsApp reply that cites the last price paid, and sends it only after the buyer approves, the same gate as every other message. Below that threshold, Zeke says nothing.
+3. **Alternatives next to the verdict.** When a price is high, show the other suppliers who quoted, or who carry the item, as one tap to "Ask them too".
+4. **Ask in chat.** "Is AED 22 a good price for nitrile gloves?" gets the same check from history, with an OpenUI block (the bar plus the verdict).
+
+**Leave out:** market insight essays, multi-section negotiation playbooks, and call notes. One verdict, one number, one suggested action is enough for a clinic manager.
+
+**Where it fits in §4:** after step 2 (Before-you-approve panel). The price check becomes one row of that panel.
