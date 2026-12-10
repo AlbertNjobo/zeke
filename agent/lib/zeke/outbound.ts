@@ -172,7 +172,7 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   const plan = deliveryPlan(supplier, channel, company);
   const why = plan.note?.replace(/^Simulated: /, "");
   if (channel === "whatsapp") {
-    const result = await sendWhatsapp(supplier, message, { companyName: company.name });
+    const result = await sendWhatsapp(supplier, message, { companyName: company.name, content: email });
     return { channel, to: result.to, message, simulated: result.simulated, simulatedReason: result.simulated ? why : undefined, providerMessageId: result.providerMessageId };
   }
   if (channel === "phone") {

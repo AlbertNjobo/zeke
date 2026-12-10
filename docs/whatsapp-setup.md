@@ -34,7 +34,31 @@ Outside the 24-hour customer-service window, WhatsApp only delivers approved tem
 - Language: English (`en`; set `WHATSAPP_TEMPLATE_LANGUAGE` if different)
 - Body: `Hello, this is Zeke for {{1}}. {{2}}`
 
-Zeke fills `{{1}}` with the company name and `{{2}}` with the exact RFQ copy the buyer approved on the shortlist. Reminders (`chase_rfq`) are free-form, so they go out only inside the 24-hour window; outside it Zeke chases by email or waits.
+Zeke fills `{{1}}` with the company name and `{{2}}` with the exact RFQ copy the buyer approved on the shortlist.
+
+### Optional: the structured quote request (`zeke_quote`)
+
+A nicer first message, with a header and two tap-to-answer buttons. Create it in **WhatsApp Manager → Message templates → Create template**:
+
+- Category: **Utility**, name `zeke_quote`, language English (`en`)
+- Header (Text): `📦 Quote request`
+- Body:
+
+  ```
+  Hello, this is Zeke, the purchasing assistant for *{{1}}*.
+
+  We'd like a quote for *{{2}}*, delivered by *{{3}}* to {{4}}.
+
+  Please reply with your price per unit, delivery date and payment terms. A PDF quote is welcome too.
+  ```
+
+  Sample values for review: `Oasis Clinics`, `120 rolls of Masking tape`, `Tue, 15 Dec 2026`, `Dubai Healthcare City`.
+- Footer: `Reply here or tap a button`
+- Buttons → **Quick reply**: `Send my quote`, `Can't supply`
+
+Then set `WHATSAPP_QUOTE_TEMPLATE=zeke_quote`. Zeke uses it for quote requests outside the 24-hour window and keeps `zeke_rfq` for everything else. A button tap comes back as a normal supplier reply ("Send my quote" or "Can't supply") on the purchase.
+
+Inside the window no template is needed: quote requests and purchase orders go out as interactive messages with a header (`Quote request`, `Purchase order PO-0142`), the approved text, a footer and reply buttons (`Send my quote` / `Can't supply`, or `Confirm order` / `I have a question`). Reminders (`chase_rfq`) are free-form, so they go out only inside the 24-hour window; outside it Zeke chases by email or waits.
 
 ## 3. Webhook
 
@@ -57,6 +81,7 @@ Set these on the Vercel project (then `vercel env pull` for local runs):
 | `WHATSAPP_APP_SECRET` | App settings → Basic → App secret |
 | `WHATSAPP_VERIFY_TOKEN` | the verify token you chose |
 | `WHATSAPP_RFQ_TEMPLATE` | the approved template name |
+| `WHATSAPP_QUOTE_TEMPLATE` | optional, the structured `zeke_quote` template |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | optional, default `en` |
 | `WHATSAPP_ALLOWED_NUMBERS` | optional comma list; when set, only these numbers are filed |
 | `ZEKE_SUPPLIER_PHONES` | optional `supplierId=phone` pairs that replace directory numbers at runtime, for test suppliers |
