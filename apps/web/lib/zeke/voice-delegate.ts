@@ -47,8 +47,17 @@ export class VoiceDelegate {
         channel: LiveContextChannel,
         content: string,
       ) => Promise<void>;
+      /**
+       * "relay" (GPT-Live-1): lines are notes the voice model rephrases. "direct" (browser speech):
+       * lines are read out to the buyer word for word, so they're written to them.
+       */
+      readonly voice?: "relay" | "direct";
     },
   ) {}
+
+  private line(key: keyof typeof RELAY_LINES, arg = ""): string {
+    return (this.options.voice === "direct" ? DIRECT_LINES : RELAY_LINES)[key](arg);
+  }
 
   /** Returns whether the request goes to eve as a message, rather than answering a prompt. */
   delegate(id: string, request: string): boolean {
@@ -59,7 +68,7 @@ export class VoiceDelegate {
       void this.options.agent
         .respond([{ optionId: option.id, interactionId: prompt.interactionId }])
         .catch(() => {});
-      this.speak(id, `The user's answer was recorded: ${option.label}.`);
+      this.speak(id, this.line("recorded", option.label));
       return false;
     }
 
@@ -67,7 +76,7 @@ export class VoiceDelegate {
     // Covers free-text questions and sign-ins too. The voice model never
     // guesses, so without this it goes quiet until the step on screen is done.
     if (this.held)
-      this.speak(id, "The agent will get to this once the user finishes the step on screen.");
+      this.speak(id, this.line("later"));
     this.drain();
     return true;
   }
@@ -85,11 +94,7 @@ export class VoiceDelegate {
 
     switch (event.type) {
       case "call.requested":
-        this.append(
-          id,
-          "thinking",
-          `The agent is running ${event.data.capability.label ?? event.data.capability.name}.`,
-        );
+        this.append(id, "thinking", this.line("running", event.data.capability.label ?? event.data.capability.name));
         return;
       case "content.completed":
         if (
@@ -118,9 +123,8 @@ export class VoiceDelegate {
         this.speak(
           id,
           this.prompts.length === 0
-            ? "The agent needs the user to finish a step on screen, such as signing in."
-            : `The agent needs the user's answer: ${this.prompts.join(" ")} ` +
-                (choices ? `The user can say ${choices}, or use the buttons on screen.` : ""),
+            ? this.line("onScreen")
+            : `${this.line("needs", this.prompts.join(" "))} ${choices ? this.line("choices", choices) : ""}`.trim(),
         );
         this.prompts = [];
         return;
@@ -135,7 +139,7 @@ export class VoiceDelegate {
           return;
         }
         if (event.data.outcome === "completed" && !this.answered)
-          this.speak(id, "The agent finished without a reply.");
+          this.speak(id, this.line("noReply"));
         this.current = undefined;
         this.held = false;
         return;
@@ -145,7 +149,7 @@ export class VoiceDelegate {
   /** Call when a send fails before eve streams anything back. */
   fail(): void {
     if (this.current === undefined || this.disposed) return;
-    this.speak(this.current, "The agent could not finish that request.");
+    this.speak(this.current, this.line("failed"));
     this.current = undefined;
   }
 
@@ -193,6 +197,30 @@ export class VoiceDelegate {
     });
   }
 }
+
+/** What the voice says about the agent's progress: notes for GPT-Live-1 to rephrase... */
+const RELAY_LINES = {
+  recorded: (label: string) => `The user's answer was recorded: ${label}.`,
+  later: () => "The agent will get to this once the user finishes the step on screen.",
+  running: (tool: string) => `The agent is running ${tool}.`,
+  onScreen: () => "The agent needs the user to finish a step on screen, such as signing in.",
+  needs: (prompt: string) => `The agent needs the user's answer: ${prompt}`,
+  choices: (choices: string) => `The user can say ${choices}, or use the buttons on screen.`,
+  noReply: () => "The agent finished without a reply.",
+  failed: () => "The agent could not finish that request.",
+};
+
+/** ...or the words read straight to the buyer by the browser's voice. */
+const DIRECT_LINES: typeof RELAY_LINES = {
+  recorded: (label) => `Got it: ${label}.`,
+  later: () => "I'll get to that once you finish the step on screen.",
+  running: (tool) => tool,
+  onScreen: () => "I need you to finish a step on screen first.",
+  needs: (prompt) => prompt,
+  choices: (choices) => `You can say ${choices}, or tap a button.`,
+  noReply: () => "Done.",
+  failed: () => "Sorry, I couldn't finish that.",
+};
 
 /**
  * eve answers a typed reply that is exactly an option's id or label. Speech

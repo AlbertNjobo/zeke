@@ -4,12 +4,24 @@ Zeke has two voices:
 
 | | Who | How | Code |
 | --- | --- | --- | --- |
-| **Talk** (`/talk`) | The buyer | Live conversation in the browser. GPT-Live-1 is the voice, the eve agent does the work, approvals can be spoken or clicked. | `apps/web/components/zeke/voice-call.tsx`, `apps/web/lib/zeke/voice-*.ts`, `apps/web/app/api/live/client-secret/route.ts` |
+| **Talk** (`/talk`) | The buyer | Live conversation in the browser. Free by default (the browser's own speech); GPT-Live-1 when enabled. The eve agent does the work, approvals can be spoken or clicked. | `apps/web/components/zeke/browser-voice-call.tsx`, `voice-call.tsx`, `voice-transcript.tsx`, `apps/web/lib/zeke/browser-speech.ts`, `voice-*.ts`, `apps/web/app/api/live/client-secret/route.ts` |
 | **Phone line** | Suppliers | A Twilio number. Suppliers text it or call and speak; eve transcribes the call. RFQs to suppliers who prefer the phone go out as SMS from it. | `agent/channels/twilio.ts`, `agent/lib/zeke/sms.ts` |
 
 Both are adapted from eve: the browser voice from `eve-voice-template`, the line from eve's Twilio channel.
 
 ## Talk (browser voice)
+
+### Free voice (default)
+
+Nothing to set up. `/talk` uses the browser's Web Speech API: speech recognition hears the buyer, `speechSynthesis` reads Zeke's replies. No key and no cost. The same eve agent and the same `VoiceDelegate` do the work, so spoken approvals still go through eve's prompts (say the choice's name, or tap it).
+
+- Works in Chrome, Edge and Safari. Firefox can't listen; the page says so. Chrome sends the audio to Google's speech service.
+- Zeke stops listening while it talks, so it doesn't hear itself; tap **Stop** to cut it off. It hears you after you pause for about a second.
+- Voices are the device's own: natural on macOS, iOS and Chrome with Google voices, robotic on some Linux setups.
+
+### GPT-Live-1 (paid, optional)
+
+More natural, and you can interrupt mid-sentence. When `ZEKE_VOICE_ENABLED=1`, `/talk` uses it instead; `/talk?voice=free` still opens the free one.
 
 1. The AI Gateway team needs credits: GPT-Live-1 is not on the free tier. Calls bill per second, including silence.
 2. Set `ZEKE_VOICE_ENABLED=1` on Vercel and redeploy. On Vercel the token route authenticates to the Gateway with the project's OIDC token; locally set `AI_GATEWAY_API_KEY`.

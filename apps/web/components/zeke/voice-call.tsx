@@ -5,13 +5,10 @@ import { createOpenAI, type Experimental_OpenAIRealtimeModelLiveOptions as OpenA
 import { experimental_useRealtime as useRealtime } from "@ai-sdk/react";
 import { RiLoader4Line, RiMicLine, RiMicOffLine, RiPhoneLine, RiCloseLine } from "@remixicon/react";
 import type { Experimental_RealtimeServerEvent as RealtimeServerEvent } from "ai";
-import { interaction, interactions } from "eve/events";
-import { type EveMessage, useEveAgent } from "eve/react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AgentMessage } from "@/app/_components/agent-message";
+import { useEveAgent } from "eve/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
-import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { type VoiceTurn, VoiceTranscript } from "@/components/zeke/voice-transcript";
 import { Button } from "@/components/base/buttons/button";
 import { LIVE_INSTRUCTIONS, LIVE_MODEL, LIVE_WEBSOCKET_URL, MAX_CALL_SECONDS } from "@/lib/zeke/voice-config";
 import { VoiceDelegate } from "@/lib/zeke/voice-delegate";
@@ -30,7 +27,7 @@ const sessionConfig = {
 // Gives trailing transcript words a moment to arrive after a delegation starts.
 const TRANSCRIPT_SETTLE_MS = 300;
 
-type Turn = { speaker: "user" | "assistant"; text: string };
+type Turn = VoiceTurn;
 
 /** Talk to Zeke: GPT-Live-1 is the voice, the eve agent does the work, approvals can be spoken or clicked. */
 export function VoiceCall() {
@@ -150,60 +147,24 @@ export function VoiceCall() {
   }
 
   const muted = rt.session?.isInputMuted ?? false;
-  const canRespond = (requestId: string) => interaction(agent.view, requestId)?.status === "open";
-  const questionsFor = (callId: string) =>
-    interactions(agent.view).filter((input) => input.request.kind === "question" && input.call?.callId === callId);
-
-  // eve's k-th user message is the k-th request sent. Its text duplicates the transcript, and so does
-  // the spoken answer, so only tool calls and approval prompts show.
-  const activity: EveMessage[][] = [];
-  for (const message of agent.messages) {
-    if (message.role === "user") activity.push([]);
-    else activity.at(-1)?.push({ ...message, parts: message.parts.filter((part) => part.type === "tool" || part.type === "interaction") });
-  }
-  const activityAt = (index: number) =>
-    activity
-      .flatMap((messages, request) => (anchors[request] === index ? messages : []))
-      .filter((message) => message.parts.length > 0)
-      .map((message) => (
-        <AgentMessage
-          canRespond={canRespond}
-          view={agent.view}
-          key={message.id}
-          message={message}
-          onAnswers={async (responses) => {
-            await agent.respond(responses).catch(() => {});
-          }}
-          questionsFor={questionsFor}
-        />
-      ));
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
-      <Conversation className="min-h-0 flex-1">
-        <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 pt-6 pb-10 sm:px-6">
-          {turns.length === 0 && !active ? (
+      <VoiceTranscript
+        agent={agent}
+        turns={turns}
+        anchors={anchors}
+        empty={
+          active ? null : (
             <div className="flex flex-col items-center gap-2 pt-16 text-center">
               <h1 className="text-title-2-medium text-text-primary">Talk to Zeke</h1>
               <p className="max-w-md text-body-regular text-text-secondary">
                 Ask what needs restocking, compare quotes or approve a purchase out loud. Approvals can be spoken or clicked.
               </p>
             </div>
-          ) : null}
-          {turns.map((turn, index) => (
-            <Fragment key={index}>
-              {activityAt(index)}
-              <Message from={turn.speaker}>
-                <MessageContent>
-                  <MessageResponse>{turn.text}</MessageResponse>
-                </MessageContent>
-              </Message>
-            </Fragment>
-          ))}
-          {activityAt(turns.length)}
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
+          )
+        }
+      />
 
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-3 px-4 pt-4 pb-6">
         {error ? (
