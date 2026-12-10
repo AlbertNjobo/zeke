@@ -199,9 +199,22 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   return { channel, to, message, simulated: false, providerMessageId: data.id };
 }
 
+/** Words that mark a contact as a desk or role, not a person ("WhatsApp desk", "Sales team"). */
+const ROLE_WORDS = /\b(desk|team|sales|orders|office|support|info|accounts|procurement|whatsapp|reception|admin|enquiries|inquiries)\b/i;
+
+/**
+ * "Hi Sana" for a person, "Hi Al Noor Trading team" for a desk, so a contact like "WhatsApp desk"
+ * never becomes "Hi WhatsApp".
+ */
+export function greeting(supplier: Pick<Supplier, "contact" | "name">): string {
+  const contact = supplier.contact.trim();
+  const first = contact.split(/[ ,]/)[0];
+  if (!first || ROLE_WORDS.test(contact)) return `Hi ${supplier.name} team`;
+  return `Hi ${first}`;
+}
+
 export function rfqMessage(opts: { company: Company; supplier: Supplier; itemName: string; quantity: number; unit: string; deadline: string; from?: string | number }) {
   const { company, supplier, itemName, quantity, unit } = opts;
   const deadline = supplierDeadline(opts.deadline, opts.from ?? Date.now());
-  const first = supplier.contact.split(/[ ,]/)[0];
-  return `Hi ${first}, this is Zeke for ${company.name}. Could you quote ${quantity} ${unit} of ${itemName}, all delivered by ${deadline}? Please include the price per unit, delivery date and payment terms.`;
+  return `${greeting(supplier)}, this is Zeke for ${company.name}. Could you quote ${quantity} ${unit} of ${itemName}, all delivered by ${deadline}? Please include the price per unit, delivery date and payment terms.`;
 }

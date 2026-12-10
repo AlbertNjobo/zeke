@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/zeke/app-shell";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
 import { getState } from "@/lib/zeke/server";
-import { deliveryPlan } from "@zeke/outbound";
+import { deliveryPlan, senderAddress } from "@zeke/outbound";
 import { purchaseView } from "@/lib/zeke/purchase-view";
 import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTimeline, threadView, type DeliveryPlan } from "@/lib/zeke/views";
 
@@ -40,7 +40,8 @@ export default async function ConversationPage({
         restock={restock}
         item={itemById(state, restock.itemId)}
         suppliers={suppliers}
-        company={state.company}
+        // Every screen shows the address Zeke really sends from, not a stale profile value.
+        company={{ ...state.company, zekeEmail: senderAddress(state.company) }}
         // Computed here, against one clock, so the server and the browser render the same positions.
         timeline={purchaseTimeline(state, restock)}
         risk={purchaseRisk(state, restock)}

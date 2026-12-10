@@ -265,3 +265,27 @@ Zeke has fewer features but **more places to act**: the Overview composer, the s
 2. Agent prompt and model switch; progress-line labels via `ToolLabelsProvider`.
 3. `Sources`, `POPreview`, `StockLevels`, `SupplierList`, `Spend`.
 4. Replace the purchase page's hand-built cards with the same components.
+
+## 8. Second video: "Agentic sourcing: AI agents run RFPs end to end" (Omnea aOS, 2:56)
+
+Source: https://www.youtube.com/watch?v=vMkzm852NyU. Paul Mumford (Product Director) shows a team of specialist agents running a sourcing event from brief to award. It is the same job Zeke does (ask suppliers, compare, recommend, award), sized for enterprises. What we take, and what we leave:
+
+**Screens shown**
+- **0:50 Creating RFx.** A setup checklist (Suppliers: "add at least two", Forms, Deadlines optional) with **Launch RFx** disabled until it is complete. Above it, a purple strip: "Omnea AI is preparing your sourcing event setup: discovering suppliers, generating questionnaires…" with **View progress**.
+- **0:57 Agent drawer.** One card per specialist: Requirements Analysis (Running), Supplier Discovery, Questionnaire Builder, Evaluation Strategy (Queued). The running card lists *Context accessed* (intake form, policy store, calendar), *Tools used*, *Current activity* ("Inferring timeline from campaign launch date…") and *Current findings* (event type, estimated spend, recommended strategy).
+- **1:10 Results breakdown.** A card per supplier with an AI score and a confidence bar, then a heatmap of scores by section (green to amber).
+- **1:25 Request overview.** "Action needed: RFP responses due on Oct 26" banner, a horizontal workflow (Intake, RFP, Notify, Confirm award) with an owner per step, and Internal/External comments.
+- **1:30 Recommended suppliers.** A table with rating, estimated price and a plain-English note per supplier; one row carries a yellow warning, "Recently failed InfoSec check, flagged for review".
+- **1:34 Settings.** Supporting documents, and deadlines for supplier questions, submissions and scoring.
+- **1:51 Launch modal.** The invitation message is shown and editable, with the list of suppliers it goes to, before **Launch RFx**.
+- **1:57 Per-requirement scoring.** Each requirement has the suppliers side by side: the supplier's own words quoted, a 0–5 score picked by the human, "AI suggests (4)" with a confidence mark, and a side panel explaining why the score is high confidence.
+- **2:04 Award modal.** The award email is drafted and editable before **Award & send**.
+
+**What Zeke should take (small, high value)**
+1. **Show the work as named steps with findings, not a spinner.** The drawer's anatomy (what it read, what it is doing, what it found so far) is the clearest "agent at work" UI we have seen. Zeke has the data in its tool calls and audit log; this is step 4 of §4 with a concrete layout: Understand request → Find suppliers → Ask for quotes → Compare → Recommend, each with status, one live line and findings.
+2. **Evidence beside every number.** In quote comparison, quote the supplier's own words next to price, delivery date and terms, mark Zeke's pick per row, and let the buyer override. This is the trust move in the video, and it fits §7's "props are ids only" rule because the words come from the stored reply.
+3. **Warnings inline on the supplier row.** "Delivered late last time", "Over your AED 5,000 cap", "No reply to the last two requests", in the shortlist and comparison, the way Omnea flags the failed InfoSec check.
+4. **Show the message before it goes.** Zeke already asks for approval; show the actual quote request or PO email (editable) and the recipient list in the approval card, as Omnea's launch and award modals do. Optionally offer "Tell the others" with a short thank-you to suppliers who lost.
+5. **A due-date banner on the purchase.** "Quotes due Thu 12 Dec" at the top of the purchase while Zeke waits, with the expected finish date in the header.
+
+**What to leave out:** questionnaires and forms, weighted section scoring, confidence percentages, multi-owner workflows and internal/external comment threads. They suit a procurement team running a $125k RFP, not a clinic manager buying sanitiser. One buyer, one approval, plain words: §6 still holds.

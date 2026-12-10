@@ -1,4 +1,5 @@
 import { failureText } from "@zeke/logic";
+import { senderAddress } from "@zeke/outbound";
 import { itemById, openQuestions, pendingDecisions, supplierById, type Channel, type ZekeState } from "@/lib/zeke/views";
 
 export interface EmailMessageView {
@@ -79,7 +80,7 @@ function actionsFor(state: ZekeState, restockId: string): EmailAction[] {
 function zekeSenderFor(state: ZekeState, channel: Channel): string {
   if (channel === "whatsapp") return "Zeke (WhatsApp)";
   if (channel === "phone") return "Zeke (Phone/SMS)";
-  return state.company.zekeEmail;
+  return senderAddress(state.company);
 }
 
 /**
@@ -270,7 +271,7 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
           channel: "email",
           direction: "in",
           from: src.from,
-          to: state.company.zekeEmail,
+          to: senderAddress(state.company),
           body: src.body,
           preview: previewOf(src.body),
           at: quote.receivedAt,
