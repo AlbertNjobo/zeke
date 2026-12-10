@@ -36,10 +36,10 @@ function unitFor(state: ZekeState, r: Restock) {
  * nobody fits, the most-used approved suppliers, marked "general": asking a supplier you already
  * trust whether they can get something is what a buyer would do while searching for new ones.
  */
-export function knownSupplierMatches(state: ZekeState, r: Restock): { supplier: Supplier; fit: Fit }[] {
+export function knownSupplierMatches(state: ZekeState, r: Restock, exclude: string[] = []): { supplier: Supplier; fit: Fit }[] {
   const item = itemById(state, r.itemId);
   const want = new Set(words(`${itemNameFor(state, r)} ${item?.name ?? ""} ${item?.category ?? ""}`));
-  const approved = state.suppliers.filter((s) => s.approved);
+  const approved = state.suppliers.filter((s) => s.approved && !exclude.includes(s.id));
   const carriers = approved.filter((s) => s.itemIds.includes(r.itemId));
   const byCategory = approved.filter(
     (s) => !carriers.includes(s) && words(s.categories).some((w) => want.has(w)),
@@ -129,4 +129,34 @@ export function addToShortlist(state: ZekeState, r: Restock, supplierIds: string
 export function finishDiscovery(r: Restock, status: "done" | "failed" | "stopped", added = 0) {
   if (!r.discovery || r.discovery.status !== "running") return;
   r.discovery = { ...r.discovery, status, finishedAt: nowIso(), added };
+}
+
+/**
+ * The buyer wants more quotes after the best one came in over the cap: open a fresh shortlist of
+ * approved suppliers who haven't been asked yet. The quotes already in stay and are compared with the
+ * new ones. Nobody is contacted until the buyer approves the new list.
+ */
+export function reopenForMoreQuotes(state: ZekeState, r: Restock): { added: number } {
+  const asked = [...new Set(r.rfqs.map((q) => q.supplierId))];
+  const picks = knownSupplierMatches(state, r, asked);
+  const at = nowIso();
+  r.status = "approved";
+  r.block = undefined;
+  r.recommendation = undefined;
+  r.shortlist = picks.length
+    ? { status: "proposed", proposedAt: at, entries: picks.map((p) => shortlistEntry(state, r, p.supplier, p.fit)) }
+    : undefined;
+  r.timeline.push({
+    at,
+    text: picks.length
+      ? `Shortlisted ${picks.length} more approved supplier${picks.length === 1 ? "" : "s"} for a cheaper quote`
+      : "No other approved supplier fits; searching for new ones",
+  });
+  appendAudit(state, {
+    actor: "buyer",
+    action: "Asked for more quotes",
+    detail: `Over the spend limit, so asked for more quotes${picks.length ? `: proposed ${picks.map((p) => p.supplier.name).join(", ")}` : ""}. Nobody is contacted until the buyer approves.`,
+    restockId: r.id,
+  });
+  return { added: picks.length };
 }

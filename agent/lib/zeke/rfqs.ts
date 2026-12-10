@@ -2,7 +2,7 @@ import { appendAudit } from "./audit";
 import { itemById, nowIso, restockById, supplierById } from "./logic";
 import { rfqMessage, sendFromZeke, type OutboundResult } from "./outbound";
 import { readState, updateState } from "./store";
-import { humanizeDates } from "./timeline";
+import { humanizeDates, supplierDeadline } from "./timeline";
 import type { Restock, ZekeState } from "./types";
 
 /**
@@ -86,7 +86,16 @@ export async function sendRfqs(restockId: string): Promise<SendRfqsResult> {
           from: restock.createdAt,
         });
       try {
-        sent.push({ supplierId, supplier: supplier.name, ...(await sendFromZeke(supplier, supplier.preferredChannel, message, state.company)) });
+        const email = {
+          kind: "quote-request" as const,
+          item: restock.request?.need ?? item?.name ?? restock.itemId,
+          quantity: restock.quantity,
+          unit: restock.request?.unit ?? item?.unit ?? "units",
+          deliverBy: supplierDeadline(restock.deadline, restock.createdAt),
+          deliverTo: state.company.deliveryAddress,
+          reference: restock.id,
+        };
+        sent.push({ supplierId, supplier: supplier.name, ...(await sendFromZeke(supplier, supplier.preferredChannel, message, state.company, email)) });
       } catch (error) {
         sent.push({ supplierId, supplier: supplier.name, channel: supplier.preferredChannel, message, error: error instanceof Error ? error.message : String(error) });
       }

@@ -2,6 +2,7 @@
 
 import { RiAlertLine, RiArrowDownSLine, RiInboxArchiveLine, RiRepeatLine, RiSparkling2Line } from "@remixicon/react";
 import { useRouter } from "next/navigation";
+import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery } from "@/app/actions";
@@ -359,7 +360,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </Indented>
         ) : null}
 
-        {decision?.kind === "blocked" && r.block ? <Blocked restock={r} company={company} unit={unit} supplierName={supplierName} pending={pending} onChoose={(choice) => run(() => resolveBlock(r.id, choice), "Zeke has your answer.")} /> : null}
+        {decision?.kind === "blocked" && r.block ? <Blocked restock={r} company={company} unit={unit} supplierName={supplierName} pending={pending} onChoose={(choice) => run(() => resolveBlock(r.id, choice), choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")} onOpen={(href) => router.push(href)} /> : null}
 
         {r.status === "sent" && r.po ? (
           <ZekeSays state="done">
@@ -630,23 +631,20 @@ function Blocked({
   supplierName,
   pending,
   onChoose,
+  onOpen,
 }: {
   restock: Restock;
   company: Company;
   unit: string;
   supplierName: (id: string) => string;
   pending: boolean;
-  onChoose: (choice: string) => void;
+  onChoose: (choice: BlockChoice) => void;
+  onOpen: (href: string) => void;
 }) {
   const block = r.block!;
   const over = block.total - company.orderLimit;
   const fill = (company.orderLimit / block.total) * 100;
-  const affordable = Math.floor(company.orderLimit / block.perUnitInclVat);
-  const choices = [
-    { label: `Cut to ${affordable} ${unit}`, detail: `AED ${formatMoney(affordable * block.perUnitInclVat)} incl. VAT`, choice: `cut the quantity to ${affordable} ${unit}` },
-    { label: "Ask the owner to allow this order", detail: "Only an owner can go over the limit", choice: "ask the owner to allow this order over the limit" },
-    { label: "Ask more suppliers", detail: "Takes about a day", choice: "ask more suppliers for a cheaper quote" },
-  ];
+  const choices = blockOptions(block, company.orderLimit, unit);
 
   return (
     <>
@@ -680,7 +678,7 @@ function Blocked({
         </div>
       </ZekeSays>
       <Indented id="decision-blocked" className={pending ? "pointer-events-none opacity-60" : undefined}>
-        <LetteredOptions question="How should I continue?" options={choices.map((c) => ({ label: c.label, detail: c.detail, onPick: () => onChoose(c.choice) }))} />
+        <LetteredOptions question="How should I continue?" options={choices.map((c) => ({ label: c.label, detail: c.detail, onPick: () => (c.href ? onOpen(c.href) : c.choice && onChoose(c.choice)) }))} />
       </Indented>
     </>
   );

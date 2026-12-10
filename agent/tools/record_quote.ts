@@ -3,20 +3,36 @@ import { z } from "zod";
 import { appendAudit } from "../lib/zeke/audit";
 import { agentSettings } from "../lib/zeke/agents";
 import { autoAward } from "../lib/zeke/award";
-import { nowIso, restockById, supplierById } from "../lib/zeke/logic";
+import { addWorkingDays } from "../lib/zeke/dates";
+import { nowIso, quoteMeetsDeadline, restockById, supplierById } from "../lib/zeke/logic";
 import { updateState } from "../lib/zeke/store";
 import type { QuoteSource } from "../lib/zeke/types";
 
 export default defineTool({
   description:
-    "File one supplier's quote on a restock, with the supplier's own words as the source. Use null for meetsDeadline when the supplier didn't say. Never invent a number the supplier didn't give.",
+    "File one supplier's quote on a restock, with the supplier's own words as the source. Give deliveryDate when the supplier names a day, or leadWorkingDays when they give a lead time; the app then checks the deadline itself. Use null for meetsDeadline when the supplier didn't say. Never invent a number or date the supplier didn't give.",
   inputSchema: z.object({
     restockId: z.string(),
     supplierId: z.string(),
     channel: z.enum(["email", "whatsapp", "phone"]),
     perUnit: z.number().positive().describe("Price per unit before VAT, in AED."),
     deliveryLabel: z.string().describe('Delivery in plain words, e.g. "Thursday", "Next Monday", "Won\'t say".'),
-    meetsDeadline: z.boolean().nullable().describe("True only if the supplier confirmed the full quantity by the restock deadline."),
+    deliveryDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe('The day the full quantity arrives, as YYYY-MM-DD, only when the supplier names a day ("Monday 14th", "by the 15th").'),
+    leadWorkingDays: z
+      .number()
+      .int()
+      .min(0)
+      .max(120)
+      .optional()
+      .describe('The lead time for the full quantity in working days from the order, when the supplier gives one ("3 working days"). The app turns it into a date.'),
+    meetsDeadline: z
+      .boolean()
+      .nullable()
+      .describe("True only if the supplier confirmed the full quantity by the restock deadline. When deliveryDate or leadWorkingDays is given, the app works this out from the date instead."),
     paymentTerms: z.string().optional(),
     validUntil: z.string().optional(),
     excerpt: z
@@ -92,6 +108,10 @@ export default defineTool({
       if (input.confidence != null && input.confidence < 0.7) concerns.push(`the parser is only ${Math.round(input.confidence * 100)}% sure`);
       const lowConfidence = concerns.length ? `Check before a PO: ${concerns.join("; ")}.` : undefined;
 
+      // The deadline check is a date comparison in code whenever the supplier gave a day or a lead time.
+      const deliveryDate = input.deliveryDate ?? (input.leadWorkingDays != null ? addWorkingDays(Date.now(), input.leadWorkingDays) : undefined);
+      const meetsDeadline = quoteMeetsDeadline(r, { deliveryDate, meetsDeadline: input.meetsDeadline });
+
       r.quotes = r.quotes.filter((q) => q.supplierId !== input.supplierId);
       // A new or replaced quote makes any earlier comparison stale.
       r.recommendation = undefined;
@@ -100,7 +120,8 @@ export default defineTool({
         channel: input.channel,
         perUnit: input.perUnit,
         deliveryLabel: input.deliveryLabel,
-        meetsDeadline: input.meetsDeadline,
+        deliveryDate,
+        meetsDeadline,
         paymentTerms: input.paymentTerms,
         validUntil: input.validUntil,
         receivedAt: at,

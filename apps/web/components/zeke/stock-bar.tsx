@@ -2,7 +2,7 @@ import type { StockItem } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 /**
- * On-hand level against the reorder point. Low stock fills in Zeke's colour; stock already on order
+ * On-hand level against the reorder point. Low stock fills in Zeke's colour; a reorder in progress
  * shows as a lighter segment after it, so an item being handled doesn't read as urgent.
  */
 export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockItem; onOrder?: number; hideName?: boolean }) {
@@ -22,7 +22,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
       <div
         className="relative h-1.5 rounded-full bg-background-tertiary-default"
         role="meter"
-        aria-label={`${item.name}: ${item.onHand} ${item.unit} on hand${onOrder ? `, ${onOrder} on order` : ""}, reorder at ${item.reorderPoint}`}
+        aria-label={`${item.name}: ${item.onHand} ${item.unit} on hand${onOrder ? `, ${onOrder} being reordered` : ""}, reorder at ${item.reorderPoint}`}
         aria-valuemin={0}
         aria-valuemax={item.capacity}
         aria-valuenow={item.onHand}

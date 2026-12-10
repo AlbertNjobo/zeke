@@ -1,4 +1,5 @@
-import type { PurchaseOrder, QuoteComparison, Restock, RfqRecord, StockItem, Supplier, ZekeState } from "./types";
+import { endOfIsoDay, resolveDeadline } from "./dates";
+import type { Quote, PurchaseOrder, QuoteComparison, Restock, RfqRecord, StockItem, Supplier, ZekeState } from "./types";
 
 export function poTotals(po: Pick<PurchaseOrder, "quantity" | "unitPrice">, vatRate: number) {
   const subtotal = round2(po.quantity * po.unitPrice);
@@ -164,6 +165,18 @@ export function rankSuppliers(state: ZekeState, itemId: string) {
 }
 
 /**
+ * Whether a quote gets everything there by the deadline. With a delivery date and a deadline that
+ * resolves to a day, this is a date comparison in code; otherwise it falls back to what was filed
+ * from the supplier's words (null when they didn't say).
+ */
+export function quoteMeetsDeadline(r: Pick<Restock, "deadline" | "createdAt">, q: Pick<Quote, "deliveryDate" | "meetsDeadline">): boolean | null {
+  const arrives = q.deliveryDate ? endOfIsoDay(q.deliveryDate) : undefined;
+  const due = resolveDeadline(r.deadline, r.createdAt);
+  if (arrives !== undefined && due !== undefined) return arrives <= due;
+  return q.meetsDeadline;
+}
+
+/**
  * Decide the award from the filed quotes, in code rather than in the prompt.
  * Must-haves and the spend limit are checked on every quote; the result is stored on the restock.
  */
@@ -172,9 +185,10 @@ export function compareQuotes(state: ZekeState, r: Restock): QuoteComparison {
     const reasons: string[] = [];
     const totalInclVat = round2(r.quantity * q.perUnit * (1 + state.company.vatRate));
     if (!Number.isFinite(q.perUnit) || q.perUnit <= 0) reasons.push("No usable unit price.");
-    if (q.meetsDeadline !== true) {
+    const meets = quoteMeetsDeadline(r, q);
+    if (meets !== true) {
       reasons.push(
-        q.meetsDeadline === null
+        meets === null
           ? `No delivery date confirmed for ${r.deadline}.`
           : `Cannot deliver all ${r.quantity} by ${r.deadline}.`,
       );

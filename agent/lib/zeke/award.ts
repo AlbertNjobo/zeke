@@ -1,5 +1,6 @@
 import { appendAudit } from "./audit";
-import { compareQuotes, formatMoney, itemById, nowIso, openQuestions, poTotals, round2, supplierById } from "./logic";
+import { endOfIsoDay, formatDay } from "./dates";
+import { compareQuotes, formatMoney, itemById, nowIso, openQuestions, poTotals, quoteMeetsDeadline, round2, supplierById } from "./logic";
 import { formatDeadline } from "./timeline";
 import type { QuoteComparison, Restock, ZekeState } from "./types";
 
@@ -75,18 +76,21 @@ export function draftPo(state: ZekeState, r: Restock, supplierId: string, why: s
   }
 
   const number = `PO-${String(state.poCounter++).padStart(4, "0")}`;
+  const meetsDeadline = quoteMeetsDeadline(r, quote);
+  // A PO carries a calendar date when the quote gave one; the supplier's words only as a fallback.
+  const arrives = quote.deliveryDate ? endOfIsoDay(quote.deliveryDate) : undefined;
   r.po = {
     number,
     supplierId,
     description: r.request?.need ?? item?.name ?? r.itemId,
     quantity: r.quantity,
     unitPrice: quote.perUnit,
-    deliverBy: quote.deliveryLabel,
+    deliverBy: arrives !== undefined ? formatDay(arrives) : quote.deliveryLabel,
     payment: quote.paymentTerms ?? "As quoted",
     checks: [
       `Under your AED ${formatMoney(limit)} limit for one order`,
       `Price matches ${supplier?.name ?? "the supplier"}'s quote`,
-      ...(quote.meetsDeadline ? [`Meets your must-have: delivered by ${formatDeadline(r.deadline, r.createdAt)}`] : []),
+      ...(meetsDeadline ? [`Meets your must-have: delivered by ${formatDeadline(r.deadline, r.createdAt)}`] : []),
       ...(supplier?.approved ? [`${supplier.name} is on your approved list`] : []),
     ],
     status: "draft",
@@ -103,7 +107,7 @@ export function draftPo(state: ZekeState, r: Restock, supplierId: string, why: s
     restockId: r.id,
     supplierId,
   });
-  return { kind: "drafted", poNumber: number, supplier: supplier?.name, total, meetsDeadline: quote.meetsDeadline };
+  return { kind: "drafted", poNumber: number, supplier: supplier?.name, total, meetsDeadline };
 }
 
 export type AwardOutcome =
@@ -129,4 +133,38 @@ export function autoAward(state: ZekeState, r: Restock, opts: { force?: boolean 
   if (!comparison.winner) return { kind: "no-winner", comparison };
   const result = draftPo(state, r, comparison.winner.supplierId, "Cheapest quote that meets every must-have, inside your cap.");
   return { comparison, ...result };
+}
+
+/**
+ * Change how much a purchase orders, before its PO is sent. The comparison and any unsent PO are
+ * cleared because the totals changed; the caller re-runs the award.
+ */
+export function changeQuantity(state: ZekeState, r: Restock, quantity: number, why: string, actor: "buyer" | "zeke") {
+  if (r.status === "sent" || r.status === "skipped") throw new Error(`This purchase is ${r.status}; its amount can't change.`);
+  if (!Number.isInteger(quantity) || quantity < 1) throw new Error("The amount must be a whole number above zero.");
+  const at = nowIso();
+  const before = r.quantity;
+  r.quantity = quantity;
+  // Only the quantity itself, never the same digits inside a date or another number.
+  const exact = new RegExp(`(?<![\\d.,])${before}(?![\\d.,])`, "g");
+  r.mustHaves = r.mustHaves.map((m) => m.replace(exact, String(quantity)));
+  if (r.po && r.po.status !== "sent") r.po = undefined;
+  r.recommendation = undefined;
+  if (r.status === "blocked" || r.status === "po-review") r.status = "collecting";
+  r.block = undefined;
+  r.timeline.push({ at, text: `Changed the amount from ${before} to ${quantity}. ${why}` });
+  appendAudit(state, { actor, action: "Changed quantity", detail: `${before} → ${quantity}. ${why}`, restockId: r.id });
+  return { before, quantity };
+}
+
+/**
+ * Run the award again on a purchase that stopped at the spend cap, after the quantity or the cap
+ * changed. Uses the quotes already in; drafts a PO for the buyer if it now fits, or blocks again.
+ */
+export function reawardBlocked(state: ZekeState, r: Restock): AwardOutcome {
+  if (r.status === "blocked") r.status = "collecting";
+  r.block = undefined;
+  r.recommendation = undefined;
+  if (r.po && r.po.status !== "sent") r.po = undefined;
+  return autoAward(state, r, { force: true });
 }

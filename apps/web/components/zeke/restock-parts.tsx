@@ -1,6 +1,7 @@
 "use client";
 
 import { RiAlertLine, RiCheckLine, RiExternalLinkLine, RiFilePdf2Line, RiPlayFill } from "@remixicon/react";
+import { endOfIsoDay, formatDay } from "@zeke/dates";
 import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
@@ -92,6 +93,10 @@ export function QuoteTable({
                 <td className={cx("px-3.5 py-2 tabular-nums", isBest && "font-medium")}>{formatMoney(total, 2)}</td>
                 <td className={cx("px-3.5 py-2", q.meetsDeadline === true && "text-state-success-text", q.meetsDeadline === null && "text-accent-700")}>
                   {q.deliveryLabel}
+                  {/* A lead time in words gets its calendar date, the one the deadline is checked against. */}
+                  {q.deliveryDate && !/\d{4}/.test(q.deliveryLabel) ? (
+                    <span className="block text-caption-1-regular text-text-tertiary">{formatDay(endOfIsoDay(q.deliveryDate)!)}</span>
+                  ) : null}
                 </td>
                 <td className="px-3.5 py-2">
                   <DrawerTrigger onOpenChange={(open) => setActive(open ? q.supplierId : undefined)}>

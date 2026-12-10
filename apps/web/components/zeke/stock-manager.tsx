@@ -189,7 +189,8 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
             </span>
           </div>
           <ReviewBadge tone={onOrder ? (onOrder.needsYou ? "attention" : "neutral") : isLow ? "attention" : "success"}>
-            {onOrder ? "On order" : isLow ? "Low stock" : "Healthy"}
+            {/* Nothing is ordered until the PO goes out, so an open purchase is a reorder in progress. */}
+            {onOrder ? (onOrder.needsYou ? "Reorder needs you" : "Reordering") : isLow ? "Low stock" : "Healthy"}
           </ReviewBadge>
         </div>
 
@@ -253,7 +254,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
           className="flex items-center justify-between gap-2 rounded-xl bg-background-secondary-default px-3 py-2.5 text-body-2-medium outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         >
           <span className="min-w-0">
-            {onOrder.quantity} {item.unit} on order · <span className={onOrder.needsYou ? "text-accent-700" : "text-text-secondary"}>{onOrder.label}</span>
+            Reordering {onOrder.quantity} {item.unit} · <span className={onOrder.needsYou ? "text-accent-700" : "text-text-secondary"}>{onOrder.label}</span>
           </span>
           <RiArrowRightLine className="size-4 shrink-0 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
         </Link>

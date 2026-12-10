@@ -10,10 +10,11 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "jsx": "react-jsx",
     "paths": {
       "@zeke/*": ["./agent/lib/zeke/*"]
     }
   },
-  "include": ["agent/**/*.ts", "evals/**/*.ts"],
+  "include": ["agent/**/*.ts", "agent/**/*.tsx", "evals/**/*.ts"],
   "exclude": ["node_modules", "apps"]
 }

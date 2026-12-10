@@ -1,5 +1,5 @@
 import { appendAudit } from "./audit";
-import { formatMoney, nowIso, poTotals, restockById, supplierById } from "./logic";
+import { formatMoney, itemById, nowIso, poTotals, restockById, supplierById } from "./logic";
 import { poBlockers, senderAddress, sendFromZeke, type OutboundResult } from "./outbound";
 import { readState, updateState } from "./store";
 import type { Restock, ZekeState } from "./types";
@@ -40,7 +40,8 @@ export async function sendPurchaseOrder(restockId: string): Promise<SendPoResult
   const r = restockById(state, restockId)!;
   const po = r.po!;
   const supplier = supplierById(state, po.supplierId)!;
-  const { total } = poTotals(po, state.company.vatRate);
+  const { subtotal, vat, total } = poTotals(po, state.company.vatRate);
+  const unit = r.request?.unit ?? itemById(state, r.itemId)?.unit ?? "units";
   let result: OutboundResult;
   try {
     result = await sendFromZeke(
@@ -48,6 +49,23 @@ export async function sendPurchaseOrder(restockId: string): Promise<SendPoResult
       "email",
       `${po.number}: ${po.quantity} × ${po.description} at AED ${po.unitPrice.toFixed(2)}, total AED ${formatMoney(total, 2)} incl. VAT. Deliver to ${state.company.deliveryAddress} by ${po.deliverBy}.`,
       state.company,
+      {
+        kind: "purchase-order",
+        poNumber: po.number,
+        supplierName: supplier.name,
+        description: po.description,
+        quantity: po.quantity,
+        unit,
+        currency: state.company.currency,
+        unitPrice: po.unitPrice,
+        subtotal,
+        vat,
+        vatRate: state.company.vatRate,
+        total,
+        deliverBy: po.deliverBy,
+        deliverTo: state.company.deliveryAddress,
+        payment: po.payment,
+      },
     );
   } catch (error) {
     await updateState((s) => {
