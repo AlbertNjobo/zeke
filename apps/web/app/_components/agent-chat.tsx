@@ -123,7 +123,8 @@ export function AgentChat({
   const errorMessage = cancellationError ?? agent.error?.message ?? turnFailure;
   // Until the live stream has replayed this chat, paint the saved text so it never looks empty.
   const showHistory = isEmpty && (history?.length ?? 0) > 0;
-  const hasConversationContent = sessionless || !isEmpty || showHistory || errorMessage !== undefined;
+  // A new chat opens on its start screen; one started with a prompt goes straight to the conversation.
+  const hasConversationContent = (sessionless && Boolean(initialPrompt?.trim())) || !isEmpty || showHistory || errorMessage !== undefined;
   const showConversationLayout = isResuming || hasConversationContent;
   const activeSessionId = sessionId ?? agent.session?.sessionId;
   // A session that ended outside eve never settles its requests, so they stay open, yet it
@@ -280,11 +281,13 @@ export function AgentChat({
         )}
       >
         {embedded && !showConversationLayout ? emptyState : null}
-        {showConversationLayout || embedded ? null : (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <h1 className="text-display-2-medium">{AGENT_NAME}</h1>
-          </div>
-        )}
+        {showConversationLayout || embedded
+          ? null
+          : (emptyState ?? (
+              <div className="flex flex-col items-center gap-3 text-center">
+                <h1 className="text-display-2-medium">{AGENT_NAME}</h1>
+              </div>
+            ))}
         <div className="w-full">{composer}</div>
       </div>
     </div>

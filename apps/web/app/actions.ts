@@ -1085,3 +1085,16 @@ export async function updateAgentSettings(patch: Partial<AgentSettings>): Promis
   refresh();
   return { ok: true };
 }
+
+/** The buyer's thumbs up or down on one of Zeke's chat replies, kept in the audit log for review. */
+export async function rateReply(rating: "up" | "down", excerpt: string, note?: string): Promise<{ ok: boolean }> {
+  const text = excerpt.replace(/```openui[\s\S]*?(```|$)/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+  await updateState((s) => {
+    appendAudit(s, {
+      actor: "buyer",
+      action: rating === "up" ? "Liked a Zeke reply" : "Flagged a Zeke reply",
+      detail: `${text || "(a reply with blocks only)"}${note?.trim() ? ` — "${note.trim().slice(0, 300)}"` : ""}`,
+    });
+  });
+  return { ok: true };
+}

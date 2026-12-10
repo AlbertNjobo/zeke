@@ -10,10 +10,14 @@ import type {
   EveToolPart,
 } from "eve/react";
 import { signInEnding } from "eve/events";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import {
   RiBrainLine,
   RiCheckboxCircleLine,
+  RiCheckLine,
+  RiFileCopyLine,
+  RiThumbDownLine,
+  RiThumbUpLine,
   RiCloseCircleLine,
   RiExternalLinkLine,
   RiFileLine,
@@ -27,6 +31,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { OpenUIMessageText } from "@/components/zeke/openui-message";
 import { BashToolContent, ToolInput, ToolOutput } from "@/components/ai-elements/tool";
 import { Button, ButtonLink } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
 import {
   Questionnaire,
   QuestionnaireActions,
@@ -51,6 +56,7 @@ import {
 } from "@/components/ui/trace";
 import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
 import { LivePurchaseCard } from "@/components/zeke/live-purchase-card";
+import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
 
 export type AgentAnswer = {
@@ -103,6 +109,13 @@ export function AgentMessage({
       ]
     : [];
 
+  // A reply that already shows a purchase's decision as an OpenUI block doesn't get a second live card.
+  const shownInBlocks = new Set(
+    message.parts.flatMap((p) =>
+      p.type === "text" ? [...p.text.matchAll(/\b(?:Decision|ReviewCard)\(\s*"([^"]+)"/g)].map((m) => m[1]!) : [],
+    ),
+  );
+
   const interactiveCards = [
     ...toolParts.flatMap((p) => {
       if (p.name === "clarify_or_structure_request") {
@@ -123,7 +136,7 @@ export function AgentMessage({
       }
       return [];
     }),
-    ...restockIds.map((id) => <LivePurchaseCard key={`live-${id}`} restockId={id} className="mt-3" />),
+    ...restockIds.filter((id) => !shownInBlocks.has(id)).map((id) => <LivePurchaseCard key={`live-${id}`} restockId={id} className="mt-3" />),
   ];
 
   return (
@@ -147,6 +160,7 @@ export function AgentMessage({
         )}
         {interactiveCards}
         {message.role === "assistant" && isLatest ? <FollowUps parts={message.parts} onSendText={onSendText} /> : null}
+        {message.role === "assistant" ? <ReplyActions parts={message.parts} /> : null}
       </MessageContent>
     </Message>
   );
@@ -279,7 +293,7 @@ function Steps({
             <TraceLine status={working ? "running" : endedInFailure ? "error" : undefined}>
               <TraceTitle>
                 {working
-                  ? "Working"
+                  ? workingLine(steps.find((step, i) => states[i] === "working"))
                   : waiting
                     ? "Waiting for you"
                     : `Worked${duration(steps, view) ?? ""}`}
@@ -325,6 +339,38 @@ function duration(steps: readonly Step[], view: SessionView): string | undefined
   return seconds < 60 ? ` for ${seconds}s` : ` for ${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
+/** What Zeke is doing, in the buyer's words, while each tool runs (Omnea's named progress lines). */
+const WORKING_LINES: Record<string, string> = {
+  check_stock: "Checking your stock…",
+  manage_stock: "Updating your stock…",
+  propose_restock: "Working out what to reorder…",
+  clarify_or_structure_request: "Writing up your request…",
+  search_known_suppliers: "Checking your suppliers…",
+  discover_new_suppliers: "Searching for new suppliers…",
+  discover_suppliers: "Searching for new suppliers…",
+  web_search: "Searching the web…",
+  propose_shortlist: "Picking suppliers to ask…",
+  add_supplier: "Adding the supplier…",
+  send_rfqs: "Sending quote requests…",
+  chase_rfq: "Reminding suppliers…",
+  file_inbound_message: "Filing a supplier's reply…",
+  parse_quote: "Reading the quote…",
+  record_quote: "Recording the quote…",
+  compare_quotes: "Comparing the quotes…",
+  change_quantity: "Changing the quantity…",
+  draft_po: "Drafting the purchase order…",
+  send_po: "Sending the purchase order…",
+  get_restock: "Looking up the purchase…",
+  ask_buyer: "Writing a question for you…",
+  write_audit_event: "Noting it in the log…",
+};
+
+function workingLine(step: Step | undefined): string {
+  if (!step) return "Working…";
+  if (step.type === "reasoning") return "Thinking…";
+  return WORKING_LINES[step.name] ?? `${step.label}…`;
+}
+
 /** How a call's line reads in each state: its status, and a word on why. */
 const CALL_LINES: Record<
   CallState,
@@ -360,7 +406,7 @@ function ToolLine({
       <TraceIcon>
         <Icon />
       </TraceIcon>
-      <TraceTitle>{part.label}</TraceTitle>
+      <TraceTitle>{status === "running" && WORKING_LINES[part.name] ? WORKING_LINES[part.name] : part.label}</TraceTitle>
       {(answered ?? note) ? <TraceDescription>{answered ?? note}</TraceDescription> : null}
     </TraceLine>
   );
@@ -723,6 +769,81 @@ function FollowUps({
         <ButtonLink size="small" variant="secondary" href="/stock">
           Open {stockItem} in Stock
         </ButtonLink>
+      ) : null}
+    </div>
+  );
+}
+
+
+/** Copy, thumbs up and thumbs down under a finished reply; a thumbs down asks what was wrong. */
+function ReplyActions({ parts }: { readonly parts: readonly EveMessagePart[] }) {
+  const texts = parts.flatMap((p) => (p.type === "text" ? [p] : []));
+  const text = texts.map((p) => p.text).join("\n\n").trim();
+  const [copied, setCopied] = useState(false);
+  const [rated, setRated] = useState<"up" | "down">();
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState("");
+  const [pending, start] = useTransition();
+  if (!text || texts.some((p) => p.state === "streaming")) return null;
+  // What a person would copy: the words, not the block programs.
+  const plain = text.replace(/```openui[\s\S]*?(```|$)/g, "").trim();
+
+  const rate = (rating: "up" | "down", why?: string) =>
+    start(async () => {
+      setRated(rating);
+      await rateReply(rating, text, why).catch(() => undefined);
+    });
+  const iconButton =
+    "inline-flex size-7 items-center justify-center rounded-md text-foreground-icon-tertiary outline-none hover:bg-background-secondary-hover hover:text-foreground-icon-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="-ms-1.5 flex items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
+        {plain ? (
+          <button
+            type="button"
+            className={iconButton}
+            aria-label={copied ? "Copied" : "Copy reply"}
+            onClick={() => {
+              void navigator.clipboard?.writeText(plain).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              });
+            }}
+          >
+            {copied ? <RiCheckLine className="size-4" aria-hidden /> : <RiFileCopyLine className="size-4" aria-hidden />}
+          </button>
+        ) : null}
+        <button type="button" className={cx(iconButton, rated === "up" && "text-foreground-icon-primary")} aria-label="Good reply" aria-pressed={rated === "up"} disabled={pending || rated !== undefined} onClick={() => rate("up")}>
+          <RiThumbUpLine className="size-4" aria-hidden />
+        </button>
+        <button type="button" className={cx(iconButton, rated === "down" && "text-foreground-icon-primary")} aria-label="Bad reply" aria-pressed={rated === "down"} disabled={pending || rated !== undefined} onClick={() => setAsking(true)}>
+          <RiThumbDownLine className="size-4" aria-hidden />
+        </button>
+        {rated ? <span className="ms-1 text-caption-1-regular text-text-tertiary">Thanks, noted in the log.</span> : null}
+      </div>
+      {asking && !rated ? (
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAsking(false);
+            rate("down", note);
+          }}
+        >
+          <Input
+            autoFocus
+            size="small"
+            value={note}
+            onChange={setNote}
+            placeholder="What was wrong? (optional)"
+            aria-label="What was wrong with this reply"
+            className="min-w-0 flex-1"
+          />
+          <Button size="small" type="submit" disabled={pending}>
+            Send
+          </Button>
+        </form>
       ) : null}
     </div>
   );

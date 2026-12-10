@@ -1,11 +1,12 @@
 import "server-only";
-import { failureText, formatMoney, itemById, openQuestions, pendingDecisions, poTotals, quoteCounts, supplierById } from "@zeke/logic";
+import { compareQuotes, failureText, formatMoney, itemById, openQuestions, pendingDecisions, poTotals, quoteCounts, supplierById } from "@zeke/logic";
 import { deliveryPlan, senderAddress } from "@zeke/outbound";
 import { poBlockerList, type PoBlocker } from "@zeke/placeholders";
 import { demoReplyAvailability } from "@/lib/zeke/demo-replies";
 import { blockOptions, type BlockOption } from "@/lib/zeke/block-choices";
 import { discoveryIsSlow, purchaseProgress, type ProgressStep } from "@zeke/progress";
-import { formatDeadline, humanizeDates, purchaseRisk } from "@zeke/timeline";
+import { formatDay, formatDeadline, humanizeDates, purchaseRisk } from "@zeke/timeline";
+import { endOfIsoDay } from "@zeke/dates";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 /**
@@ -72,6 +73,28 @@ export type DecisionView =
   | { kind: "blocked"; reason: string; total: string; limit: string; overBy: string; supplier: string; choices: BlockOption[] }
   | { kind: "question"; id: string; text: string; options: string[] };
 
+/** One supplier's quote, as the chat's comparison table shows it. Every figure comes from stored state. */
+export interface QuoteRow {
+  supplierId: string;
+  supplier: string;
+  channel: Channel;
+  perUnit: string;
+  total: string;
+  /** "Mon, 14 Dec 2026", or the supplier's own words when no date was given. */
+  delivery: string;
+  meetsDeadline: boolean | null;
+  paymentTerms?: string;
+  onTime?: string;
+  eligible: boolean;
+  /** Why it can't win, in plain words (late, not approved, no price). */
+  reasons: string[];
+  /** Set when a person must check the quote before any PO. */
+  needsCheck?: string;
+  recommended: boolean;
+  /** Where the figures came from, for the "1 source" chip. */
+  source: { channel: Channel; from?: string; receivedAt: string; file?: string };
+}
+
 export interface PurchaseView {
   id: string;
   title: string;
@@ -103,6 +126,9 @@ export interface PurchaseView {
   /** Suppliers checked plus quotes read: the "N sources checked" line under agent cards. */
   sourcesChecked: number;
   nextSteps: { label: string; href: string }[];
+  quotes: QuoteRow[];
+  /** The code's pick (cheapest quote meeting every must-have), never the model's. */
+  recommendation?: { supplier: string; total: string; reason: string; overCap: boolean };
 }
 
 const STEP_OWNER: Record<string, { owner: StepOwner; agent?: AgentName }> = {
@@ -286,6 +312,49 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     canCompareNow: r.status === "collecting" && counts.received > 0 && counts.received < quotesExpected && !r.quotes.some((q) => q.lowConfidence),
     sourcesChecked: (r.shortlist?.entries.length ?? r.supplierIds.length) + r.quotes.length + r.inbound.length,
     nextSteps,
+    ...quoteRows(state, r),
+  };
+}
+
+function quoteRows(state: ZekeState, r: Restock): Pick<PurchaseView, "quotes" | "recommendation"> {
+  if (r.quotes.length === 0) return { quotes: [] };
+  const cmp = compareQuotes(state, r);
+  const cur = state.company.currency;
+  const money = (n: number) => `${cur} ${formatMoney(n, 2)}`;
+  const quotes = r.quotes.map((q): QuoteRow => {
+    const supplier = supplierById(state, q.supplierId);
+    const a = cmp.assessed.find((x) => x.supplierId === q.supplierId);
+    const due = q.deliveryDate ? endOfIsoDay(q.deliveryDate) : undefined;
+    const src = q.source as { kind: string; from?: string; attachment?: string };
+    return {
+      supplierId: q.supplierId,
+      supplier: supplier?.name ?? q.supplierId,
+      channel: q.channel,
+      perUnit: money(q.perUnit),
+      total: money(a?.totalInclVat ?? r.quantity * q.perUnit * (1 + state.company.vatRate)),
+      delivery: due !== undefined ? formatDay(due) : q.deliveryLabel,
+      meetsDeadline: q.meetsDeadline,
+      paymentTerms: q.paymentTerms,
+      onTime: supplier?.onTime,
+      eligible: a?.eligible ?? false,
+      reasons: a?.reasons ?? [],
+      needsCheck: q.lowConfidence,
+      recommended: cmp.winner?.supplierId === q.supplierId,
+      source: { channel: q.channel, from: src.from, receivedAt: q.receivedAt, file: src.attachment },
+    };
+  });
+  const w = cmp.winner;
+  const ws = w ? supplierById(state, w.supplierId) : undefined;
+  return {
+    quotes,
+    recommendation: w
+      ? {
+          supplier: ws?.name ?? w.supplierId,
+          total: money(w.totalInclVat),
+          reason: humanizeDates(w.reason),
+          overCap: Boolean(cmp.overLimit),
+        }
+      : undefined,
   };
 }
 
