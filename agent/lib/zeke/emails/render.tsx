@@ -46,14 +46,15 @@ export async function renderEmail(content: EmailContent, message: string, compan
       element = <MessageEmail message={message} companyName={companyName} kicker="Message" heading={`About ${content.about}`} reference={content.reference} approved />;
       break;
     case "test":
-      subject = `Test email from Zeke · ${companyName}`;
+      // Worded like an ordinary business note: Gmail rejected "This is a test email… if you can read it" as spam.
+      subject = `Zeke's email for ${companyName} is connected`;
       element = (
         <MessageEmail
           message={message}
           companyName={companyName}
-          kicker="Test"
-          heading="Email from Zeke works"
-          footerNote="Nothing to do. This was sent from Settings → Channels."
+          kicker="Setup"
+          heading="Your purchasing email is connected"
+          footerNote="Sent because you asked for it in Settings → Channels."
         />
       );
       break;
