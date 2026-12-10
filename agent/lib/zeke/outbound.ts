@@ -190,8 +190,11 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   // "Zeke for Oasis Clinics <zeke@…>": a person's business in the From line, not a bare bot name.
   const address = process.env.ZEKE_FROM_EMAIL!.trim().replace(/^.*<([^>]+)>.*$/, "$1");
   const from = `Zeke for ${company.name.replace(/["<>]/g, "")} <${address}>`;
+  // When sending from a shared address (Resend's onboarding@resend.dev), replies still come back to
+  // Zeke's own inbox through Reply-To.
+  const replyTo = process.env.ZEKE_REPLY_TO?.trim() || undefined;
   const { data, error } = await resend.emails.send(
-    { from, to: [to], subject: rendered.subject, html: rendered.html, text: rendered.text },
+    { from, to: [to], subject: rendered.subject, html: rendered.html, text: rendered.text, ...(replyTo ? { replyTo } : {}) },
     { idempotencyKey: `zeke-email/${digest}` },
   );
   if (error) throw new Error(`Resend could not send to ${to}: ${error.message}`);

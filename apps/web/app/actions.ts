@@ -1051,7 +1051,7 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: 
     const result = await sendFromZeke(
       supplier,
       "email",
-      `Hi, this is Zeke for ${state.company.name}. This is a test email from Settings → Channels. If you can read it, real email works: quote requests to your own addresses will arrive like this.`,
+      `Hello from Zeke, the purchasing assistant for ${state.company.name}. Quote requests and purchase orders for ${state.company.name} will come from this address, and supplier replies to it come back to Zeke. This note confirms the connection from Settings → Channels.`,
       state.company,
       { kind: "test" },
     );
