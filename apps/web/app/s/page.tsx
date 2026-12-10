@@ -1,6 +1,6 @@
 import { AgentChat } from "@/app/_components/agent-chat";
 import { AppShell } from "@/components/zeke/app-shell";
-import { ChatStart } from "@/components/zeke/chat-start";
+import { ChatStart, ChatStartFooter } from "@/components/zeke/chat-start";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,8 @@ export default async function NewSessionPage({ searchParams }: { readonly search
         initialPrompt={q}
         backHref="/archive"
         backLabel="Chat history"
-        emptyState={<ChatStart recent={recent} />}
+        emptyState={<ChatStart />}
+        emptyFooter={<ChatStartFooter recent={recent} />}
       />
     </AppShell>
   );

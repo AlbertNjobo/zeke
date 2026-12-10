@@ -45,6 +45,7 @@ export function AgentChat({
   embedded = false,
   onSessionStarted,
   emptyState,
+  emptyFooter,
   history,
   backHref,
   backLabel,
@@ -58,6 +59,8 @@ export function AgentChat({
   readonly onSessionStarted?: (sessionId: string) => void;
   /** Shown above the composer before the first message, in embedded mode. */
   readonly emptyState?: ReactNode;
+  /** Shown under the composer before the first message (quick starts, recent chats). */
+  readonly emptyFooter?: ReactNode;
   /** A saved chat's text from the server, shown until the live session has replayed its messages. */
   readonly history?: readonly { readonly role: "user" | "assistant"; readonly text: string }[];
   /** Where the header's back link goes, e.g. the chat archive. */
@@ -277,7 +280,7 @@ export function AgentChat({
               : "flex flex-1 flex-col justify-end gap-4 px-3 pb-3 sm:px-3"
             : showConversationLayout
               ? "max-w-3xl shrink-0 pt-2 pb-4 md:pb-6"
-              : "flex max-w-xl flex-1 flex-col items-center justify-center gap-8 pb-[10vh]",
+              : "flex max-w-2xl flex-1 flex-col items-center justify-center gap-6 pb-[10vh]",
         )}
       >
         {embedded && !showConversationLayout ? emptyState : null}
@@ -288,7 +291,10 @@ export function AgentChat({
                 <h1 className="text-display-2-medium">{AGENT_NAME}</h1>
               </div>
             ))}
-        <div className="w-full">{composer}</div>
+        <div className="flex w-full flex-col gap-6">
+          {composer}
+          {!showConversationLayout && !embedded ? emptyFooter : null}
+        </div>
       </div>
     </div>
   );
