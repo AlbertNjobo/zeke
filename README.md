@@ -48,6 +48,7 @@ With no environment variables set, Zeke uses a local state file and simulates ev
 | `AI_GATEWAY_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` | The agent's models |
 | `DATABASE_URL` | Neon state (otherwise `ZEKE_STATE_FILE` or the default local file) |
 | `ZEKE_EMAIL_ENABLED=1`, `RESEND_API_KEY`, `ZEKE_FROM_EMAIL`, `RESEND_WEBHOOK_SECRET` | Real email out and in |
+| `ZEKE_REPLY_TO` | Where supplier replies go when `ZEKE_FROM_EMAIL` is a shared sender such as `onboarding@resend.dev` (optional) |
 | `ZEKE_OWNER_EMAILS` | Addresses that get real email in test mode |
 | `ZEKE_WHATSAPP_ENABLED=1`, `WHATSAPP_*` | WhatsApp ([setup](docs/whatsapp-setup.md)) |
 | `ZEKE_PHONE_ENABLED=1`, `TWILIO_*` | SMS and calls ([setup](docs/voice-setup.md)) |
