@@ -5,6 +5,7 @@ import { itemById, nowIso, restockById, supplierById } from "../lib/zeke/logic";
 import { windowOpen } from "../lib/zeke/whatsapp";
 import { sendFromZeke } from "../lib/zeke/outbound";
 import { readState, updateState } from "../lib/zeke/store";
+import { supplierDeadline } from "../lib/zeke/timeline";
 
 export default defineTool({
   description:
@@ -47,8 +48,21 @@ export default defineTool({
         continue;
       }
       const first = supplier.contact.split(/[ ,]/)[0];
-      const message = `Hi ${first}, following up on Zeke's quote request for ${r.quantity} ${item?.unit ?? "units"} of ${item?.name ?? r.itemId}, all by ${r.deadline}. Could you send the price per unit, delivery date and payment terms?`;
-      const result = await sendFromZeke(supplier, rfq.channel, message, state.company);
+      const name = r.request?.need ?? item?.name ?? r.itemId;
+      const unit = r.request?.unit ?? item?.unit ?? "units";
+      // A plain date, never the stored "2026-12-14" or a bare weekday read from the wrong day.
+      const by = supplierDeadline(r.deadline, r.createdAt);
+      const message = `Hi ${first}, following up on Zeke's quote request for ${r.quantity} ${unit} of ${name}, all by ${by}. Could you send the price per unit, delivery date and payment terms?`;
+      const result = await sendFromZeke(supplier, rfq.channel, message, state.company, {
+        kind: "quote-request",
+        reminder: true,
+        item: name,
+        quantity: r.quantity,
+        unit,
+        deliverBy: by,
+        deliverTo: state.company.deliveryAddress,
+        reference: r.id,
+      });
       sent.push({ supplierId, supplier: supplier.name, channel: result.channel, at: nowIso(), note: message, simulated: result.simulated });
     }
 

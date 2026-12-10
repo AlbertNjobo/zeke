@@ -162,6 +162,11 @@ export interface Quote {
   perUnit: number;
   /** Plain words, e.g. "Thursday", "Next Monday", "Won't say". */
   deliveryLabel: string;
+  /**
+   * The Dubai date ("2026-12-14") all the quantity arrives, when the supplier gave one or a lead time.
+   * When set, the deadline check is done in code from this date, never from the model's judgement.
+   */
+  deliveryDate?: string;
   /** Whether all the quantity arrives by the restock's deadline. null when the supplier didn't say. */
   meetsDeadline: boolean | null;
   paymentTerms?: string;

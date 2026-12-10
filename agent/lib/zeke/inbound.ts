@@ -42,10 +42,14 @@ export function matchOpenRestock(
   opts: { providerId?: string; supplierId?: string; subject?: string },
 ): Restock | undefined {
   const waiting = state.restocks.filter((r) => isOpen(r) && (r.status === "collecting" || r.status === "approved"));
-  const byId = opts.subject?.match(/restock\s+([a-z0-9-]+)/i)?.[1];
+  // "[Ref tape]" is what Zeke's email subjects carry; "restock tape" is the older form.
+  const byId = opts.subject?.match(/\[ref\s+([a-z0-9-]+)\]|restock\s+([a-z0-9-]+)/i)?.slice(1).find(Boolean)?.toLowerCase();
+  const tagged = byId ? waiting.find((r) => r.id.toLowerCase() === byId) : undefined;
   return (
     (opts.providerId ? waiting.find((r) => r.inbound.some((m) => m.providerId === opts.providerId)) : undefined) ??
+    // The subject's reference wins when it names a purchase this supplier is on (or no supplier is known).
+    (tagged && (!opts.supplierId || tagged.supplierIds.includes(opts.supplierId)) ? tagged : undefined) ??
     (opts.supplierId ? waiting.find((r) => r.supplierIds.includes(opts.supplierId!)) : undefined) ??
-    (byId ? waiting.find((r) => r.id === byId) : undefined)
+    tagged
   );
 }

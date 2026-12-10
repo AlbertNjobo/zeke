@@ -47,6 +47,9 @@ export default async function HomePage() {
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
   const lowNotOrdered = lowItems.filter((i) => !open.some((r) => r.itemId === i.id));
+  // Low items with a reorder under way. Nothing is "on order" until its PO is sent, so say what it is.
+  const reordering = open.filter((r) => lowItems.some((i) => i.id === r.itemId));
+  const reorderingNeedsYou = reordering.filter((r) => pendingDecisions(r).length > 0).length;
   const sentRestocks = state.restocks.filter((r) => r.po?.status === "sent");
   const spent = sentRestocks.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
   const sentPos = sentRestocks.length;
@@ -121,8 +124,22 @@ export default async function HomePage() {
             label="Low stock"
             value={`${lowItems.length}`}
             valueSuffix={`of ${stocked.length}`}
-            badge={lowNotOrdered.length ? { text: `${lowNotOrdered.length} not ordered`, tone: "attention" } : { text: "All handled", tone: "success" }}
-            foot={`${lowItems.length - lowNotOrdered.length} on order`}
+            badge={
+              lowNotOrdered.length
+                ? { text: `${lowNotOrdered.length} not reordered`, tone: "attention" }
+                : reorderingNeedsYou
+                  ? { text: `${reorderingNeedsYou} need${reorderingNeedsYou === 1 ? "s" : ""} you`, tone: "attention" }
+                  : lowItems.length
+                    ? { text: "All reordering", tone: "success" }
+                    : { text: "All stocked", tone: "success" }
+            }
+            foot={
+              reordering.length
+                ? `${reordering.length} reorder${reordering.length === 1 ? "" : "s"} in progress · nothing ordered until you approve the PO`
+                : lowItems.length
+                  ? "No reorders started"
+                  : "Nothing below its reorder level"
+            }
           />
         </section>
 

@@ -1,3 +1,4 @@
+import { endOfIsoDay, formatDay } from "./dates";
 import type { ZekeState } from "./types";
 
 /** An ISO time on the buyer's calendar (Dubai, UTC+4, no daylight saving). `day` 0 is today. */
@@ -20,6 +21,16 @@ function dubaiShortDate(daysFromToday: number) {
 function upcomingDay(daysFromToday: number) {
   const d = new Date(Date.now() + (daysFromToday * 24 + 4) * 3600_000);
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(d);
+}
+
+/** The same Dubai calendar day as upcomingDay, as an ISO date ("2026-12-14") for a quote's deliveryDate. */
+function upcomingIso(daysFromToday: number) {
+  return new Date(Date.now() + (daysFromToday * 24 + 4) * 3600_000).toISOString().slice(0, 10);
+}
+
+/** "Mon, 14 Dec 2026" for an ISO day, the way the app shows dates. */
+function dayLabel(iso: string) {
+  return formatDay(endOfIsoDay(iso)!);
 }
 
 /**
@@ -142,6 +153,7 @@ export function seedState(): ZekeState {
             channel: "email",
             perUnit: 16.2,
             deliveryLabel: glovesDeadline,
+            deliveryDate: upcomingIso(4),
             meetsDeadline: true,
             paymentTerms: "30 days",
             validUntil: quoteValidUntil,
@@ -164,7 +176,9 @@ export function seedState(): ZekeState {
             supplierId: "fresh-pack",
             channel: "phone",
             perUnit: 15.6,
-            deliveryLabel: "Next Monday",
+            // A day after the deadline, whatever weekday the demo is reset on.
+            deliveryLabel: dayLabel(upcomingIso(5)),
+            deliveryDate: upcomingIso(5),
             meetsDeadline: false,
             receivedAt: dubai("11:05"),
             source: {
@@ -172,9 +186,9 @@ export function seedState(): ZekeState {
               recording: "Zeke's line → Fresh Pack · 3:12",
               lines: [
                 { at: "0:14", who: "Zeke", text: "Could you quote 200 boxes of medium nitrile gloves?", used: false },
-                { at: "0:31", who: "Rashid", text: "15.60 a box. 150 in stock, the other 50 come Monday.", used: true },
+                { at: "0:31", who: "Rashid", text: `15.60 a box. 150 in stock, the other 50 come ${dayLabel(upcomingIso(5))}.`, used: true },
                 { at: "1:02", who: "Zeke", text: `Could all 200 arrive by ${glovesDeadline}?`, used: false },
-                { at: "2:40", who: "Rashid", text: "No, Monday at the earliest for the full amount.", used: true },
+                { at: "2:40", who: "Rashid", text: `No, ${dayLabel(upcomingIso(5))} at the earliest for the full amount.`, used: true },
               ],
               note: "Highlighted lines went into the comparison.",
             },
@@ -292,6 +306,7 @@ export function seedState(): ZekeState {
             channel: "email",
             perUnit: 90,
             deliveryLabel: "2 working days",
+            deliveryDate: upcomingIso(2),
             meetsDeadline: true,
             paymentTerms: "30 days",
             receivedAt: dubai("10:45"),

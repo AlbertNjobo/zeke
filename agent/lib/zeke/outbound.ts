@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { findPlaceholders, poBlockerList, poBlockers } from "./placeholders";
 import { supplierDeadline } from "./timeline";
+import type { EmailContent } from "./emails/render";
 import type { Channel, Company, Supplier } from "./types";
 
 export { findPlaceholders, poBlockerList, poBlockers };
@@ -161,7 +162,11 @@ export function deliveryPlan(supplier: Supplier, channel: Channel, company: Comp
   };
 }
 
-export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, company: Company): Promise<OutboundResult> {
+/**
+ * Send one message from Zeke. `email` says what the message is (a quote request, a PO, a reply) so an
+ * email gets the matching template around it; WhatsApp and SMS always send `message` as it is.
+ */
+export async function sendFromZeke(supplier: Supplier, channel: Channel, message: string, company: Company, email?: EmailContent): Promise<OutboundResult> {
   const leftovers = findPlaceholders(message);
   if (leftovers.length) throw new Error(`The message still has placeholder text (${leftovers.join(", ")}). Fix the copy before sending.`);
   const plan = deliveryPlan(supplier, channel, company);
@@ -180,9 +185,13 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
   const digest = createHash("sha256").update(`${channel}:${to}:${message}`).digest("hex").slice(0, 32);
-  const subject = /PO-\d+/.test(message) ? "Purchase order from Zeke" : "Quote request from Zeke";
+  const { renderEmail } = await import("./emails/render");
+  const rendered = await renderEmail(email ?? { kind: "message" }, message, company.name);
+  // "Zeke for Oasis Clinics <zeke@…>": a person's business in the From line, not a bare bot name.
+  const address = process.env.ZEKE_FROM_EMAIL!.trim().replace(/^.*<([^>]+)>.*$/, "$1");
+  const from = `Zeke for ${company.name.replace(/["<>]/g, "")} <${address}>`;
   const { data, error } = await resend.emails.send(
-    { from: process.env.ZEKE_FROM_EMAIL!, to: [to], subject, text: message },
+    { from, to: [to], subject: rendered.subject, html: rendered.html, text: rendered.text },
     { idempotencyKey: `zeke-email/${digest}` },
   );
   if (error) throw new Error(`Resend could not send to ${to}: ${error.message}`);

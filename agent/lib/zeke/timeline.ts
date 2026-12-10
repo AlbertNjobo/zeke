@@ -1,65 +1,14 @@
+import { DAY, dubaiParts, formatDay, resolveDeadline } from "./dates";
 import { failureText, isOpen, itemById, needsBuyer, supplierById } from "./logic";
 import type { AuditEvent, Channel, Restock, Supplier, ZekeState } from "./types";
+
+export { formatDay, resolveDeadline } from "./dates";
 
 /**
  * Derived, read-only views of where each purchase stands in time: when it must arrive, whether it is
  * at risk of missing that, why each supplier is where it is, and a one-line summary of what Zeke did.
  * Pure functions over state and a clock, so the app, the agent and evals all agree.
  */
-
-const DAY = 24 * 60 * 60 * 1000;
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-/** End of a calendar day in Dubai (UTC+4, no DST), as a timestamp. */
-function endOfDubaiDay(year: number, month: number, day: number) {
-  return Date.UTC(year, month, day, 23, 59, 59) - 4 * 60 * 60 * 1000;
-}
-
-function dubaiParts(ms: number) {
-  const d = new Date(ms + 4 * 60 * 60 * 1000);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: d.getUTCDate(), weekday: d.getUTCDay() };
-}
-
-/**
- * Turn a deadline in the buyer's words into the end of that day: "Thursday" (the next one on or after
- * the day the purchase started), "2026-12-15", "15 December", "Dec 15", "today", "tomorrow".
- * Returns undefined for anything vaguer ("next month", "ASAP"), which is then never called at risk.
- */
-export function resolveDeadline(words: string, from: string | number): number | undefined {
-  const text = words.trim().toLowerCase();
-  const start = typeof from === "number" ? from : Date.parse(from);
-  if (!Number.isFinite(start)) return undefined;
-  const base = dubaiParts(start);
-
-  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return endOfDubaiDay(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
-
-  if (text === "today") return endOfDubaiDay(base.year, base.month, base.day);
-  if (text === "tomorrow") return endOfDubaiDay(base.year, base.month, base.day + 1);
-
-  const weekday = WEEKDAYS.findIndex((w) => text === w || text === w.slice(0, 3) || text.startsWith(`${w} `) || text === `next ${w}`);
-  if (weekday >= 0) {
-    let ahead = (weekday - base.weekday + 7) % 7;
-    if (text.startsWith("next ")) ahead += ahead === 0 ? 7 : 0;
-    return endOfDubaiDay(base.year, base.month, base.day + ahead);
-  }
-
-  const dayMonth = text.match(/^(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?$/) ?? null;
-  const monthDay = text.match(/^([a-z]{3})[a-z]*\s+(\d{1,2})(?:,?\s+(\d{4}))?$/) ?? null;
-  const parts = dayMonth
-    ? { day: Number(dayMonth[1]), month: MONTHS.indexOf(dayMonth[2]), year: dayMonth[3] }
-    : monthDay
-      ? { day: Number(monthDay[2]), month: MONTHS.indexOf(monthDay[1]), year: monthDay[3] }
-      : undefined;
-  if (parts && parts.month >= 0) {
-    let year = parts.year ? Number(parts.year) : base.year;
-    // "5 January" said in December means next year.
-    if (!parts.year && endOfDubaiDay(year, parts.month, parts.day) < start - DAY) year += 1;
-    return endOfDubaiDay(year, parts.month, parts.day);
-  }
-  return undefined;
-}
 
 /**
  * A deadline the way a person says it, always with the year: "Fri 5 Dec 2026". Raw ISO strings and
@@ -83,10 +32,6 @@ export function supplierDeadline(words: string, from: string | number): string {
   return dueAt === undefined ? words : formatDay(dueAt);
 }
 
-/** "Fri 5 Dec 2026" in the buyer's timezone. */
-export function formatDay(ms: number): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(ms));
-}
 
 const ISO_IN_TEXT = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g;
 

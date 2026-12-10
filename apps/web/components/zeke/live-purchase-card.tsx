@@ -209,18 +209,31 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
             <p className="text-body-2-regular text-text-secondary">
               Best quote {d.total} from {d.supplier}, {d.overBy} over your {d.limit} cap. Nothing was sent.
             </p>
-            {d.choices.map((c) => (
-              <button
-                key={c.label}
-                type="button"
-                disabled={pending}
-                onClick={() => run(() => resolveBlock(view.id, c.choice), "Zeke has your answer.")}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border-button-default px-3 py-2 text-start outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-60"
-              >
-                <span className="text-body-2-medium text-text-primary">{c.label}</span>
-                <span className="text-caption-1-regular text-text-secondary">{c.detail}</span>
-              </button>
-            ))}
+            {d.choices.map((c) => {
+              const rowClass =
+                "flex items-center justify-between gap-3 rounded-lg border border-border-button-default px-3 py-2 text-start outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-60";
+              const body = (
+                <>
+                  <span className="text-body-2-medium text-text-primary">{c.label}</span>
+                  <span className="text-caption-1-regular text-text-secondary">{c.detail}</span>
+                </>
+              );
+              return c.href ? (
+                <Link key={c.label} href={c.href} className={rowClass}>
+                  {body}
+                </Link>
+              ) : (
+                <button
+                  key={c.label}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => c.choice && run(() => resolveBlock(view.id, c.choice!), c.choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")}
+                  className={rowClass}
+                >
+                  {body}
+                </button>
+              );
+            })}
           </div>
         ) : null}
 

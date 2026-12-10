@@ -3,6 +3,7 @@ import { failureText, formatMoney, itemById, openQuestions, pendingDecisions, po
 import { deliveryPlan, senderAddress } from "@zeke/outbound";
 import { poBlockerList, type PoBlocker } from "@zeke/placeholders";
 import { demoReplyAvailability } from "@/lib/zeke/demo-replies";
+import { blockOptions, type BlockOption } from "@/lib/zeke/block-choices";
 import { discoveryIsSlow, purchaseProgress, type ProgressStep } from "@zeke/progress";
 import { formatDeadline, humanizeDates, purchaseRisk } from "@zeke/timeline";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
@@ -68,7 +69,7 @@ export type DecisionView =
   | { kind: "shortlist"; rows: ShortlistRow[]; searching: boolean; slow: boolean; allSimulated: boolean }
   | { kind: "retry"; failed: RfqRow[]; sentCount: number }
   | { kind: "po"; number: string; supplier: string; total: string; quantity: number; unit: string; deliverBy: string; to: string; from: string; live: boolean; note?: string; blockers: PoBlocker[]; held: boolean }
-  | { kind: "blocked"; reason: string; total: string; limit: string; overBy: string; supplier: string; choices: { label: string; detail: string; choice: string }[] }
+  | { kind: "blocked"; reason: string; total: string; limit: string; overBy: string; supplier: string; choices: BlockOption[] }
   | { kind: "question"; id: string; text: string; options: string[] };
 
 export interface PurchaseView {
@@ -193,7 +194,6 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
       held: r.po.status === "held",
     };
   } else if (first?.kind === "blocked" && r.block) {
-    const affordable = Math.floor(cap / r.block.perUnitInclVat);
     decision = {
       kind: "blocked",
       reason: r.block.reason,
@@ -201,11 +201,7 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
       limit: `AED ${formatMoney(cap)}`,
       overBy: `AED ${formatMoney(r.block.total - cap)}`,
       supplier: name(r.block.supplierId),
-      choices: [
-        { label: `Cut to ${affordable} ${unit}`, detail: `AED ${formatMoney(affordable * r.block.perUnitInclVat)} incl. VAT`, choice: `cut the quantity to ${affordable} ${unit}` },
-        { label: "Ask the owner to allow this order", detail: "Only an owner can go over the cap", choice: "ask the owner to allow this order over the limit" },
-        { label: "Ask more suppliers", detail: "Takes about a day", choice: "ask more suppliers for a cheaper quote" },
-      ],
+      choices: blockOptions(r.block, cap, unit),
     };
   } else if (first?.kind === "question") {
     const q = openQuestions(r).find((x) => x.id === first.questionId) ?? openQuestions(r)[0];

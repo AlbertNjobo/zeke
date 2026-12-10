@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { appendAudit } from "@zeke/audit";
 import { agentSettings, type AgentSettings } from "@zeke/agents";
-import { autoAward, type AwardOutcome } from "@zeke/award";
+import { autoAward, changeQuantity, reawardBlocked, type AwardOutcome } from "@zeke/award";
 import { fileInboundMessage } from "@zeke/inbound";
 import { findPlaceholders, ownerEmails, poBlockers, rfqMessage, senderAddress, sendFromZeke, zekeIdentity, type ZekeIdentity } from "@zeke/outbound";
-import { failedRfqs, failureText, quoteCounts, formatMoney, isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
+import { failedRfqs, failureText, poTotals, quoteCounts, quoteMeetsDeadline, formatMoney, isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
 import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
-import { finishDiscovery, proposeKnownShortlist } from "@zeke/shortlist";
+import { finishDiscovery, proposeKnownShortlist, reopenForMoreQuotes } from "@zeke/shortlist";
 import { refreshSeedPurchases, SEED_RESTOCK_IDS } from "@zeke/demo-tidy";
 import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
@@ -17,6 +17,7 @@ import { readState, resetState, updateState } from "@zeke/store";
 import type { StockItem } from "@zeke/types";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
 import { demoReplies, demoReplyAvailability } from "@/lib/zeke/demo-replies";
+import type { BlockChoice } from "@/lib/zeke/block-choices";
 
 /**
  * Everything the buyer decides in the app. Each action records the decision first, then tells
@@ -80,7 +81,7 @@ export async function approveRestock(restockId: string): Promise<TellResult> {
 export async function retryDiscovery(restockId: string): Promise<TellResult> {
   await updateState((s) => {
     const r = restockById(s, restockId);
-    if (!r || r.status !== "approved" || r.rfqs.length > 0) throw new Error("This purchase is past the shortlist stage.");
+    if (!r || r.status !== "approved" || r.shortlist?.status === "approved") throw new Error("This purchase is past the shortlist stage.");
     if (r.shortlist?.status === "rejected") r.shortlist = undefined;
     r.discovery = { status: "running", startedAt: nowIso() };
     r.timeline.push({ at: nowIso(), text: "You asked Zeke to search for new suppliers" });
@@ -277,15 +278,49 @@ export async function answerQuestion(restockId: string, questionId: string, answ
 }
 
 /** The buyer's choice when Zeke stopped at the spend limit. */
-export async function resolveBlock(restockId: string, choice: string): Promise<TellResult> {
-  await updateState((s) => {
-    const r = restockById(s, restockId);
-    if (!r || r.status !== "blocked") throw new Error("This restock isn't blocked any more.");
-    r.timeline.push({ at: nowIso(), text: `You chose: ${choice}` });
-    appendAudit(s, { actor: "buyer", action: "Resolved block", detail: `Over the spend limit: ${choice}.`, restockId });
-  });
+/**
+ * The buyer's answer to a purchase stopped at the spend cap, carried out in code: cutting the amount
+ * redrafts the PO right here; asking more suppliers opens a new shortlist for approval. (Raising the
+ * cap happens in Settings, which resumes any blocked purchase that then fits.) Nothing is sent.
+ */
+export async function resolveBlock(restockId: string, choice: BlockChoice): Promise<TellResult> {
+  let note: string;
+  let searchNew = false;
+  try {
+    note = await updateState((s) => {
+      const r = restockById(s, restockId);
+      if (!r || r.status !== "blocked" || !r.block) throw new Error("This purchase isn't over the cap any more.");
+      if (choice === "cut") {
+        const affordable = Math.floor(s.company.orderLimit / r.block.perUnitInclVat);
+        if (affordable < 1) throw new Error("Even one unit is over the cap at this price. Ask more suppliers or raise the cap.");
+        const { before } = changeQuantity(s, r, affordable, "Cut to fit the spend cap.", "buyer");
+        const award = reawardBlocked(s, r);
+        return `[App] On restock ${restockId}, which was over the spend limit, the buyer cut the amount from ${before} to ${affordable}. ${awardMessage(award)}`;
+      }
+      const { added } = reopenForMoreQuotes(s, r);
+      // No approved supplier left to ask: new ones have to be found, which is the agent's research.
+      if (added === 0) {
+        r.discovery = { status: "running", startedAt: nowIso() };
+        searchNew = true;
+      }
+      return added
+        ? `[App] Restock ${restockId} was over the spend limit; the buyer asked for more quotes. The app proposed ${added} more approved supplier${added === 1 ? "" : "s"} on a new shortlist for the buyer to approve. The quotes already in stay. Don't contact anyone until the buyer approves.`
+        : `[App] Restock ${restockId} was over the spend limit and the buyer asked for more quotes, but no other approved supplier fits. Find new ones with the discover_suppliers subagent, record them with discover_new_suppliers, then call propose_shortlist with their ids (an empty list if none fit). Contact nobody until the shortlist is approved.`;
+    });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Couldn't carry that out." };
+  }
   refresh();
-  return tellZeke(restockId, `[App] On restock ${restockId}, which is over the spend limit, the buyer chose: ${choice}.`);
+  const told = await tellZeke(restockId, note);
+  if (!told.ok && searchNew) {
+    await updateState((s) => {
+      const r = restockById(s, restockId);
+      if (r) finishDiscovery(r, "failed");
+    });
+    refresh();
+  }
+  // What the buyer chose already happened in code; only the new-supplier search needs Zeke online.
+  return searchNew ? told : { ok: true };
 }
 
 /** The buyer approving a new supplier is the gate before Zeke may contact them. */
@@ -388,8 +423,10 @@ export async function approveShortlist(restockId: string, supplierIds?: string[]
         finishDiscovery(r, "stopped");
         r.timeline.push({ at: nowIso(), text: "Stopped searching for new suppliers when you approved the list" });
       }
-      // The buyer approved exactly these suppliers; send_rfqs contacts this list and nobody else.
-      r.supplierIds = picked;
+      // The buyer approved exactly these suppliers; send_rfqs contacts this list and nobody else. On a
+      // second round (more quotes after the cap), suppliers already asked stay on the purchase.
+      const askedBefore = r.rfqs.filter((q) => !q.failed).map((q) => q.supplierId);
+      r.supplierIds = [...new Set([...askedBefore, ...picked])];
       const left = onList.length - picked.length;
       appendAudit(s, {
         actor: "buyer",
@@ -522,7 +559,8 @@ export async function deliverDemoReplies(restockId: string): Promise<TellResult>
     if (!rr) return;
     const at = nowIso();
     for (const reply of replies) {
-      const { supplierId, perUnit, deliveryLabel, meetsDeadline } = reply.quote;
+      const { supplierId, perUnit, deliveryLabel, deliveryDate, paymentTerms } = reply.quote;
+      const meetsDeadline = quoteMeetsDeadline(rr, reply.quote);
       if (rr.quotes.some((q) => q.supplierId === supplierId)) continue;
       const supplier = supplierById(s, supplierId);
       rr.quotes.push({
@@ -530,6 +568,8 @@ export async function deliverDemoReplies(restockId: string): Promise<TellResult>
         channel: reply.channel,
         perUnit,
         deliveryLabel,
+        deliveryDate,
+        paymentTerms,
         meetsDeadline,
         receivedAt: at,
         source:
@@ -573,7 +613,9 @@ export async function replyToSupplier(
 
   let result;
   try {
-    result = await sendFromZeke(supplier, replyChannel, clean, state.company);
+    const r = restockById(state, restockId)!;
+    const about = r.request?.need ?? itemById(state, r.itemId)?.name ?? "your order";
+    result = await sendFromZeke(supplier, replyChannel, clean, state.company, { kind: "reply", about, reference: r.id });
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "The reply could not be sent." };
   }
@@ -906,7 +948,7 @@ export async function updateBusinessProfile(input: BusinessProfileInput): Promis
   if (!(input.vatPercent >= 0 && input.vatPercent <= 50)) return { ok: false, error: "VAT should be between 0 and 50%." };
   if (!(Number.isInteger(input.maxChases) && input.maxChases >= 0 && input.maxChases <= 5)) return { ok: false, error: "Reminders must be a whole number from 0 to 5." };
   if (findPlaceholders(`${name} ${address} ${email}`).length) return { ok: false, error: "Replace the placeholder text in brackets first." };
-  await updateState((s) => {
+  const resumed = await updateState((s) => {
     const before = s.company;
     const changes: string[] = [];
     if (before.orderLimit !== input.orderLimit) changes.push(`spend cap AED ${formatMoney(before.orderLimit)} → AED ${formatMoney(input.orderLimit)}`);
@@ -923,8 +965,22 @@ export async function updateBusinessProfile(input: BusinessProfileInput): Promis
       maxChases: input.maxChases,
     };
     appendAudit(s, { actor: "buyer", action: "Updated business profile", detail: changes.length ? `Changed ${changes.join(", ")}.` : "Saved the business profile." });
+    // A higher cap resumes any purchase that stopped at the old one and now fits: the PO is drafted
+    // for the buyer to review, never sent.
+    const out: { id: string; award: AwardOutcome }[] = [];
+    for (const r of s.restocks) {
+      if (r.status !== "blocked" || !r.block) continue;
+      const quote = r.quotes.find((q) => q.supplierId === r.block!.supplierId);
+      if (!quote || poTotals({ quantity: r.quantity, unitPrice: quote.perUnit }, s.company.vatRate).total > s.company.orderLimit) continue;
+      r.timeline.push({ at: nowIso(), text: `Your cap is now AED ${formatMoney(s.company.orderLimit)}, so Zeke compared the quotes again` });
+      out.push({ id: r.id, award: reawardBlocked(s, r) });
+    }
+    return out;
   });
   refresh();
+  for (const { id, award } of resumed) {
+    await tellZeke(id, `[App] The buyer raised the spend cap to AED ${formatMoney(input.orderLimit)}, so restock ${id} is no longer over it. ${awardMessage(award)}`);
+  }
   return { ok: true };
 }
 
@@ -997,6 +1053,7 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: 
       "email",
       `Hi, this is Zeke for ${state.company.name}. This is a test email from Settings → Channels. If you can read it, real email works: quote requests to your own addresses will arrive like this.`,
       state.company,
+      { kind: "test" },
     );
     await updateState((s) => {
       appendAudit(s, { actor: "buyer", action: "Sent test email", detail: result.simulated ? `Simulated: ${result.simulatedReason ?? "not sent"}.` : `Delivered to Resend for ${address}.` });

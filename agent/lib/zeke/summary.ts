@@ -1,3 +1,4 @@
+import { formatDay, isoDay, resolveDeadline } from "./dates";
 import { formatMoney, itemById, openQuestions, poTotals, supplierById } from "./logic";
 import { purchaseRisk, supplierLanes } from "./timeline";
 import type { Restock, ZekeState } from "./types";
@@ -16,6 +17,12 @@ export function summarizeRestock(state: ZekeState, r: Restock) {
     request: r.request,
     quantity: r.quantity,
     deadline: r.deadline,
+    // Real dates, so a supplier's "Monday" can be filed as a deliveryDate the app checks in code.
+    today: `${isoDay(Date.now())} (${formatDay(Date.now())})`,
+    deadlineDate: (() => {
+      const due = resolveDeadline(r.deadline, r.createdAt);
+      return due === undefined ? undefined : isoDay(due);
+    })(),
     mustHaves: r.mustHaves,
     status: r.status,
     // Decided in code from the deadline. Mention it to the buyer when atRisk is true.
@@ -31,6 +38,7 @@ export function summarizeRestock(state: ZekeState, r: Restock) {
       supplier: supplierById(state, q.supplierId)?.name,
       perUnit: q.perUnit,
       delivery: q.deliveryLabel,
+      deliveryDate: q.deliveryDate,
       meetsDeadline: q.meetsDeadline,
       readFromFile: q.attachmentId ? true : undefined,
       lowConfidence: q.lowConfidence,

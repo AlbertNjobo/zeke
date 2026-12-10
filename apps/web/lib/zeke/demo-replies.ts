@@ -1,4 +1,5 @@
 import { askedRfqs, itemById, round2, supplierById } from "@zeke/logic";
+import { addWorkingDays, DAY, endOfIsoDay, formatDay, isoDay, resolveDeadline } from "@zeke/dates";
 import { supplierDeadline } from "@zeke/timeline";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
@@ -11,7 +12,7 @@ export interface DemoReply {
   /** Marks a demo reply as delivered, so the demo never files a second one for the same supplier. */
   providerId: string;
   /** What the reply says, structured, so the demo can file it itself when Zeke is offline. */
-  quote: { supplierId: string; perUnit: number; deliveryLabel: string; meetsDeadline: boolean | null };
+  quote: { supplierId: string; perUnit: number; deliveryLabel: string; deliveryDate?: string; paymentTerms?: string; meetsDeadline: boolean | null };
 }
 
 /**
@@ -29,6 +30,14 @@ export function demoReplies(state: ZekeState, r: Restock): DemoReply[] {
   const by = supplierDeadline(r.deadline, r.createdAt);
   // Only suppliers Zeke actually reached can reply; a failed send has nobody on the other end.
   const pending = demoPending(r);
+  // Real dates, so the deadline check is a date comparison and the story always adds up: the email
+  // supplier makes the deadline, the phone supplier misses it by a day.
+  const due = resolveDeadline(r.deadline, r.createdAt);
+  const now = Date.now();
+  const lead = due === undefined ? 3 : ([3, 2, 1].find((n) => (endOfIsoDay(addWorkingDays(now, n)) ?? Infinity) <= due) ?? 0);
+  const onTime = addWorkingDays(now, lead);
+  const late = due === undefined ? undefined : isoDay(due + DAY);
+  const leadWords = lead === 0 ? "today" : `within ${lead} working day${lead === 1 ? "" : "s"} of the PO`;
 
   return pending.flatMap((id, i): DemoReply[] => {
     const s = supplierById(state, id);
@@ -40,11 +49,11 @@ export function demoReplies(state: ZekeState, r: Restock): DemoReply[] {
         {
           channel: "email",
           providerId: `demo-reply-${id}-${r.id}`,
-          quote: { supplierId: id, perUnit, deliveryLabel: "3 working days", meetsDeadline: true },
+          quote: { supplierId: id, perUnit, deliveryLabel: lead === 0 ? "Today" : `${lead} working day${lead === 1 ? "" : "s"}`, deliveryDate: onTime, paymentTerms: "30 days", meetsDeadline: true },
           from: s.email,
           subject: `Re: Quote request · ${name} × ${r.quantity}`,
-          text: `Hi Zeke, please find our quotation attached. Stock is available and we can deliver all ${r.quantity} ${unit} within 3 working days of the PO, so before ${by}. Regards, ${s.contact.split(",")[0]}`,
-          attachment: `Quote_${s.initials}-${Math.floor(2300 + Math.random() * 600)}.pdf (text extracted: Price AED ${price} per ${unit.replace(/s$/, "")}. Lead time 3 working days. Payment 30 days. Valid 7 days.)`,
+          text: `Hi Zeke, please find our quotation attached. Stock is available and we can deliver all ${r.quantity} ${unit} ${leadWords}, so by ${formatDay(endOfIsoDay(onTime)!)}. Regards, ${s.contact.split(",")[0]}`,
+          attachment: `Quote_${s.initials}-${Math.floor(2300 + Math.random() * 600)}.pdf (text extracted: Price AED ${price} per ${unit.replace(/s$/, "")}. Lead time ${lead} working day${lead === 1 ? "" : "s"}. Payment 30 days. Valid 7 days.)`,
         },
       ];
     }
@@ -53,13 +62,15 @@ export function demoReplies(state: ZekeState, r: Restock): DemoReply[] {
         {
           channel: "phone",
           providerId: `demo-reply-${id}-${r.id}`,
-          quote: { supplierId: id, perUnit, deliveryLabel: "Next Monday", meetsDeadline: false },
+          quote: late
+            ? { supplierId: id, perUnit, deliveryLabel: formatDay(endOfIsoDay(late)!), deliveryDate: late, meetsDeadline: false }
+            : { supplierId: id, perUnit, deliveryLabel: "Next week", meetsDeadline: false },
           from: s.name,
           text: [
             `Zeke: Could you quote ${r.quantity} ${unit} of ${name}, all delivered by ${by}?`,
             `${s.contact.split(",")[0]}: ${price} each. I have about two thirds in stock, the rest comes early next week.`,
             `Zeke: Could the full ${r.quantity} arrive by ${by}?`,
-            `${s.contact.split(",")[0]}: No, next Monday at the earliest for all of it.`,
+            `${s.contact.split(",")[0]}: No, ${late ? formatDay(endOfIsoDay(late)!) : "next week"} at the earliest for all of it.`,
           ].join("\n"),
         },
       ];
