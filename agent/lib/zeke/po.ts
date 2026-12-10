@@ -3,6 +3,7 @@ import { formatMoney, itemById, nowIso, poTotals, restockById, supplierById } fr
 import { poBlockers, senderAddress, sendFromZeke, type OutboundResult } from "./outbound";
 import { readState, updateState } from "./store";
 import type { Restock, ZekeState } from "./types";
+import type { EmailContent } from "./emails/render";
 
 /**
  * Sending an approved purchase order, shared by the app (the moment the buyer approves) and the agent's
@@ -40,33 +41,11 @@ export async function sendPurchaseOrder(restockId: string): Promise<SendPoResult
   const r = restockById(state, restockId)!;
   const po = r.po!;
   const supplier = supplierById(state, po.supplierId)!;
-  const { subtotal, vat, total } = poTotals(po, state.company.vatRate);
-  const unit = r.request?.unit ?? itemById(state, r.itemId)?.unit ?? "units";
+  const { message, email } = poEmail(state, r);
+  const { total } = poTotals(po, state.company.vatRate);
   let result: OutboundResult;
   try {
-    result = await sendFromZeke(
-      supplier,
-      "email",
-      `${po.number}: ${po.quantity} × ${po.description} at AED ${po.unitPrice.toFixed(2)}, total AED ${formatMoney(total, 2)} incl. VAT. Deliver to ${state.company.deliveryAddress} by ${po.deliverBy}.`,
-      state.company,
-      {
-        kind: "purchase-order",
-        poNumber: po.number,
-        supplierName: supplier.name,
-        description: po.description,
-        quantity: po.quantity,
-        unit,
-        currency: state.company.currency,
-        unitPrice: po.unitPrice,
-        subtotal,
-        vat,
-        vatRate: state.company.vatRate,
-        total,
-        deliverBy: po.deliverBy,
-        deliverTo: state.company.deliveryAddress,
-        payment: po.payment,
-      },
-    );
+    result = await sendFromZeke(supplier, "email", message, state.company, email);
   } catch (error) {
     await updateState((s) => {
       const rr = restockById(s, restockId);
@@ -101,4 +80,32 @@ export async function sendPurchaseOrder(restockId: string): Promise<SendPoResult
     });
   });
   return { kind: "sent", poNumber: po.number, result };
+}
+
+/** The PO email exactly as it goes out: the plain message and the template content. The app shows it before approval. */
+export function poEmail(state: ZekeState, r: Restock): { message: string; email: EmailContent } {
+  const po = r.po!;
+  const supplier = supplierById(state, po.supplierId);
+  const { subtotal, vat, total } = poTotals(po, state.company.vatRate);
+  const unit = r.request?.unit ?? itemById(state, r.itemId)?.unit ?? "units";
+  return {
+    message: `${po.number}: ${po.quantity} × ${po.description} at AED ${po.unitPrice.toFixed(2)}, total AED ${formatMoney(total, 2)} incl. VAT. Deliver to ${state.company.deliveryAddress} by ${po.deliverBy}.`,
+    email: {
+      kind: "purchase-order",
+      poNumber: po.number,
+      supplierName: supplier?.name ?? po.supplierId,
+      description: po.description,
+      quantity: po.quantity,
+      unit,
+      currency: state.company.currency,
+      unitPrice: po.unitPrice,
+      subtotal,
+      vat,
+      vatRate: state.company.vatRate,
+      total,
+      deliverBy: po.deliverBy,
+      deliverTo: state.company.deliveryAddress,
+      payment: po.payment,
+    },
+  };
 }

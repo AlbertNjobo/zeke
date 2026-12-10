@@ -3,7 +3,7 @@ import { z } from "zod";
 import { appendAudit } from "../lib/zeke/audit";
 import { itemById, nowIso, restockById, supplierById } from "../lib/zeke/logic";
 import { windowOpen } from "../lib/zeke/whatsapp";
-import { sendFromZeke } from "../lib/zeke/outbound";
+import { greeting, sendFromZeke } from "../lib/zeke/outbound";
 import { readState, updateState } from "../lib/zeke/store";
 import { supplierDeadline } from "../lib/zeke/timeline";
 
@@ -47,12 +47,11 @@ export default defineTool({
         skipped.push({ supplierId, reason: "WhatsApp window is closed (no message from them in 24 hours). Chase by email or wait." });
         continue;
       }
-      const first = supplier.contact.split(/[ ,]/)[0];
       const name = r.request?.need ?? item?.name ?? r.itemId;
       const unit = r.request?.unit ?? item?.unit ?? "units";
       // A plain date, never the stored "2026-12-14" or a bare weekday read from the wrong day.
       const by = supplierDeadline(r.deadline, r.createdAt);
-      const message = `Hi ${first}, following up on Zeke's quote request for ${r.quantity} ${unit} of ${name}, all by ${by}. Could you send the price per unit, delivery date and payment terms?`;
+      const message = `${greeting(supplier)}, following up on Zeke's quote request for ${r.quantity} ${unit} of ${name}, all by ${by}. Could you send the price per unit, delivery date and payment terms?`;
       const result = await sendFromZeke(supplier, rfq.channel, message, state.company, {
         kind: "quote-request",
         reminder: true,

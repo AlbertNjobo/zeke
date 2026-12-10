@@ -1,4 +1,4 @@
-import { RiArrowRightLine, RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
+import { RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
@@ -7,7 +7,6 @@ import { HomeActions } from "@/components/zeke/home-actions";
 import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { TaskList, type TaskRow } from "@/components/zeke/task-list";
-import { StockBar } from "@/components/zeke/stock-bar";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
 import {
@@ -47,15 +46,10 @@ export default async function HomePage() {
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
   const lowNotOrdered = lowItems.filter((i) => !open.some((r) => r.itemId === i.id));
-  // Low items with a reorder under way. Nothing is "on order" until its PO is sent, so say what it is.
-  const reordering = open.filter((r) => lowItems.some((i) => i.id === r.itemId));
-  const reorderingNeedsYou = reordering.filter((r) => pendingDecisions(r).length > 0).length;
   const sentRestocks = state.restocks.filter((r) => r.po?.status === "sent");
   const spent = sentRestocks.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
-  const sentPos = sentRestocks.length;
   const counts = purchaseCounts(state);
   const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
-  const watch = [...lowItems, ...stocked.filter((i) => !isLow(i))].slice(0, 4);
   const mood = appMood(state);
 
   return (
@@ -68,12 +62,12 @@ export default async function HomePage() {
         <ReviewBadge tone="neutral">Demo · {state.company.name}</ReviewBadge>
       </PageHeader>
 
-      <div className="flex w-full max-w-320 flex-col gap-8 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-240 flex-col gap-8 px-5 py-6 md:px-8">
         <section className="flex flex-col items-center gap-4 border-b border-separator-border pt-2 pb-7 text-center">
           <div className="flex w-full max-w-184 flex-col items-center gap-4">
             {/* Just a greeting and the box: the counts live in the cards below, said once. */}
             <div className="flex flex-col items-center gap-2.5">
-              <ZekeFace state={mood} expression={characterExpression(state)} size={42} decorative interactive />
+              <ZekeFace state={mood} expression={characterExpression(state)} size={96} decorative interactive />
               <div className="flex flex-col items-center gap-1">
                 <h2 className="text-title-2-medium tracking-tight text-text-primary">
                   <LocalGreeting />. What do you need?
@@ -102,46 +96,30 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section aria-label="At a glance" className="grid grid-cols-1 gap-3 md:gap-4 @xl:grid-cols-3">
-          {/* One purchases card: how many are open and how many wait on you, counted once. */}
-          <KpiCard
-            href={counts.needsYou ? "#needs-you" : "/conversations"}
-            label="Purchases"
-            value={String(counts.open)}
-            valueSuffix="open"
-            badge={counts.needsYou ? { text: `${counts.needsYou} need${counts.needsYou === 1 ? "s" : ""} you`, tone: "attention" } : { text: "All clear", tone: "success" }}
-            foot={risky ? `${risky} at risk · nothing sent without you` : "On track · nothing sent without you"}
-          />
-          <KpiCard
-            href="/audit"
-            label="Spent via Zeke"
-            value={`AED ${formatMoney(spent)}`}
-            badge={{ text: `${sentPos} PO${sentPos === 1 ? "" : "s"}`, tone: "neutral" }}
-            foot={`AED ${formatMoney(state.company.orderLimit)} cap per order`}
-          />
-          <KpiCard
-            href="/stock"
-            label="Low stock"
-            value={`${lowItems.length}`}
-            valueSuffix={`of ${stocked.length}`}
-            badge={
-              lowNotOrdered.length
-                ? { text: `${lowNotOrdered.length} not reordered`, tone: "attention" }
-                : reorderingNeedsYou
-                  ? { text: `${reorderingNeedsYou} need${reorderingNeedsYou === 1 ? "s" : ""} you`, tone: "attention" }
-                  : lowItems.length
-                    ? { text: "All reordering", tone: "success" }
-                    : { text: "All stocked", tone: "success" }
-            }
-            foot={
-              reordering.length
-                ? `${reordering.length} reorder${reordering.length === 1 ? "" : "s"} in progress · nothing ordered until you approve the PO`
-                : lowItems.length
-                  ? "No reorders started"
-                  : "Nothing below its reorder level"
-            }
-          />
-        </section>
+        {/* One quiet line instead of stat cards: the task list below is where the work is. */}
+        <p aria-label="At a glance" className="-mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-body-2-regular text-text-secondary">
+          <GlanceLink href="/conversations">
+            <b className="font-semibold text-text-primary tabular-nums">{counts.open}</b> open purchase{counts.open === 1 ? "" : "s"}
+          </GlanceLink>
+          {risky ? (
+            <>
+              <Dot />
+              <GlanceLink href="/conversations">
+                <b className="font-semibold text-text-error-primary tabular-nums">{risky}</b> at risk
+              </GlanceLink>
+            </>
+          ) : null}
+          <Dot />
+          <GlanceLink href="/stock">
+            <b className="font-semibold text-text-primary tabular-nums">{lowItems.length}</b> low on stock
+          </GlanceLink>
+          <Dot />
+          <GlanceLink href="/audit">
+            <b className="font-semibold text-text-primary tabular-nums">AED {formatMoney(spent)}</b> spent via Zeke
+          </GlanceLink>
+          <Dot />
+          <span>AED {formatMoney(state.company.orderLimit)} cap per order</span>
+        </p>
 
         <Section
           id="needs-you"
@@ -156,76 +134,30 @@ export default async function HomePage() {
           }
         >
           <TaskList
-            initial={cards.length ? "needs" : "zeke"}
+            initial={cards.length || lowNotOrdered.length ? "needs" : "zeke"}
             tabs={[
-              { id: "needs", label: "Needs you", rows: cards, empty: "All clear. Nothing is waiting on you." },
+              { id: "needs", label: "Needs you", rows: [...cards, ...lowNotOrdered.map((i): TaskRow => ({ key: `low-${i.id}`, href: "/stock", group: "Low stock, not reordered", chip: "Low stock", title: i.name, line: `${i.onHand} ${i.unit} left · reorder at ${i.reorderPoint}`, action: "Reorder" }))], empty: "All clear. Nothing is waiting on you." },
               { id: "zeke", label: "With Zeke", rows: working.map((r) => workingRow(state, r)), empty: "Zeke isn't working on anything right now." },
               { id: "done", label: "Done", rows: done.map((r) => doneRow(state, r)), empty: "Nothing finished yet." },
             ]}
           />
         </Section>
 
-        {lowItems.length > 0 ? (
-          <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-headline-medium text-text-primary">Low stock</h2>
-              <Link
-                href="/stock"
-                className="inline-flex items-center gap-1 text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              >
-                All stock ({stocked.length})
-                <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-              {lowItems.slice(0, 4).map((item) => (
-                <StockBar key={item.id} item={item} />
-              ))}
-            </div>
-          </div>
-        ) : null}
       </div>
     </AppShell>
   );
 }
 
-/**
- * shadcn "section card": a muted label, one large number, a small outline badge for its state, and a
- * two-line footer. A stat tile, not a chart: there isn't enough history yet for an honest trend.
- */
-function KpiCard({
-  href,
-  label,
-  value,
-  valueSuffix,
-  badge,
-  foot,
-}: {
-  href: string;
-  label: string;
-  value: string;
-  valueSuffix?: string;
-  badge: { text: string; tone: "attention" | "success" | "neutral" };
-  foot: string;
-}) {
+function GlanceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card outline-none md:gap-4 md:p-5 transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <span className="text-body-2-regular text-text-secondary">{label}</span>
-        <ReviewBadge tone={badge.tone}>
-          {badge.text}
-        </ReviewBadge>
-      </div>
-      <span className="flex items-baseline gap-1.5">
-        <span className="text-title-1-semibold tabular-nums tracking-tight text-text-primary">{value}</span>
-        {valueSuffix ? <span className="text-body-regular text-text-tertiary">{valueSuffix}</span> : null}
-      </span>
-      <span className="text-body-2-regular text-text-secondary">{foot}</span>
+    <Link href={href} className="rounded-sm outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+      {children}
     </Link>
   );
+}
+
+function Dot() {
+  return <span className="text-text-placeholder" aria-hidden>·</span>;
 }
 
 type DecisionRowData = TaskRow;
