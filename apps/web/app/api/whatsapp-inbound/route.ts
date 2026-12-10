@@ -13,6 +13,10 @@ interface WaMessage {
   id: string;
   type: string;
   text?: { body?: string };
+  /** A tap on a reply button Zeke sent inside the window. */
+  interactive?: { type?: string; button_reply?: { id?: string; title?: string } };
+  /** A tap on a quick-reply button in an approved template. */
+  button?: { text?: string; payload?: string };
   document?: { id: string; filename?: string; mime_type?: string; caption?: string };
   image?: { id: string; mime_type?: string; caption?: string };
 }
@@ -100,7 +104,9 @@ async function fileOne(message: WaMessage) {
       attachments.push({ filename });
     }
   }
-  const text = message.text?.body ?? media?.caption ?? (media ? "(file only)" : `(unsupported ${message.type} message)`);
+  // A button tap is the supplier's answer in their own words (the button's title), filed like a typed reply.
+  const tapped = message.interactive?.button_reply?.title ?? message.button?.text;
+  const text = message.text?.body ?? tapped ?? media?.caption ?? (media ? "(file only)" : `(unsupported ${message.type} message)`);
 
   await updateState((s) => {
     const r = s.restocks.find((x) => x.id === restock.id);

@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { updateState } from "./store";
 import { windowOpen } from "./timeline";
 import type { Supplier } from "./types";
+import type { EmailContent } from "./emails/render";
 
 /**
  * WhatsApp Business Cloud API, called directly (no Twilio). Real sends need ZEKE_WHATSAPP_ENABLED=1,
@@ -41,8 +42,97 @@ export interface WhatsappSend {
   to: string;
   simulated: boolean;
   providerMessageId?: string;
-  /** "text" inside the window, "template" outside it. */
-  kind?: "text" | "template";
+  /** "text" or "buttons" inside the window, "template" outside it. */
+  kind?: "text" | "buttons" | "template";
+}
+
+/** What the message is about, so it can be laid out (header, buttons) rather than sent as one line. */
+export interface WhatsappContext {
+  companyName: string;
+  content?: EmailContent;
+}
+
+/** Reply-button ids. A tap comes back as the button's title, filed like any other supplier reply. */
+export const WA_BUTTONS = {
+  sendQuote: { id: "zeke:send-quote", title: "Send my quote" },
+  cantSupply: { id: "zeke:cant-supply", title: "Can't supply" },
+  confirmOrder: { id: "zeke:confirm-order", title: "Confirm order" },
+  question: { id: "zeke:question", title: "I have a question" },
+} as const;
+
+/**
+ * Inside the 24-hour window: a quote request or PO goes out as an interactive message with a header,
+ * the approved words in the body and reply buttons; anything else as plain text.
+ */
+export function freeFormBody(to: string, message: string, ctx?: WhatsappContext) {
+  const c = ctx?.content;
+  const footer = ctx ? `Zeke · purchasing for ${ctx.companyName}`.slice(0, 60) : undefined;
+  if (c?.kind === "quote-request" || c?.kind === "purchase-order") {
+    const isPo = c.kind === "purchase-order";
+    const header = isPo ? `Purchase order ${c.poNumber}` : c.reminder ? "Reminder: quote request" : "Quote request";
+    const buttons = isPo ? [WA_BUTTONS.confirmOrder, WA_BUTTONS.question] : [WA_BUTTONS.sendQuote, WA_BUTTONS.cantSupply];
+    return {
+      messaging_product: "whatsapp",
+      to: waNumber(to),
+      type: "interactive",
+      interactive: {
+        type: "button",
+        header: { type: "text", text: header.slice(0, 60) },
+        body: { text: message.slice(0, 1024) },
+        ...(footer ? { footer: { text: footer } } : {}),
+        action: { buttons: buttons.map((b) => ({ type: "reply", reply: { id: b.id, title: b.title } })) },
+      },
+    };
+  }
+  return { messaging_product: "whatsapp", to: waNumber(to), type: "text", text: { body: message, preview_url: false } };
+}
+
+/**
+ * Outside the window: WHATSAPP_QUOTE_TEMPLATE (the structured one, with header and buttons) for quote
+ * requests when it is set, else the plain WHATSAPP_RFQ_TEMPLATE.
+ */
+export function templateBody(to: string, message: string, ctx?: WhatsappContext) {
+  const language = { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? "en" };
+  const c = ctx?.content;
+  const quoteTemplate = process.env.WHATSAPP_QUOTE_TEMPLATE;
+  if (quoteTemplate && c?.kind === "quote-request") {
+    // Approved body: "*{{1}}* would like a quote for *{{2}}*, delivered by *{{3}}* to {{4}}. …"
+    const text = (v: string) => ({ type: "text", text: v.replace(/\s+/g, " ").slice(0, 200) });
+    return {
+      messaging_product: "whatsapp",
+      to: waNumber(to),
+      type: "template",
+      template: {
+        name: quoteTemplate,
+        language,
+        components: [
+          {
+            type: "body",
+            parameters: [text(ctx!.companyName), text(`${c.quantity} ${c.unit} of ${c.item}`), text(c.deliverBy), text(c.deliverTo ?? "our address")],
+          },
+        ],
+      },
+    };
+  }
+  return {
+    messaging_product: "whatsapp",
+    to: waNumber(to),
+    type: "template",
+    template: {
+      name: process.env.WHATSAPP_RFQ_TEMPLATE,
+      language,
+      // The approved template body: "Hello, this is Zeke for {{1}}. {{2}}"
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: ctx?.companyName ?? "our business" },
+            { type: "text", text: message.replace(/\s+/g, " ").slice(0, 900) },
+          ],
+        },
+      ],
+    },
+  };
 }
 
 async function graph(path: string, body: unknown) {
@@ -64,13 +154,13 @@ async function graph(path: string, body: unknown) {
 export async function sendWhatsapp(
   supplier: Supplier,
   message: string,
-  template?: { companyName: string },
+  ctx?: WhatsappContext,
 ): Promise<WhatsappSend> {
   const to = supplier.phone;
   if (!whatsappConfigured() || !isRealNumber(to)) return { to, simulated: true };
 
   const open = windowOpen(supplier);
-  const templateName = process.env.WHATSAPP_RFQ_TEMPLATE;
+  const templateName = process.env.WHATSAPP_RFQ_TEMPLATE || (ctx?.content?.kind === "quote-request" ? process.env.WHATSAPP_QUOTE_TEMPLATE : undefined);
   if (!open && !templateName) {
     throw new Error(`${supplier.name} hasn't messaged Zeke in the last 24 hours and no approved RFQ template is set (WHATSAPP_RFQ_TEMPLATE). Use email instead.`);
   }
@@ -84,34 +174,15 @@ export async function sendWhatsapp(
   });
   if (!fresh) return { to, simulated: false, kind: open ? "text" : "template" };
 
-  const body = open
-    ? { messaging_product: "whatsapp", to: waNumber(to), type: "text", text: { body: message, preview_url: false } }
-    : {
-        messaging_product: "whatsapp",
-        to: waNumber(to),
-        type: "template",
-        template: {
-          name: templateName,
-          language: { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? "en" },
-          // The approved template body: "Hello, this is Zeke for {{1}}. {{2}}"
-          components: [
-            {
-              type: "body",
-              parameters: [
-                { type: "text", text: template?.companyName ?? "our business" },
-                { type: "text", text: message.replace(/\s+/g, " ").slice(0, 900) },
-              ],
-            },
-          ],
-        },
-      };
+  const body = open ? freeFormBody(to, message, ctx) : templateBody(to, message, ctx);
+  const kind: WhatsappSend["kind"] = open ? (body.type === "interactive" ? "buttons" : "text") : "template";
 
   try {
     const providerMessageId = await graph(`${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, body);
     await updateState((state) => {
       if (state.whatsappSent?.[digest]) state.whatsappSent[digest].providerMessageId = providerMessageId;
     });
-    return { to, simulated: false, providerMessageId, kind: open ? "text" : "template" };
+    return { to, simulated: false, providerMessageId, kind };
   } catch (error) {
     // Free the reservation so a deliberate retry can send; Meta rejected this one.
     await updateState((state) => {
