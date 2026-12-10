@@ -28,7 +28,7 @@ export function ChatStart({ recent }: { recent: ChatSessionView[] }) {
   return (
     <div className="flex w-full flex-col items-center gap-6 text-center">
       <div className="flex flex-col items-center gap-2">
-        <ZekeFace state="idle" size={36} decorative />
+        <ZekeFace state="idle" size={64} decorative />
         <h1 className="text-title-2-medium text-text-primary">
           <LocalGreeting />. What do you need?
         </h1>
