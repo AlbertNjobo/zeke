@@ -7,6 +7,7 @@ import { blockOptions, type BlockOption } from "@/lib/zeke/block-choices";
 import { discoveryIsSlow, purchaseProgress, type ProgressStep } from "@zeke/progress";
 import { formatDay, formatDeadline, humanizeDates, purchaseRisk } from "@zeke/timeline";
 import { endOfIsoDay } from "@zeke/dates";
+import { priceCheck, type PriceCheck } from "@zeke/price-check";
 import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 /**
@@ -93,6 +94,10 @@ export interface QuoteRow {
   recommended: boolean;
   /** Where the figures came from, for the "1 source" chip. */
   source: { channel: Channel; from?: string; receivedAt: string; file?: string };
+  /** The supplier's own words the figures were read from, shortened. */
+  evidence?: string;
+  /** Against what the business usually pays, and the other quotes this round. */
+  price?: PriceCheck;
 }
 
 export interface PurchaseView {
@@ -341,6 +346,8 @@ function quoteRows(state: ZekeState, r: Restock): Pick<PurchaseView, "quotes" | 
       needsCheck: q.lowConfidence,
       recommended: cmp.winner?.supplierId === q.supplierId,
       source: { channel: q.channel, from: src.from, receivedAt: q.receivedAt, file: src.attachment },
+      evidence: quoteEvidence(q.source),
+      price: priceCheck(state, r, q.supplierId),
     };
   });
   const w = cmp.winner;
@@ -373,4 +380,15 @@ export function rfqRows(state: ZekeState, r: Restock): RfqRow[] {
       failure: q.failed ? failureText(q) : undefined,
     };
   });
+}
+
+/** The supplier's own words behind a quote: what they wrote or said, not Zeke's reading of it. */
+function quoteEvidence(source: Restock["quotes"][number]["source"]): string | undefined {
+  let text: string | undefined;
+  if (source.kind === "email") text = source.body;
+  else if (source.kind === "whatsapp") text = source.messages.filter((m) => m.from === "supplier").map((m) => m.text).join(" ");
+  else if (source.kind === "phone") text = source.lines.filter((l) => l.used && l.who !== "Zeke").map((l) => l.text).join(" ");
+  const clean = text?.replace(/\s+/g, " ").trim();
+  if (!clean) return undefined;
+  return clean.length > 240 ? `${clean.slice(0, 237).trimEnd()}…` : clean;
 }

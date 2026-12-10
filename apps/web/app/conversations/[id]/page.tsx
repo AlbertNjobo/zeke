@@ -4,6 +4,8 @@ import { RestockConversation } from "@/components/zeke/restock-conversation";
 import { getState } from "@/lib/zeke/server";
 import { deliveryPlan, senderAddress } from "@zeke/outbound";
 import { purchaseView } from "@/lib/zeke/purchase-view";
+import { poEmail } from "@zeke/po";
+import { renderEmail } from "@zeke/emails/render";
 import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTimeline, threadView, type DeliveryPlan } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,14 @@ export default async function ConversationPage({
   const poSupplier = restock.po ? state.suppliers.find((s) => s.id === restock.po?.supplierId) : undefined;
   if (poSupplier) plans[`po:${poSupplier.id}`] = deliveryPlan(poSupplier, "email", state.company);
 
+  // The PO email exactly as the supplier will see it, shown in the approval card before anything is sent.
+  let poPreview: { subject: string; html: string } | undefined;
+  if (restock.po && restock.status === "po-review") {
+    const { message, email } = poEmail(state, restock);
+    const rendered = await renderEmail(email, message, state.company.name);
+    poPreview = { subject: rendered.subject, html: rendered.html };
+  }
+
   return (
     <AppShell zekeState={threadView(state, restock).face}>
       <RestockConversation
@@ -49,6 +59,7 @@ export default async function ConversationPage({
         discoverySlow={discoveryIsSlow(restock)}
         plans={plans}
         view={purchaseView(state, restock)}
+        poPreview={poPreview}
       />
     </AppShell>
   );

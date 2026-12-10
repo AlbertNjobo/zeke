@@ -4,12 +4,13 @@ import { RiAlertLine, RiArrowDownSLine, RiInboxArchiveLine, RiRepeatLine, RiSpar
 import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelLabel } from "@/components/zeke/channel";
-import { Fact, Indented, LetteredOptions, RecordHeader, ZekeSays } from "@/components/zeke/conversation-parts";
+import { Fact, LetteredOptions, RecordHeader, ZekeSays } from "@/components/zeke/conversation-parts";
+import { cx } from "@/utils/cx";
 import { FailedSends } from "@/components/zeke/failed-sends";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
@@ -17,8 +18,9 @@ import type { PurchaseView } from "@/lib/zeke/purchase-view";
 import { channelIcon } from "@/components/zeke/channel";
 import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
 import { RequestForm } from "@/components/zeke/request-form";
-import { PurchaseOrderView, QuoteTable } from "@/components/zeke/restock-parts";
+import { PurchaseOrderView } from "@/components/zeke/restock-parts";
 import { WorkflowStepper } from "@/components/zeke/workflow-stepper";
+import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
   formatDeadline,
   formatMoney,
@@ -50,9 +52,11 @@ interface Props {
   /** Keyed by supplier id, plus `po:<supplierId>` for the PO email. */
   plans: Record<string, DeliveryPlan>;
   view: PurchaseView;
+  /** The PO email exactly as the supplier will get it, while the PO waits for approval. */
+  poPreview?: { subject: string; html: string };
 }
 
-export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view }: Props) {
+export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
@@ -92,6 +96,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const noShortlist = r.status === "approved" && r.origin === "request" && !r.shortlist && !searching;
   const rejected = r.status === "approved" && r.shortlist?.status === "rejected" && r.rfqs.length === 0;
   const poPlan = r.po ? plans[`po:${r.po.supplierId}`] : undefined;
+  const pickRow = view.quotes.find((q) => q.supplierId === r.po?.supplierId) ?? view.quotes.find((q) => q.recommended);
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>, okText?: string) {
     setNotice(undefined);
@@ -109,8 +114,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
     });
   }
 
+  const stepperActions = searching || noShortlist || rejected;
   const stepper =
-    r.status !== "skipped" ? (
+    r.status !== "skipped" && stepperActions ? (
       <WorkflowStepper
         steps={progress}
         footer={
@@ -169,7 +175,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         estCompletion={view.estCompletion}
       />
       <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 md:px-7">
-        {/* 0. Omnea-style full-width horizontal milestone stepper at the top of the record. */}
+        {/* 0. What is due, then the milestones. */}
+        <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
         {stepper}
 
         <div className="grid w-full flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -308,6 +315,12 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               </span>
             </div>
             <PoBlockers blockers={view.poBlockers} />
+            {pickRow ? (
+              <p className="text-body-2-regular text-text-secondary">
+                <b className="font-semibold text-text-primary">Why {pickRow.supplier}:</b> {view.recommendation?.reason ?? "the cheapest quote that meets every must-have."}{" "}
+                {priceVerdictText(pickRow, company.currency).detail}
+              </p>
+            ) : null}
             <dl className="grid grid-cols-1 gap-3 border-y border-separator-border py-3 sm:grid-cols-3">
               <Fact label="Total incl. VAT">
                 <span className="text-headline-medium tabular-nums">AED {formatMoney(poTotal)}</span>
@@ -319,9 +332,18 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 <span className="text-headline-medium">{formatDeadline(r.po.deliverBy, r.po.draftedAt)}</span>
               </Fact>
             </dl>
+            {poPreview ? (
+              <EmailPreview subject={poPreview.subject} html={poPreview.html} to={poPlan?.to ?? poSupplier?.email ?? ""} from={poPlan?.from ?? company.zekeEmail} live={poPlan?.live ?? false} note={poPlan?.note} />
+            ) : null}
             <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={pending || view.poBlockers.length > 0}
+                onClick={() => run(() => approvePo(r.id), "Approved. Zeke is sending it.")}
+              >
+                Approve and send
+              </Button>
               <DrawerTrigger>
-                <Button disabled={pending}>Review PO</Button>
+                <Button variant="secondary" disabled={pending}>Review PO</Button>
                 <Drawer size="lg" aria-label="Draft purchase order">
                   {({ close }) => (
                     <>
@@ -398,7 +420,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </ZekeSays>
         ) : null}
 
-        {!decision && isOpenNow ? (
+        {!decision && isOpenNow && !collecting ? (
           <ZekeSays state={collecting ? "working" : "idle"}>
             <p>{view.headline}</p>
           </ZekeSays>
@@ -467,7 +489,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {notice ? (
-          <p role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? "ms-9.5 text-body-medium text-text-error-primary" : "ms-9.5 text-body-medium text-state-success-text"}>
+          <p role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? "text-body-medium text-text-error-primary" : "text-body-medium text-state-success-text"}>
             {notice.text}
           </p>
         ) : null}
@@ -488,37 +510,23 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </Indented>
         ) : null}
 
-        {/* 2. The quotes, when there are any. */}
-        {r.quotes.length > 0 ? (
-          <ZekeSays>
-            {r.po ? (
-              <p>
-                <b className="font-semibold">Go with {supplierName(r.po.supplierId)}.</b>{" "}
-                {r.quotes.find((q) => q.supplierId === r.po?.supplierId)?.meetsDeadline
-                  ? `They can deliver all ${r.quantity} by ${deadline}, inside your AED ${formatMoney(company.orderLimit)} limit.`
-                  : `Inside your AED ${formatMoney(company.orderLimit)} limit.`}
-              </p>
-            ) : (
-              <p>Quotes so far:</p>
-            )}
-            <QuoteTable
-              quotes={r.quotes}
-              suppliers={suppliers}
-              quantity={r.quantity}
-              company={company}
-              chosen={r.po?.supplierId}
-              best={r.recommendation?.winner?.supplierId}
-              assessed={r.recommendation?.assessed}
-              onConfirm={(supplierId) => run(() => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
-            />
-            {r.recommendation?.winner ? (
-              <p className="text-body-2-regular text-text-secondary">
-                Best pick: {supplierName(r.recommendation.winner.supplierId)} is the cheapest quote meeting every must-have · AED{" "}
-                {formatMoney(r.recommendation.winner.totalInclVat, 2)} incl. VAT.
-                {r.recommendation.overLimit ? " Over your limit — nothing will be sent." : ""}
-              </p>
-            ) : null}
-          </ZekeSays>
+        {/* 2. The quotes, Zeke's pick first, with the supplier's words and a price check on each. */}
+        {view.quotes.length > 0 ? (
+          <QuoteCompare
+            rows={view.quotes}
+            quotes={r.quotes}
+            company={company}
+            quantity={r.quantity}
+            unit={unit}
+            chosen={r.po?.supplierId}
+            pending={pending}
+            onConfirm={(supplierId) => run(() => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
+            footer={
+              view.recommendation?.overCap ? (
+                <p className="text-body-2-regular text-text-error-primary">The best quote is over your AED {formatMoney(company.orderLimit)} cap, so nothing will be sent.</p>
+              ) : null
+            }
+          />
         ) : null}
 
         {/* 5. Everything else, folded away until asked for. */}
@@ -582,6 +590,15 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         </div>
 
         <aside aria-label="Purchase details" className="flex flex-col gap-4 xl:sticky xl:top-4">
+          {r.status !== "skipped" ? (
+            <ZekeAtWork
+              view={view}
+              findings={[
+                { label: "Suppliers checked", value: view.sourcesChecked },
+                { label: "Quotes in", value: view.quotesExpected ? `${view.quotesIn} of ${view.quotesExpected}` : view.quotesIn },
+              ]}
+            />
+          ) : null}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-xl border border-border-button-default bg-background-primary-default px-4.5 py-4 shadow-card md:grid-cols-3 xl:grid-cols-1">
             <Fact label="Quantity">{r.quantity} {unit}</Fact>
             <Fact label="Due">{deadline}</Fact>
@@ -681,5 +698,14 @@ function Blocked({
         <LetteredOptions question="How should I continue?" options={choices.map((c) => ({ label: c.label, detail: c.detail, onPick: () => (c.href ? onOpen(c.href) : c.choice && onChoose(c.choice)) }))} />
       </Indented>
     </>
+  );
+}
+
+/** Decision cards sit flush with the quotes and the banner on this page (no chat-style indent). */
+function Indented({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return (
+    <div id={id} className={cx("scroll-mt-6", className)}>
+      {children}
+    </div>
   );
 }
