@@ -5,6 +5,51 @@
 
 export type Channel = "email" | "whatsapp" | "phone";
 
+export interface ApprovalRule {
+  id: string;
+  name: string;
+  minAmount: number;
+  maxAmount?: number;
+  approvers: string[];
+  autoApprove?: boolean;
+}
+
+export type DigestCadence = "instant" | "daily" | "off";
+
+export interface NotificationPrefs {
+  poReady: DigestCadence;
+  supplierReply: DigestCadence;
+  lowStock: DigestCadence;
+  overCap: DigestCadence;
+}
+
+export interface SavedView {
+  id: string;
+  scope: "purchases" | "suppliers";
+  name: string;
+  filter?: string;
+  query?: string;
+  preferredOnly?: boolean;
+  channel?: Channel | "all";
+}
+
+export interface RequestDraft {
+  id: string;
+  updatedAt: string;
+  need: string;
+  category?: string;
+  quantity?: number;
+  unit?: string;
+  spec?: string;
+  deliveryCity?: string;
+  deliverBy?: string;
+  budget?: number;
+  mustHaves?: string[];
+  includeNewSuppliers?: boolean;
+  hasSupplierInMind?: boolean;
+  preferredSupplierId?: string;
+}
+
 export interface Company {
   name: string;
   timezone: string;
@@ -23,6 +68,10 @@ export interface Company {
   emailMode?: "owner-only" | "everyone";
   /** What Zeke's agents may do on their own (Settings → Agents). Missing keys use the defaults. */
   agents?: { stockWatch?: boolean; discoverByDefault?: boolean; autoAward?: boolean };
+  /** Configurable spend-based approval policy tiers (Settings → Policies & digests). */
+  approvalRules?: ApprovalRule[];
+  /** Per-topic alert & digest cadence (Settings → Policies & digests). */
+  notificationPrefs?: NotificationPrefs;
 }
 
 export interface StockItem {
@@ -75,6 +124,18 @@ export interface Supplier {
   vettingNote?: string;
   /** Last time this supplier messaged Zeke on WhatsApp; opens the 24-hour free-form window. */
   lastWhatsappInboundAt?: string;
+  /** Preferred vendor badge (Omnea-style supplier intelligence). */
+  preferred?: boolean;
+  /** Risk classification for supplier vetting. */
+  riskTier?: "low" | "moderate" | "high";
+  /** Standard commercial payment terms (e.g. "Net 30"). */
+  paymentTerms?: string;
+  /** Expected delivery SLA (e.g. "2–3 business days"). */
+  leadTimeSla?: string;
+  /** Classification tags (e.g. "Tier 1", "Medical", "Local"). */
+  tags?: string[];
+  /** Custom metadata key-value pairs added by the buyer (+ Add field). */
+  customFields?: { key: string; value: string }[];
 }
 
 export interface ShortlistEntry {
@@ -346,6 +407,17 @@ export interface CharacterCue {
   note?: string;
 }
 
+/** A procurement lesson learned from a human decision or added explicitly by the buyer. */
+export interface PlaybookLesson {
+  id: string;
+  at: string;
+  source: "learned" | "manual";
+  category: "supplier" | "pricing" | "policy" | "delivery";
+  rule: string;
+  supplierId?: string;
+  restockId?: string;
+}
+
 export interface ZekeState {
   version: number;
   company: Company;
@@ -355,6 +427,8 @@ export interface ZekeState {
   poCounter: number;
   activity: { at: string; text: string }[];
   auditLog: AuditEvent[];
+  /** Curated Context Memory: past decision lessons & buyer rules; only the top 3 relevant are surfaced per task. */
+  playbook?: PlaybookLesson[];
   character?: CharacterCue;
   /** Digests of WhatsApp messages already sent, so a retried tool call cannot send twice. */
   whatsappSent?: Record<string, { at: string; providerMessageId?: string }>;
@@ -369,4 +443,10 @@ export interface ZekeState {
   emailThreads?: Record<string, { resolvedAt?: string }>;
   /** Saved chats the owner tidied out of the archive. Hidden, not deleted, so it can be undone. */
   hiddenChats?: string[];
+  /** Saved filter views on Purchases and Suppliers. */
+  savedViews?: SavedView[];
+  /** Auto-saved in-progress purchase request drafts. */
+  drafts?: RequestDraft[];
+  /** Last timestamp when the buyer cleared the notification bell. */
+  notificationsReadAt?: string;
 }

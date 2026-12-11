@@ -1,0 +1,247 @@
+"use client";
+
+import { RiAddLine, RiCheckLine, RiCloseLine, RiEditLine } from "@remixicon/react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { updateSupplierMetadata } from "@/app/actions";
+import { Button } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { Switch } from "@/components/base/switch/switch";
+import { ReviewBadge } from "@/components/zeke/orchestra";
+import type { Supplier } from "@zeke/types";
+
+/**
+ * Omnea-style 4-column Supplier Intelligence metadata grid:
+ * Preferred Vendor toggle, Risk Tier, Payment Terms, Lead-time SLA, Tags, and + Add field custom metadata.
+ */
+export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const [addingField, setAddingField] = useState(false);
+
+  const [preferred, setPreferred] = useState(Boolean(supplier.preferred));
+  const [riskTier, setRiskTier] = useState<"low" | "moderate" | "high">(supplier.riskTier ?? "low");
+  const [paymentTerms, setPaymentTerms] = useState(supplier.paymentTerms ?? "");
+  const [leadTimeSla, setLeadTimeSla] = useState(supplier.leadTimeSla ?? "");
+  const [tagsText, setTagsText] = useState((supplier.tags ?? []).join(", "));
+  const [customFields, setCustomFields] = useState<{ key: string; value: string }[]>(supplier.customFields ?? []);
+  const [newKey, setNewKey] = useState("");
+  const [newValue, setNewValue] = useState("");
+
+  function togglePreferred(next: boolean) {
+    setPreferred(next);
+    startTransition(async () => {
+      await updateSupplierMetadata(supplier.id, { preferred: next });
+      router.refresh();
+    });
+  }
+
+  function handleSaveMeta(event: React.FormEvent) {
+    event.preventDefault();
+    startTransition(async () => {
+      await updateSupplierMetadata(supplier.id, {
+        preferred,
+        riskTier,
+        paymentTerms,
+        leadTimeSla,
+        tags: tagsText.split(",").map((t) => t.trim()).filter(Boolean),
+        customFields,
+      });
+      setEditing(false);
+      router.refresh();
+    });
+  }
+
+  function handleAddField(event: React.FormEvent) {
+    event.preventDefault();
+    if (!newKey.trim() || !newValue.trim()) return;
+    const next = [...customFields, { key: newKey.trim(), value: newValue.trim() }];
+    setCustomFields(next);
+    setNewKey("");
+    setNewValue("");
+    setAddingField(false);
+    startTransition(async () => {
+      await updateSupplierMetadata(supplier.id, { customFields: next });
+      router.refresh();
+    });
+  }
+
+  function handleRemoveField(index: number) {
+    const next = customFields.filter((_, i) => i !== index);
+    setCustomFields(next);
+    startTransition(async () => {
+      await updateSupplierMetadata(supplier.id, { customFields: next });
+      router.refresh();
+    });
+  }
+
+  return (
+    <section
+      aria-label="Supplier intelligence"
+      className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-body-2-semibold text-text-primary">Supplier intelligence</span>
+        <div className="flex items-center gap-2">
+          <Button
+            size="xs"
+            variant="ghost"
+            leadingIcon={RiAddLine}
+            onClick={() => setAddingField((v) => !v)}
+          >
+            Add field
+          </Button>
+          <Button
+            size="xs"
+            variant="secondary"
+            leadingIcon={editing ? RiCloseLine : RiEditLine}
+            onClick={() => setEditing((v) => !v)}
+          >
+            {editing ? "Close" : "Edit metadata"}
+          </Button>
+        </div>
+      </div>
+
+      {editing ? (
+        <form onSubmit={handleSaveMeta} className="flex flex-col gap-3.5 border-t border-separator-border pt-3.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Select
+              label="Risk tier"
+              selectedKey={riskTier}
+              onSelectionChange={(k) => {
+                if (k === "low" || k === "moderate" || k === "high") setRiskTier(k);
+              }}
+            >
+              <SelectItem id="low">Low risk</SelectItem>
+              <SelectItem id="moderate">Moderate risk</SelectItem>
+              <SelectItem id="high">High risk</SelectItem>
+            </Select>
+            <Input
+              label="Payment terms"
+              placeholder="e.g. Net 30"
+              value={paymentTerms}
+              onChange={setPaymentTerms}
+            />
+            <Input
+              label="Lead-time SLA"
+              placeholder="e.g. 2–3 business days"
+              value={leadTimeSla}
+              onChange={setLeadTimeSla}
+            />
+            <Input
+              label="Tags (comma-separated)"
+              placeholder="Tier 1, Medical, Local"
+              value={tagsText}
+              onChange={setTagsText}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="small" variant="secondary" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="small" leadingIcon={RiCheckLine} disabled={pending}>
+              {pending ? "Saving…" : "Save metadata"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="flex flex-col gap-1.5">
+            <dt className="text-caption-1-regular text-text-tertiary">Preferred vendor</dt>
+            <dd>
+              <Switch isSelected={preferred} onChange={togglePreferred} isDisabled={pending}>
+                {preferred ? "Preferred" : "Standard"}
+              </Switch>
+            </dd>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <dt className="text-caption-1-regular text-text-tertiary">Risk score</dt>
+            <dd>
+              <ReviewBadge tone={riskTier === "high" ? "error" : riskTier === "moderate" ? "attention" : "success"}>
+                {riskTier === "high" ? "3 · High" : riskTier === "moderate" ? "2 · Moderate" : "1 · Low"}
+              </ReviewBadge>
+            </dd>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <dt className="text-caption-1-regular text-text-tertiary">Payment terms</dt>
+            <dd className="text-body-2-medium text-text-primary">{supplier.paymentTerms || "Not set"}</dd>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <dt className="text-caption-1-regular text-text-tertiary">Lead-time SLA</dt>
+            <dd className="text-body-2-medium text-text-primary">{supplier.leadTimeSla || "Not set"}</dd>
+          </div>
+
+          {(supplier.tags ?? []).length > 0 ? (
+            <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-4">
+              <dt className="text-caption-1-regular text-text-tertiary">Tags</dt>
+              <dd className="flex flex-wrap gap-1.5">
+                {(supplier.tags ?? []).map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-md bg-background-secondary-default px-2 py-0.5 text-caption-1-medium text-text-secondary"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ) : null}
+
+          {customFields.map((field, idx) => (
+            <div key={`${field.key}-${idx}`} className="group flex flex-col gap-1">
+              <dt className="flex items-center justify-between gap-1 text-caption-1-regular text-text-tertiary">
+                <span className="truncate">{field.key}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${field.key}`}
+                  onClick={() => handleRemoveField(idx)}
+                  className="opacity-0 transition-opacity group-hover:opacity-100 text-foreground-icon-tertiary hover:text-text-error-primary"
+                >
+                  <RiCloseLine className="size-3.5" aria-hidden />
+                </button>
+              </dt>
+              <dd className="text-body-2-medium text-text-primary">{field.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {addingField ? (
+        <form
+          onSubmit={handleAddField}
+          className="flex flex-wrap items-end gap-2.5 border-t border-separator-border pt-3.5"
+        >
+          <Input
+            label="Field name"
+            size="small"
+            placeholder="e.g. Trade licence, Account manager"
+            value={newKey}
+            onChange={setNewKey}
+            className="min-w-40 flex-1"
+            isRequired
+          />
+          <Input
+            label="Value"
+            size="small"
+            placeholder="e.g. DED-49201"
+            value={newValue}
+            onChange={setNewValue}
+            className="min-w-40 flex-1"
+            isRequired
+          />
+          <Button type="submit" size="small" disabled={pending}>
+            Add
+          </Button>
+          <Button type="button" size="small" variant="secondary" onClick={() => setAddingField(false)}>
+            Cancel
+          </Button>
+        </form>
+      ) : null}
+    </section>
+  );
+}

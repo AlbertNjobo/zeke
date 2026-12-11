@@ -4,6 +4,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { NewRequestButton } from "@/components/zeke/orchestra";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
+import { AddSupplierButton, DeleteSupplierButton } from "@/components/zeke/supplier-editor";
 import { SupplierTable, type SupplierRowData } from "@/components/zeke/supplier-table";
 import { getState } from "@/lib/zeke/server";
 import { formatMoney, humanizeDates, longTime, poTotals, type Supplier, type ZekeState } from "@/lib/zeke/views";
@@ -39,6 +40,10 @@ function toRow(state: ZekeState, s: Supplier): SupplierRowData {
     spendLabel: spend ? `AED ${formatMoney(spend)}` : "—",
     channel: s.preferredChannel,
     lastContact: s.history[0] ? longTime(s.history[0].at) : "Never",
+    preferred: Boolean(s.preferred),
+    riskTier: s.riskTier ?? "low",
+    tags: s.tags ?? [],
+    paymentTerms: s.paymentTerms ?? "—",
   };
 }
 
@@ -56,7 +61,14 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
 
   return (
     <AppShell>
-      <PageHeader actions={<NewRequestButton />}>
+      <PageHeader
+        actions={
+          <>
+            <AddSupplierButton />
+            <NewRequestButton />
+          </>
+        }
+      >
         <h1 className="text-title-2-semibold tracking-tight text-text-primary">Suppliers</h1>
         <span className="text-body-2-regular text-text-secondary">Zeke reaches them by email, WhatsApp and phone. No supplier login needed.</span>
       </PageHeader>
@@ -115,6 +127,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                         </a>
                       ) : null}
                       <SupplierApproval supplierId={s.id} name={s.name} compact />
+                      <DeleteSupplierButton supplierId={s.id} name={s.name} />
                     </div>
                   </li>
                 );
@@ -122,7 +135,10 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
             </ul>
           )
         ) : (
-          <SupplierTable rows={(tab === "all" ? state.suppliers : approved).map((s) => toRow(state, s))} />
+          <SupplierTable
+            rows={(tab === "all" ? state.suppliers : approved).map((s) => toRow(state, s))}
+            savedViews={(state.savedViews ?? []).filter((v) => v.scope === "suppliers")}
+          />
         )}
       </div>
     </AppShell>

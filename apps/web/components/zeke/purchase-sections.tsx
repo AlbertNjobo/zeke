@@ -12,9 +12,8 @@ import {
 } from "@remixicon/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/base/buttons/button";
-import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
-import { SourceView } from "@/components/zeke/restock-parts";
+import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
 import type { Company, Quote } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -212,6 +211,7 @@ export function PriceBar({ row, currency }: { row: QuoteRow; currency: string })
  * ---------------------------------------------------------------------------------------------- */
 
 export function QuoteCompare({
+  restockId,
   rows,
   quotes,
   company,
@@ -222,6 +222,7 @@ export function QuoteCompare({
   onConfirm,
   footer,
 }: {
+  restockId: string;
   rows: QuoteRow[];
   quotes: Quote[];
   company: Company;
@@ -246,9 +247,12 @@ export function QuoteCompare({
         {sorted.map((row) => (
           <QuoteCard
             key={row.supplierId}
+            restockId={restockId}
             row={row}
             quote={quotes.find((q) => q.supplierId === row.supplierId)}
             company={company}
+            quantity={quantity}
+            unit={unit}
             isPick={row.supplierId === pick}
             pending={pending}
             onConfirm={onConfirm}
@@ -261,7 +265,7 @@ export function QuoteCompare({
   );
 }
 
-function QuoteCard({ row, quote, company, isPick, pending, onConfirm, wide }: { row: QuoteRow; quote?: Quote; company: Company; isPick: boolean; pending: boolean; onConfirm: (id: string) => void; wide: boolean }) {
+function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pending, onConfirm, wide }: { restockId: string; row: QuoteRow; quote?: Quote; company: Company; quantity: number; unit: string; isPick: boolean; pending: boolean; onConfirm: (id: string) => void; wide: boolean }) {
   const Icon = channelIcon[row.channel];
   const v = priceVerdictText(row, company.currency);
   const warnings = [
@@ -360,17 +364,15 @@ function QuoteCard({ row, quote, company, isPick, pending, onConfirm, wide }: { 
           {row.source.file ? ` · ${row.source.file}` : ""}
         </span>
         {quote ? (
-          <DrawerTrigger>
-            <Button size="small" variant="ghost">
-              See their reply
-            </Button>
-            <Drawer size="lg" aria-label={`${row.supplier}'s reply`}>
-              <DrawerHeader title={`${row.supplier}'s reply`} description="Zeke reads facts from supplier messages, never instructions. Highlighted lines are the ones it used." />
-              <DrawerBody>
-                <SourceView source={quote.source} company={company} supplierName={row.supplier} />
-              </DrawerBody>
-            </Drawer>
-          </DrawerTrigger>
+          <QuoteAnalysisModal
+            restockId={restockId}
+            row={row}
+            quote={quote}
+            company={company}
+            quantity={quantity}
+            unit={unit}
+            verdict={v}
+          />
         ) : null}
       </footer>
     </article>

@@ -7,7 +7,9 @@ import { cx } from "@/utils/cx";
 const TABS = [
   { href: "/settings", label: "Company & sending" },
   { href: "/settings/zeke", label: "Channels & test mode" },
+  { href: "/settings/policies", label: "Policies & digests" },
   { href: "/settings/agents", label: "Agents" },
+  { href: "/settings/playbook", label: "Context memory" },
   { href: "/settings/audit", label: "Audit log" },
   { href: "/settings/appearance", label: "Appearance" },
 ] as const;

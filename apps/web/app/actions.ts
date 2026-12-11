@@ -11,10 +11,11 @@ import { createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist, reopenForMoreQuotes } from "@zeke/shortlist";
 import { refreshSeedPurchases, SEED_RESTOCK_IDS } from "@zeke/demo-tidy";
+import { recordPlaybookLesson } from "@zeke/playbook";
 import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
 import { readState, resetState, updateState } from "@zeke/store";
-import type { StockItem } from "@zeke/types";
+import type { ApprovalRule, NotificationPrefs, RequestDraft, SavedView, StockItem } from "@zeke/types";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
 import { demoReplies, demoReplyAvailability } from "@/lib/zeke/demo-replies";
 import type { BlockChoice } from "@/lib/zeke/block-choices";
@@ -156,6 +157,15 @@ export async function approvePo(restockId: string): Promise<TellResult> {
     r.po.approvedAt = at;
     r.timeline.push({ at, text: `You approved ${r.po.number}` });
     appendAudit(s, { actor: "buyer", action: `Approved ${r.po.number}`, detail: "Approved the PO for Zeke to send.", restockId, supplierId: r.po.supplierId });
+    const winner = supplierById(s, r.po.supplierId)?.name ?? r.po.supplierId;
+    const needName = r.request?.need ?? itemById(s, r.itemId)?.name ?? r.itemId;
+    recordPlaybookLesson(s, {
+      source: "learned",
+      category: "supplier",
+      rule: `Approved ${winner} for ${needName} at ${s.company.currency} ${r.po.unitPrice.toFixed(2)}/unit (${r.po.payment}).`,
+      supplierId: r.po.supplierId,
+      restockId,
+    });
     return r.po.number;
   });
   refresh();
@@ -185,6 +195,14 @@ export async function holdPo(restockId: string): Promise<TellResult> {
     r.po.status = "held";
     r.timeline.push({ at, text: `You held ${r.po.number}. Nothing was sent.` });
     appendAudit(s, { actor: "buyer", action: `Held ${r.po.number}`, detail: "Held the PO. Nothing was sent.", restockId, supplierId: r.po.supplierId });
+    const heldSupplier = supplierById(s, r.po.supplierId)?.name ?? r.po.supplierId;
+    recordPlaybookLesson(s, {
+      source: "learned",
+      category: "policy",
+      rule: `Held draft PO ${r.po.number} for ${heldSupplier} (${s.company.currency} ${r.po.unitPrice.toFixed(2)}/unit) — verify terms before re-awarding.`,
+      supplierId: r.po.supplierId,
+      restockId,
+    });
     return r.po.number;
   });
   refresh();
@@ -218,6 +236,126 @@ export async function updateRequestSpec(restockId: string, draft: DraftSpec): Pr
   return { ok: true };
 }
 
+/** Granular update of a purchase's title, quantity, deadline, or spec at any stage. */
+export async function updatePurchaseDetails(
+  restockId: string,
+  patch: { title?: string; quantity?: number; deadline?: string; spec?: string },
+): Promise<{ ok: boolean; error?: string }> {
+  if (patch.quantity !== undefined && (!Number.isInteger(patch.quantity) || patch.quantity <= 0)) {
+    return { ok: false, error: "Quantity must be a whole number greater than 0." };
+  }
+  const title = patch.title?.trim();
+  const deadline = patch.deadline?.trim();
+  const spec = patch.spec?.trim();
+  if (patch.title !== undefined && !title) {
+    return { ok: false, error: "Purchase title cannot be empty." };
+  }
+
+  let found = false;
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r) return;
+    found = true;
+    const changes: string[] = [];
+    const item = itemById(s, r.itemId);
+
+    if (title && r.request && title !== r.request.need) {
+      r.request.need = title;
+      changes.push(`title → "${title}"`);
+    } else if (title && !r.request && item && title !== item.name) {
+      r.request = {
+        need: title,
+        quantity: patch.quantity ?? r.quantity,
+        unit: item.unit,
+        spec: spec ?? "",
+        deliveryCity: s.company.deliveryAddress,
+        deliverBy: deadline || r.deadline,
+        currency: s.company.currency,
+        mustHaves: [],
+        includeNewSuppliers: false,
+        confirmedAt: r.approvedAt,
+      };
+      changes.push(`title → "${title}"`);
+    }
+
+    if (patch.quantity !== undefined && patch.quantity !== r.quantity) {
+      const prev = r.quantity;
+      r.quantity = patch.quantity;
+      if (r.request) r.request.quantity = patch.quantity;
+      if (item && item.lastUnitPrice > 0) {
+        r.estimate = Math.round(patch.quantity * item.lastUnitPrice * (1 + s.company.vatRate));
+      }
+      if (r.po && (r.po.status === "draft" || r.po.status === "held")) {
+        r.po.quantity = patch.quantity;
+      }
+      changes.push(`quantity ${prev} → ${patch.quantity}`);
+    }
+
+    if (deadline && deadline !== r.deadline) {
+      r.deadline = deadline;
+      if (r.request) r.request.deliverBy = deadline;
+      changes.push(`due ${deadline}`);
+    }
+
+    if (spec !== undefined && r.request && spec !== r.request.spec) {
+      r.request.spec = spec;
+      changes.push("spec updated");
+    }
+
+    if (changes.length > 0) {
+      const at = nowIso();
+      const summary = `Updated purchase: ${changes.join(", ")}`;
+      r.timeline.push({ at, text: summary });
+      appendAudit(s, { actor: "buyer", action: "Updated purchase", detail: summary, restockId });
+    }
+  });
+
+  if (!found) return { ok: false, error: "Purchase not found." };
+  refresh();
+  return { ok: true };
+}
+
+/** Permanently delete a single purchase from Zeke. */
+export async function deletePurchase(restockId: string): Promise<{ ok: boolean; error?: string }> {
+  let deletedTitle: string | undefined;
+  await updateState((s) => {
+    const target = restockById(s, restockId);
+    if (!target) return;
+    deletedTitle = target.request?.need ?? itemById(s, target.itemId)?.name ?? target.itemId;
+    s.restocks = s.restocks.filter((r) => r.id !== restockId);
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Deleted purchase",
+      detail: `Removed "${deletedTitle}" (${restockId}).`,
+    });
+  });
+  if (!deletedTitle) return { ok: false, error: "Purchase not found." };
+  refresh();
+  return { ok: true };
+}
+
+/** Permanently delete multiple purchases at once. */
+export async function deletePurchases(restockIds: string[]): Promise<{ ok: boolean; removed: number; error?: string }> {
+  const unique = [...new Set(restockIds.filter(Boolean))];
+  if (unique.length === 0) return { ok: true, removed: 0 };
+  const idSet = new Set(unique);
+  const removed = await updateState((s) => {
+    const before = s.restocks.length;
+    s.restocks = s.restocks.filter((r) => !idSet.has(r.id));
+    const count = before - s.restocks.length;
+    if (count > 0) {
+      appendAudit(s, {
+        actor: "buyer",
+        action: "Deleted purchases",
+        detail: `Removed ${count} purchase${count === 1 ? "" : "s"}.`,
+      });
+    }
+    return count;
+  });
+  refresh();
+  return { ok: true, removed };
+}
+
 /** The buyer has checked a flagged quote against its source file. Only this clears the flag. */
 export async function confirmQuote(restockId: string, supplierId: string): Promise<TellResult> {
   const name = await updateState((s) => {
@@ -234,6 +372,116 @@ export async function confirmQuote(restockId: string, supplierId: string): Promi
   });
   refresh();
   return tellZeke(restockId, `[App] The buyer checked and confirmed ${name.supplierName}'s quote on restock ${restockId}. ${awardMessage(name.award)}`);
+}
+
+/** Update extracted quote fields from the split-pane document analysis view and re-run comparison. */
+export async function updateQuoteFields(
+  restockId: string,
+  supplierId: string,
+  patch: {
+    perUnit: number;
+    deliveryLabel: string;
+    deliveryDate?: string;
+    paymentTerms?: string;
+    validUntil?: string;
+    markVerified?: boolean;
+  },
+): Promise<{ ok: boolean; error?: string }> {
+  if (!Number.isFinite(patch.perUnit) || patch.perUnit <= 0) {
+    return { ok: false, error: "Unit price must be greater than 0." };
+  }
+  const deliveryLabel = patch.deliveryLabel.trim();
+  if (!deliveryLabel) return { ok: false, error: "Enter a delivery date or lead time." };
+
+  let found = false;
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    const quote = r?.quotes.find((q) => q.supplierId === supplierId);
+    if (!r || !quote) return;
+    found = true;
+    const at = nowIso();
+    const supplierName = supplierById(s, supplierId)?.name ?? supplierId;
+    const priceChanged = quote.perUnit !== patch.perUnit;
+    quote.perUnit = Math.round(patch.perUnit * 100) / 100;
+    quote.deliveryLabel = deliveryLabel;
+    if (patch.deliveryDate !== undefined) quote.deliveryDate = patch.deliveryDate.trim() || undefined;
+    if (patch.paymentTerms !== undefined) quote.paymentTerms = patch.paymentTerms.trim() || undefined;
+    if (patch.validUntil !== undefined) quote.validUntil = patch.validUntil.trim() || undefined;
+    if (quote.deliveryDate) {
+      quote.meetsDeadline = quoteMeetsDeadline(r, quote);
+    }
+    if (patch.markVerified) quote.lowConfidence = undefined;
+    r.recommendation = undefined;
+    r.timeline.push({ at, text: `You verified and updated ${supplierName}'s extracted quote fields` });
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated quote fields",
+      detail: `${supplierName}: ${s.company.currency} ${quote.perUnit.toFixed(2)}/unit, ${quote.deliveryLabel}${quote.paymentTerms ? `, ${quote.paymentTerms}` : ""}`,
+      restockId,
+      supplierId,
+    });
+    if (priceChanged) {
+      recordPlaybookLesson(s, {
+        source: "learned",
+        category: "pricing",
+        rule: `Verified ${supplierName}'s unit price at ${s.company.currency} ${quote.perUnit.toFixed(2)} (${quote.paymentTerms ?? "standard terms"}).`,
+        supplierId,
+        restockId,
+      });
+    }
+    if (agentSettings(s.company).autoAward && r.status !== "sent" && r.status !== "skipped") {
+      autoAward(s, r);
+    }
+  });
+
+  if (!found) return { ok: false, error: "Quote not found." };
+  refresh();
+  return { ok: true };
+}
+
+/** Add a manual rule to Zeke's Context Memory playbook. */
+export async function addPlaybookLesson(input: {
+  category: "supplier" | "pricing" | "policy" | "delivery";
+  rule: string;
+  supplierId?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const rule = input.rule.trim();
+  if (!rule) return { ok: false, error: "Enter a rule or preference for Zeke to remember." };
+  await updateState((s) => {
+    recordPlaybookLesson(s, {
+      source: "manual",
+      category: input.category,
+      rule,
+      supplierId: input.supplierId || undefined,
+    });
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Added playbook rule",
+      detail: `[${input.category}] ${rule}`,
+      supplierId: input.supplierId || undefined,
+    });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Remove a rule from Zeke's Context Memory playbook. */
+export async function deletePlaybookLesson(lessonId: string): Promise<{ ok: boolean; error?: string }> {
+  let removed: string | undefined;
+  await updateState((s) => {
+    const target = (s.playbook ?? []).find((l) => l.id === lessonId);
+    if (!target) return;
+    removed = target.rule;
+    s.playbook = (s.playbook ?? []).filter((l) => l.id !== lessonId);
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Deleted playbook rule",
+      detail: removed,
+    });
+  });
+  if (!removed) return { ok: false, error: "Rule not found." };
+  refresh();
+  return { ok: true };
 }
 
 function awardMessage(award: AwardOutcome) {
@@ -394,6 +642,82 @@ export async function updateSupplier(
     });
   });
   if (!found) return { ok: false, error: "Supplier not found." };
+  refresh();
+  return { ok: true };
+}
+
+/** Create a new supplier directly from the Suppliers directory. */
+export async function createSupplier(
+  input: SupplierUpdateInput & { approved?: boolean },
+): Promise<{ ok: boolean; supplierId?: string; error?: string }> {
+  const name = input.name.trim();
+  const contact = input.contact.trim();
+  const email = input.email.trim();
+  const phone = input.phone.trim();
+  const categories = input.categories.trim();
+  if (!name) return { ok: false, error: "Supplier name is required." };
+  if (!email && !phone) return { ok: false, error: "Provide at least an email address or a phone number." };
+
+  const words = name.split(/\s+/).filter(Boolean);
+  const initials =
+    words.length >= 2
+      ? `${words[0]![0]}${words[1]![0]}`.toUpperCase()
+      : name.slice(0, 2).toUpperCase();
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || `supplier-${Date.now()}`;
+
+  const supplierId = await updateState((s) => {
+    const id = s.suppliers.some((sup) => sup.id === slug) ? `${slug}-${Date.now().toString(36).slice(-3)}` : slug;
+    s.suppliers.push({
+      id,
+      name,
+      initials,
+      contact: contact || "Sales",
+      email,
+      phone,
+      preferredChannel: input.preferredChannel,
+      categories: categories || "General supplies",
+      itemIds: [],
+      approved: input.approved ?? true,
+      ordersThisYear: 0,
+      onTime: "0/0",
+      repliesIn: "—",
+      notes: input.notes.map((n) => n.trim()).filter(Boolean),
+      history: [],
+      source: "known",
+    });
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Added supplier",
+      detail: `${name} (${input.preferredChannel}, ${email || phone})`,
+      supplierId: id,
+    });
+    return id;
+  });
+
+  refresh();
+  return { ok: true, supplierId };
+}
+
+/** Permanently remove a supplier from the directory. */
+export async function deleteSupplier(supplierId: string): Promise<{ ok: boolean; error?: string }> {
+  let deletedName: string | undefined;
+  await updateState((s) => {
+    const target = supplierById(s, supplierId);
+    if (!target) return;
+    deletedName = target.name;
+    s.suppliers = s.suppliers.filter((sup) => sup.id !== supplierId);
+    for (const r of s.restocks) {
+      if (r.shortlist && r.shortlist.status === "proposed") {
+        r.shortlist.entries = r.shortlist.entries.filter((e) => e.supplierId !== supplierId);
+      }
+    }
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Deleted supplier",
+      detail: `Removed supplier "${deletedName}" from the directory.`,
+    });
+  });
+  if (!deletedName) return { ok: false, error: "Supplier not found." };
   refresh();
   return { ok: true };
 }
@@ -857,19 +1181,36 @@ export async function addStockItem(input: {
   return { ok: true };
 }
 
-/** Update on-hand quantity and reorder point for an existing stock item. */
+/** Update details, on-hand quantity, and reorder point for an existing stock item. */
 export async function updateStockItem(
   itemId: string,
-  patch: { onHand: number; reorderPoint: number },
+  patch: {
+    name?: string;
+    unit?: string;
+    sku?: string;
+    onHand: number;
+    reorderPoint: number;
+    usualQuantity?: number;
+  },
 ): Promise<{ ok: boolean; error?: string }> {
+  if (patch.name !== undefined && !patch.name.trim()) return { ok: false, error: "Item name cannot be empty." };
   if (!Number.isFinite(patch.onHand) || patch.onHand < 0) return { ok: false, error: "On-hand must be 0 or more." };
   if (!Number.isFinite(patch.reorderPoint) || patch.reorderPoint < 0) return { ok: false, error: "Reorder level must be 0 or more." };
+  if (patch.usualQuantity !== undefined && (!Number.isFinite(patch.usualQuantity) || patch.usualQuantity <= 0)) {
+    return { ok: false, error: "Usual reorder quantity must be greater than 0." };
+  }
 
+  let found = false;
   await updateState((s) => {
     const item = itemById(s, itemId);
-    if (!item) throw new Error("Item not found.");
+    if (!item) return;
+    found = true;
+    if (patch.name?.trim()) item.name = patch.name.trim();
+    if (patch.unit?.trim()) item.unit = patch.unit.trim();
+    if (patch.sku?.trim()) item.sku = patch.sku.trim();
     item.onHand = Math.round(patch.onHand);
     item.reorderPoint = Math.round(patch.reorderPoint);
+    if (patch.usualQuantity !== undefined) item.usualQuantity = Math.round(patch.usualQuantity);
     if (item.capacity < Math.max(item.onHand, item.reorderPoint)) {
       item.capacity = Math.max(item.onHand, item.reorderPoint) * 2;
     }
@@ -879,6 +1220,26 @@ export async function updateStockItem(
       detail: `Set on hand to ${item.onHand} ${item.unit} and reorder level to ${item.reorderPoint} ${item.unit}.`,
     });
   });
+  if (!found) return { ok: false, error: "Item not found." };
+  refresh();
+  return { ok: true };
+}
+
+/** Permanently remove a tracked stock item. */
+export async function deleteStockItem(itemId: string): Promise<{ ok: boolean; error?: string }> {
+  let deletedName: string | undefined;
+  await updateState((s) => {
+    const target = itemById(s, itemId);
+    if (!target) return;
+    deletedName = target.name;
+    s.items = s.items.filter((i) => i.id !== itemId);
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Deleted stock item",
+      detail: `Stopped tracking "${deletedName}" (${itemId}).`,
+    });
+  });
+  if (!deletedName) return { ok: false, error: "Stock item not found." };
   refresh();
   return { ok: true };
 }
@@ -1096,5 +1457,146 @@ export async function rateReply(rating: "up" | "down", excerpt: string, note?: s
       detail: `${text || "(a reply with blocks only)"}${note?.trim() ? ` — "${note.trim().slice(0, 300)}"` : ""}`,
     });
   });
+  return { ok: true };
+}
+
+/** Save a named filter view for Purchases or Suppliers. */
+export async function saveView(
+  input: Omit<SavedView, "id">,
+): Promise<{ ok: boolean; view?: SavedView; error?: string }> {
+  const name = input.name.trim();
+  if (!name) return { ok: false, error: "Give the view a name." };
+  const view = await updateState((s) => {
+    s.savedViews ??= [];
+    const created: SavedView = { ...input, id: newId("view"), name };
+    s.savedViews.push(created);
+    return created;
+  });
+  refresh();
+  return { ok: true, view };
+}
+
+/** Delete a saved filter view. */
+export async function deleteSavedView(viewId: string): Promise<{ ok: boolean }> {
+  await updateState((s) => {
+    s.savedViews = (s.savedViews ?? []).filter((v) => v.id !== viewId);
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Update Omnea-style supplier intelligence metadata & custom fields. */
+export async function updateSupplierMetadata(
+  supplierId: string,
+  patch: {
+    preferred?: boolean;
+    riskTier?: "low" | "moderate" | "high";
+    paymentTerms?: string;
+    leadTimeSla?: string;
+    tags?: string[];
+    customFields?: { key: string; value: string }[];
+  },
+): Promise<{ ok: boolean; error?: string }> {
+  let found = false;
+  await updateState((s) => {
+    const sup = supplierById(s, supplierId);
+    if (!sup) return;
+    found = true;
+    if (patch.preferred !== undefined) sup.preferred = patch.preferred;
+    if (patch.riskTier !== undefined) sup.riskTier = patch.riskTier;
+    if (patch.paymentTerms !== undefined) sup.paymentTerms = patch.paymentTerms.trim() || undefined;
+    if (patch.leadTimeSla !== undefined) sup.leadTimeSla = patch.leadTimeSla.trim() || undefined;
+    if (patch.tags !== undefined) sup.tags = patch.tags.map((t) => t.trim()).filter(Boolean);
+    if (patch.customFields !== undefined) {
+      sup.customFields = patch.customFields
+        .map((f) => ({ key: f.key.trim(), value: f.value.trim() }))
+        .filter((f) => f.key && f.value);
+    }
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated supplier metadata",
+      detail: `${sup.name}${sup.preferred ? " · Preferred" : ""}${sup.riskTier ? ` · Risk: ${sup.riskTier}` : ""}`,
+      supplierId,
+    });
+  });
+  if (!found) return { ok: false, error: "Supplier not found." };
+  refresh();
+  return { ok: true };
+}
+
+/** Save configurable spend-tier approval rules (Settings → Policies & digests). */
+export async function saveApprovalRules(rules: ApprovalRule[]): Promise<{ ok: boolean; error?: string }> {
+  const cleaned = rules
+    .map((r) => ({
+      id: r.id || newId("rule"),
+      name: r.name.trim(),
+      minAmount: Math.max(0, Number(r.minAmount) || 0),
+      maxAmount: r.maxAmount !== undefined && Number.isFinite(r.maxAmount) ? Math.max(0, Number(r.maxAmount)) : undefined,
+      approvers: r.approvers.map((a) => a.trim()).filter(Boolean),
+      autoApprove: Boolean(r.autoApprove),
+    }))
+    .filter((r) => r.name);
+  if (cleaned.length === 0) return { ok: false, error: "Keep at least one approval tier." };
+
+  await updateState((s) => {
+    s.company.approvalRules = cleaned;
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated approval policy matrix",
+      detail: `${cleaned.length} approval tier${cleaned.length === 1 ? "" : "s"} configured.`,
+    });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Save per-topic notification & digest preferences. */
+export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<{ ok: boolean }> {
+  await updateState((s) => {
+    s.company.notificationPrefs = prefs;
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Updated notification preferences",
+      detail: `PO ready: ${prefs.poReady}, Supplier reply: ${prefs.supplierReply}, Over cap: ${prefs.overCap}, Low stock: ${prefs.lowStock}.`,
+    });
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Mark all in-app notifications as read. */
+export async function markNotificationsRead(): Promise<{ ok: boolean }> {
+  await updateState((s) => {
+    s.notificationsReadAt = nowIso();
+  });
+  refresh();
+  return { ok: true };
+}
+
+/** Auto-save or update an in-progress purchase request draft. */
+export async function saveRequestDraft(
+  draft: Omit<RequestDraft, "id" | "updatedAt"> & { id?: string },
+): Promise<{ ok: boolean; draftId: string }> {
+  const draftId = await updateState((s) => {
+    s.drafts ??= [];
+    const at = nowIso();
+    const id = draft.id || newId("draft");
+    const next: RequestDraft = { ...draft, id, updatedAt: at };
+    const idx = s.drafts.findIndex((d) => d.id === id);
+    if (idx >= 0) s.drafts[idx] = next;
+    else s.drafts.unshift(next);
+    if (s.drafts.length > 12) s.drafts = s.drafts.slice(0, 12);
+    return id;
+  });
+  refresh();
+  return { ok: true, draftId };
+}
+
+/** Delete a saved purchase request draft. */
+export async function deleteRequestDraft(draftId: string): Promise<{ ok: boolean }> {
+  await updateState((s) => {
+    s.drafts = (s.drafts ?? []).filter((d) => d.id !== draftId);
+  });
+  refresh();
   return { ok: true };
 }

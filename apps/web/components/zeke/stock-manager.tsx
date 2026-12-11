@@ -1,12 +1,13 @@
 "use client";
 
-import { RiAddLine, RiArrowRightLine, RiCheckLine, RiCloseLine, RiEditLine, RiRepeatLine } from "@remixicon/react";
+import { RiAddLine, RiArrowRightLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiRepeatLine } from "@remixicon/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addStockItem, reorderAllLow, reorderItem, updateStockItem } from "@/app/actions";
+import { addStockItem, deleteStockItem, reorderAllLow, reorderItem, updateStockItem } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { ReviewBadge, StatRow } from "@/components/zeke/orchestra";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { formatMoney, type ReorderInfo, type StockItem } from "@/lib/zeke/views";
@@ -154,28 +155,57 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
 }
 
 function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
+  const router = useRouter();
   const isLow = item.onHand < item.reorderPoint;
   const onOrder = info?.onOrder;
   const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [name, setName] = useState(item.name);
+  const [unit, setUnit] = useState(item.unit);
   const [onHand, setOnHand] = useState(String(item.onHand));
   const [reorderPoint, setReorderPoint] = useState(String(item.reorderPoint));
+  const [usualQuantity, setUsualQuantity] = useState(String(item.usualQuantity));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function resetFields() {
+    setName(item.name);
+    setUnit(item.unit);
+    setOnHand(String(item.onHand));
+    setReorderPoint(String(item.reorderPoint));
+    setUsualQuantity(String(item.usualQuantity));
+    setError(null);
+  }
 
   function handleSave(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     startTransition(async () => {
       const res = await updateStockItem(item.id, {
+        name,
+        unit,
         onHand: Number(onHand),
         reorderPoint: Number(reorderPoint),
+        usualQuantity: Number(usualQuantity),
       });
       if (!res.ok) {
         setError(res.error ?? "Could not update item.");
         return;
       }
       setEditing(false);
+      router.refresh();
     });
+  }
+
+  async function handleDelete() {
+    setError(null);
+    const res = await deleteStockItem(item.id);
+    if (!res.ok) {
+      setError(res.error ?? "Could not delete stock item.");
+      throw new Error(res.error ?? "Delete failed");
+    }
+    setDeleteOpen(false);
+    router.refresh();
   }
 
   return (
@@ -198,6 +228,30 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
 
         {editing ? (
           <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-separator-border pt-3">
+            <Input
+              label="Item name"
+              size="small"
+              value={name}
+              onChange={setName}
+              isRequired
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <Input
+                label="Unit"
+                size="small"
+                value={unit}
+                onChange={setUnit}
+                isRequired
+              />
+              <Input
+                label="Usual reorder"
+                type="number"
+                size="small"
+                value={usualQuantity}
+                onChange={setUsualQuantity}
+                isRequired
+              />
+            </div>
             <div className="grid grid-cols-2 gap-2.5">
               <Input
                 label="On hand"
@@ -226,8 +280,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
                 size="small"
                 variant="secondary"
                 onClick={() => {
-                  setOnHand(String(item.onHand));
-                  setReorderPoint(String(item.reorderPoint));
+                  resetFields();
                   setEditing(false);
                 }}
               >
@@ -263,21 +316,39 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
       {!editing && isLow && !onOrder && info ? <ReorderPanel item={item} info={info} /> : null}
 
       {!editing ? (
-        <div className="flex items-center justify-end border-t border-separator-border pt-3">
+        <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-3">
+          <Button
+            size="small"
+            variant="ghost"
+            leadingIcon={RiDeleteBinLine}
+            className="text-text-secondary hover:text-text-error-primary"
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete
+          </Button>
           <Button
             size="small"
             variant="ghost"
             leadingIcon={RiEditLine}
             onClick={() => {
-              setOnHand(String(item.onHand));
-              setReorderPoint(String(item.reorderPoint));
+              resetFields();
               setEditing(true);
             }}
           >
-            Edit levels
+            Edit item
           </Button>
         </div>
       ) : null}
+
+      <AlertDialog
+        isOpen={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete stock item?"
+        description={`Stop tracking "${item.name}" and remove it from Stock? Existing purchases will stay intact.`}
+        confirmLabel="Delete item"
+        pendingLabel="Deleting…"
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

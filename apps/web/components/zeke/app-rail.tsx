@@ -3,6 +3,7 @@
 import {
   RiAddLine,
   RiBox3Line,
+  RiCalendar2Line,
   RiChat3Line,
   RiHome5Line,
   RiInboxLine,
@@ -35,7 +36,10 @@ const PRIMARY_NAV = [
   { href: "/stock", label: "Stock", icon: RiBox3Line, match: (p: string) => p.startsWith("/stock") },
   { href: "/suppliers", label: "Suppliers", icon: RiTeamLine, match: (p: string) => p.startsWith("/suppliers") },
   { href: "/inbox", label: "Inbox", icon: RiInboxLine, match: (p: string) => p.startsWith("/inbox") },
+  { href: "/calendar", label: "Calendar", icon: RiCalendar2Line, match: (p: string) => p.startsWith("/calendar") },
 ] as const;
+
+const MOBILE_TAB_NAV = PRIMARY_NAV.slice(0, 5);
 
 /**
  * Operations App + Side Copilot (Omnea / Notion / Ramp): the left rail holds only work areas.
@@ -132,7 +136,7 @@ export function AppRail({
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-separator-border bg-rail pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {PRIMARY_NAV.map(({ href, label, icon: Icon, match }) => {
+        {MOBILE_TAB_NAV.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           const count = countFor(href);
           return (

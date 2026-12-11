@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppRail } from "@/components/zeke/app-rail";
+import { NotificationBell } from "@/components/zeke/notification-bell";
 import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
@@ -65,6 +66,7 @@ export function PageHeader({ children, actions }: PageHeaderProps) {
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 text-body-medium">{children}</div>
       <div className="flex flex-wrap items-center gap-2">
         {actions}
+        <NotificationBell />
         <AskZekeButton />
       </div>
     </header>

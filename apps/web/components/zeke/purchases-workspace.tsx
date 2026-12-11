@@ -1,13 +1,21 @@
 "use client";
 
-import { RiArrowRightLine } from "@remixicon/react";
+import { RiArrowRightLine, RiBookmarkLine, RiCloseLine, RiDeleteBinLine, RiDownloadLine } from "@remixicon/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { deletePurchase, deletePurchases, deleteSavedView, saveView } from "@/app/actions";
+import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
+import { Input } from "@/components/base/input/input";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { SearchField } from "@/components/base/search-field/search-field";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { downloadCsv } from "@/lib/zeke/csv";
 import type { Channel } from "@/lib/zeke/views";
+import type { SavedView } from "@zeke/types";
 import { cx } from "@/utils/cx";
 
 export interface PurchaseRowItem {
@@ -30,9 +38,17 @@ export interface PurchaseRowItem {
 
 type FilterKey = "all" | "needs" | "zeke" | "done";
 
-export function PurchasesWorkspace({ rows }: { rows: PurchaseRowItem[] }) {
+export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRowItem[]; savedViews?: SavedView[] }) {
+  const router = useRouter();
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [savingViewOpen, setSavingViewOpen] = useState(false);
+  const [viewName, setViewName] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [deleteTarget, setDeleteTarget] = useState<PurchaseRowItem | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const counts = useMemo(
     () => ({
@@ -58,16 +74,127 @@ export function PurchasesWorkspace({ rows }: { rows: PurchaseRowItem[] }) {
     });
   }, [rows, filter, query]);
 
+  const visibleSelectedCount = visible.filter((r) => selectedIds.has(r.id)).length;
+  const allVisibleSelected = visible.length > 0 && visibleSelectedCount === visible.length;
+  const someVisibleSelected = visibleSelectedCount > 0 && !allVisibleSelected;
+
+  function toggleRow(id: string, checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible(checked: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const row of visible) {
+        if (checked) next.add(row.id);
+        else next.delete(row.id);
+      }
+      return next;
+    });
+  }
+
+  async function confirmDeleteOne() {
+    if (!deleteTarget) return;
+    setError(null);
+    const res = await deletePurchase(deleteTarget.id);
+    if (!res.ok) {
+      setError(res.error ?? "Could not delete purchase.");
+      throw new Error(res.error ?? "Delete failed");
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(deleteTarget.id);
+      return next;
+    });
+    setDeleteTarget(null);
+    router.refresh();
+  }
+
+  async function confirmBulkDelete() {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    setError(null);
+    const res = await deletePurchases(ids);
+    if (!res.ok) {
+      setError(res.error ?? "Could not delete selected purchases.");
+      throw new Error(res.error ?? "Bulk delete failed");
+    }
+    setSelectedIds(new Set());
+    setBulkDeleteOpen(false);
+    router.refresh();
+  }
+
+  async function handleSaveView(event: React.FormEvent) {
+    event.preventDefault();
+    const res = await saveView({
+      scope: "purchases",
+      name: viewName,
+      filter,
+      query: query.trim() || undefined,
+    });
+    if (!res.ok) {
+      setError(res.error ?? "Could not save view.");
+      return;
+    }
+    setViewName("");
+    setSavingViewOpen(false);
+    setActiveViewId(res.view?.id ?? null);
+    router.refresh();
+  }
+
+  function applySavedView(v: SavedView) {
+    if (v.filter === "all" || v.filter === "needs" || v.filter === "zeke" || v.filter === "done") {
+      setFilter(v.filter);
+    }
+    setQuery(v.query ?? "");
+    setActiveViewId(v.id);
+  }
+
+  function handleExportCsv() {
+    downloadCsv(
+      "zeke-purchases.csv",
+      ["ID", "Title", "Type", "Status", "Step", "Quotes", "Estimate", "Due"],
+      visible.map((r) => [r.id, r.title, r.origin, r.statusLabel, r.stepText, r.quotesText, r.amountText, r.dueText]),
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchField
-          aria-label="Filter purchases"
-          placeholder="Search purchases, status, or step…"
-          value={query}
-          onChange={setQuery}
-          className="w-full sm:max-w-xs"
-        />
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <SearchField
+            aria-label="Filter purchases"
+            placeholder="Search purchases, status, or step…"
+            value={query}
+            onChange={(v) => {
+              setQuery(v);
+              setActiveViewId(null);
+            }}
+            className="w-full sm:max-w-xs"
+          />
+          <Button
+            size="small"
+            variant="secondary"
+            leadingIcon={RiBookmarkLine}
+            onClick={() => setSavingViewOpen((v) => !v)}
+          >
+            Save view
+          </Button>
+          <Button
+            size="small"
+            variant="secondary"
+            leadingIcon={RiDownloadLine}
+            onClick={handleExportCsv}
+            disabled={visible.length === 0}
+          >
+            Export
+          </Button>
+        </div>
 
         <SegmentedControl
           aria-label="Filter by stage"
@@ -76,6 +203,7 @@ export function PurchasesWorkspace({ rows }: { rows: PurchaseRowItem[] }) {
             const first = [...keys][0];
             if (first === "all" || first === "needs" || first === "zeke" || first === "done") {
               setFilter(first);
+              setActiveViewId(null);
             }
           }}
         >
@@ -85,6 +213,97 @@ export function PurchasesWorkspace({ rows }: { rows: PurchaseRowItem[] }) {
           <SegmentedControlItem id="done">Done ({counts.done})</SegmentedControlItem>
         </SegmentedControl>
       </div>
+
+      {savingViewOpen ? (
+        <form
+          onSubmit={(e) => void handleSaveView(e)}
+          className="flex flex-wrap items-end gap-2 rounded-xl border border-border-button-default bg-background-primary-default p-3.5 shadow-card"
+        >
+          <Input
+            label="Save current filter as view"
+            placeholder="e.g. Urgent gloves, Needs approval…"
+            size="small"
+            value={viewName}
+            onChange={setViewName}
+            className="min-w-56 flex-1"
+            isRequired
+          />
+          <Button type="submit" size="small">
+            Save
+          </Button>
+          <Button type="button" size="small" variant="secondary" onClick={() => setSavingViewOpen(false)}>
+            Cancel
+          </Button>
+        </form>
+      ) : null}
+
+      {savedViews.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="me-1 text-caption-1-medium text-text-tertiary">Saved views:</span>
+          {savedViews.map((v) => (
+            <span
+              key={v.id}
+              className={cx(
+                "inline-flex items-center gap-1 rounded-full border ps-2.5 pe-1 py-0.5 text-caption-1-medium transition-colors",
+                activeViewId === v.id
+                  ? "border-accent-400 bg-accent-50 text-accent-700"
+                  : "border-border-button-default bg-background-primary-default text-text-secondary hover:text-text-primary",
+              )}
+            >
+              <button type="button" onClick={() => applySavedView(v)} className="outline-none">
+                {v.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete view ${v.name}`}
+                onClick={async () => {
+                  await deleteSavedView(v.id);
+                  if (activeViewId === v.id) setActiveViewId(null);
+                  router.refresh();
+                }}
+                className="flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary hover:text-text-error-primary"
+              >
+                <RiCloseLine className="size-3" aria-hidden />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
+
+      {selectedIds.size > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-button-default bg-background-secondary-default px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <Checkbox
+              aria-label="Select all visible purchases"
+              isSelected={allVisibleSelected}
+              isIndeterminate={someVisibleSelected}
+              onChange={toggleAllVisible}
+            />
+            <span className="text-body-2-medium text-text-primary">
+              {selectedIds.size} selected
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="small" variant="secondary" onClick={() => setSelectedIds(new Set())}>
+              Clear
+            </Button>
+            <Button
+              size="small"
+              variant="danger"
+              leadingIcon={RiDeleteBinLine}
+              onClick={() => setBulkDeleteOpen(true)}
+            >
+              Delete selected
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
         {visible.length === 0 ? (
@@ -97,11 +316,25 @@ export function PurchasesWorkspace({ rows }: { rows: PurchaseRowItem[] }) {
           <ul className="divide-y divide-separator-border">
             {visible.map((row) => {
               const uniqueChannels = [...new Set(row.channels)];
+              const checked = selectedIds.has(row.id);
               return (
-                <li key={row.id}>
+                <li
+                  key={row.id}
+                  className={cx(
+                    "group flex items-center gap-2 px-3.5 transition-colors duration-150 hover:bg-background-secondary-hover",
+                    checked && "bg-background-secondary-default/60",
+                  )}
+                >
+                  <Checkbox
+                    aria-label={`Select ${row.title}`}
+                    isSelected={checked}
+                    onChange={(next) => toggleRow(row.id, next)}
+                    className="shrink-0"
+                  />
+
                   <Link
                     href={row.href}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4.5 py-3.5 outline-none transition-colors duration-150 hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring lg:grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_7rem_6rem_auto]"
+                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring lg:grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_7rem_6rem_auto]"
                   >
                     <ReviewBadge tone={row.statusTone} className="hidden justify-self-start lg:inline-flex">
                       {row.statusLabel}
@@ -161,12 +394,49 @@ export function PurchasesWorkspace({ rows }: { rows: PurchaseRowItem[] }) {
                       <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
                     </span>
                   </Link>
+
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    iconOnly
+                    leadingIcon={RiDeleteBinLine}
+                    aria-label={`Delete ${row.title}`}
+                    title="Delete purchase"
+                    className="shrink-0 text-foreground-icon-tertiary opacity-70 transition-opacity hover:text-text-error-primary group-hover:opacity-100"
+                    onClick={() => setDeleteTarget(row)}
+                  />
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      <AlertDialog
+        isOpen={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete purchase?"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" and its quotes, timeline, and inbox thread? This cannot be undone.`
+            : undefined
+        }
+        confirmLabel="Delete purchase"
+        pendingLabel="Deleting…"
+        onConfirm={confirmDeleteOne}
+      />
+
+      <AlertDialog
+        isOpen={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Delete ${selectedIds.size} purchase${selectedIds.size === 1 ? "" : "s"}?`}
+        description="Permanently delete the selected purchases and their quotes, timelines, and inbox threads? This cannot be undone."
+        confirmLabel={`Delete ${selectedIds.size}`}
+        pendingLabel="Deleting…"
+        onConfirm={confirmBulkDelete}
+      />
     </div>
   );
 }

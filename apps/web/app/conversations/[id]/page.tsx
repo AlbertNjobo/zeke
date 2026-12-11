@@ -3,6 +3,7 @@ import { AppShell } from "@/components/zeke/app-shell";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
 import { getState } from "@/lib/zeke/server";
 import { deliveryPlan, senderAddress } from "@zeke/outbound";
+import { relevantPlaybook } from "@zeke/playbook";
 import { purchaseView } from "@/lib/zeke/purchase-view";
 import { poEmail } from "@zeke/po";
 import { renderEmail } from "@zeke/emails/render";
@@ -44,6 +45,13 @@ export default async function ConversationPage({
     poPreview = { subject: rendered.subject, html: rendered.html };
   }
 
+  const itemName = restock.request?.need ?? itemById(state, restock.itemId)?.name ?? restock.itemId;
+  const contextLessons = relevantPlaybook(state, {
+    supplierIds: suppliers.map((s) => s.id),
+    itemName,
+    limit: 3,
+  });
+
   return (
     <AppShell zekeState={threadView(state, restock).face}>
       <RestockConversation
@@ -60,6 +68,7 @@ export default async function ConversationPage({
         plans={plans}
         view={purchaseView(state, restock)}
         poPreview={poPreview}
+        contextLessons={contextLessons}
       />
     </AppShell>
   );

@@ -3,8 +3,9 @@ import Link from "next/link";
 import { AppShell } from "@/components/zeke/app-shell";
 import { channelIcon } from "@/components/zeke/channel";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
-import { SupplierEditor } from "@/components/zeke/supplier-editor";
+import { DeleteSupplierButton, SupplierEditor } from "@/components/zeke/supplier-editor";
 import { SupplierHistory } from "@/components/zeke/supplier-history";
+import { SupplierIntelligenceGrid } from "@/components/zeke/supplier-intelligence-grid";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
 import { isOpen } from "@zeke/logic";
@@ -86,6 +87,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               ))}
             </ul>
             <SupplierEditor supplier={supplier} />
+            <DeleteSupplierButton supplierId={supplier.id} name={supplier.name} redirectToList />
           </div>
         </div>
 
@@ -102,6 +104,8 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             </div>
           ))}
         </dl>
+
+        <SupplierIntelligenceGrid supplier={supplier} />
 
         <nav aria-label="Supplier sections" className="-mx-5 flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:-mx-9 md:px-9">
           {TABS.map((t) => (

@@ -8,7 +8,8 @@ import { getState } from "@/lib/zeke/server";
 export const dynamic = "force-dynamic";
 
 export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ need?: string }> }) {
-  const { company } = await getState();
+  const state = await getState();
+  const { company } = state;
   // Prefilled from a chat follow-up ("Start a request") so the owner doesn't retype the item.
   const { need } = await searchParams;
   return (
@@ -26,15 +27,20 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
       </PageHeader>
 
       <div className="flex w-full max-w-300 flex-col gap-5 px-5 py-6 md:px-8">
-        <p className="max-w-180 text-body-regular text-text-secondary">
-          Tell Zeke what to buy. You&apos;ll confirm the spec and approve the supplier shortlist before anyone is contacted.
-        </p>
         <RequestForm
           currency={company.currency}
           orderLimit={company.orderLimit}
           showWorkflowPreview
           initial={need ? { need: need.slice(0, 120) } : undefined}
           discoverByDefault={agentSettings(company).discoverByDefault}
+          approvalRules={company.approvalRules}
+          suppliers={state.suppliers.filter((s) => s.approved).map((s) => ({
+            id: s.id,
+            name: s.name,
+            preferred: s.preferred,
+            categories: s.categories,
+          }))}
+          drafts={state.drafts ?? []}
         />
       </div>
     </AppShell>

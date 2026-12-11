@@ -86,7 +86,10 @@ export default async function ConversationsPage() {
       </PageHeader>
 
       <div className="flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
-        <PurchasesWorkspace rows={rows} />
+        <PurchasesWorkspace
+          rows={rows}
+          savedViews={(state.savedViews ?? []).filter((v) => v.scope === "purchases")}
+        />
       </div>
     </AppShell>
   );

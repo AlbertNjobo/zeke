@@ -1,13 +1,16 @@
 "use client";
 
-import { RiAlertLine, RiArrowDownSLine, RiInboxArchiveLine, RiRepeatLine, RiSparkling2Line } from "@remixicon/react";
+import { RiAlertLine, RiArrowDownSLine, RiDeleteBinLine, RiEditLine, RiInboxArchiveLine, RiRepeatLine, RiSparkling2Line } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery } from "@/app/actions";
+import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
+import { Input } from "@/components/base/input/input";
+import { AlertDialog } from "@/components/base/modal/modal";
+import { Textarea } from "@/components/base/textarea/textarea";
 import { channelLabel } from "@/components/zeke/channel";
 import { Fact, LetteredOptions, RecordHeader, ZekeSays } from "@/components/zeke/conversation-parts";
 import { cx } from "@/utils/cx";
@@ -40,6 +43,8 @@ import {
   type Supplier,
 } from "@/lib/zeke/views";
 
+import type { PlaybookLesson } from "@zeke/types";
+
 interface Props {
   restock: Restock;
   item?: StockItem;
@@ -54,9 +59,11 @@ interface Props {
   view: PurchaseView;
   /** The PO email exactly as the supplier will get it, while the PO waits for approval. */
   poPreview?: { subject: string; html: string };
+  /** Top 3 curated lessons from Zeke's Context Memory relevant to this purchase. */
+  contextLessons?: PlaybookLesson[];
 }
 
-export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview }: Props) {
+export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview, contextLessons = [] }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
@@ -173,6 +180,18 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         status={statusChip}
         due={r.status === "sent" || r.status === "skipped" ? undefined : deadline}
         estCompletion={view.estCompletion}
+        aside={
+          <PurchaseCrudActions
+            restockId={r.id}
+            title={title}
+            quantity={r.quantity}
+            unit={unit}
+            deadline={r.deadline}
+            spec={r.request?.spec}
+            hasRequest={Boolean(r.request)}
+            editable={r.status !== "sent"}
+          />
+        }
       />
       <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 md:px-7">
         {/* 0. What is due, then the milestones. */}
@@ -513,6 +532,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         {/* 2. The quotes, Zeke's pick first, with the supplier's words and a price check on each. */}
         {view.quotes.length > 0 ? (
           <QuoteCompare
+            restockId={r.id}
             rows={view.quotes}
             quotes={r.quotes}
             company={company}
@@ -598,6 +618,38 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 { label: "Quotes in", value: view.quotesExpected ? `${view.quotesIn} of ${view.quotesExpected}` : view.quotesIn },
               ]}
             />
+          ) : null}
+          {contextLessons.length > 0 ? (
+            <section
+              aria-label="Context memory"
+              className="flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-body-2-semibold text-text-primary">
+                  <RiSparkling2Line className="size-3.5 text-accent-600" aria-hidden />
+                  Context memory
+                </span>
+                <Link
+                  href="/settings/playbook"
+                  className="text-caption-1-medium text-accent-700 hover:underline"
+                >
+                  Playbook
+                </Link>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {contextLessons.map((lesson) => (
+                  <li
+                    key={lesson.id}
+                    className="rounded-lg bg-background-secondary-default/70 px-3 py-2 text-caption-1-regular text-text-secondary"
+                  >
+                    <span className="me-1.5 font-medium text-text-primary">
+                      {lesson.source === "manual" ? "Rule:" : "Learned:"}
+                    </span>
+                    {lesson.rule}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-xl border border-border-button-default bg-background-primary-default px-4.5 py-4 shadow-card md:grid-cols-3 xl:grid-cols-1">
             <Fact label="Quantity">{r.quantity} {unit}</Fact>
@@ -706,6 +758,163 @@ function Indented({ children, className, id }: { children: ReactNode; className?
   return (
     <div id={id} className={cx("scroll-mt-6", className)}>
       {children}
+    </div>
+  );
+}
+
+function PurchaseCrudActions({
+  restockId,
+  title,
+  quantity,
+  unit,
+  deadline,
+  spec,
+  hasRequest,
+  editable,
+}: {
+  restockId: string;
+  title: string;
+  quantity: number;
+  unit: string;
+  deadline: string;
+  spec?: string;
+  hasRequest: boolean;
+  editable: boolean;
+}) {
+  const router = useRouter();
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [saving, startSaving] = useTransition();
+  const [nextTitle, setNextTitle] = useState(title);
+  const [nextQty, setNextQty] = useState(String(quantity));
+  const [nextDeadline, setNextDeadline] = useState(deadline);
+  const [nextSpec, setNextSpec] = useState(spec ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  function resetForm() {
+    setNextTitle(title);
+    setNextQty(String(quantity));
+    setNextDeadline(deadline);
+    setNextSpec(spec ?? "");
+    setError(null);
+  }
+
+  function handleSave(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    startSaving(async () => {
+      const res = await updatePurchaseDetails(restockId, {
+        title: nextTitle,
+        quantity: Number(nextQty),
+        deadline: nextDeadline,
+        spec: hasRequest ? nextSpec : undefined,
+      });
+      if (!res.ok) {
+        setError(res.error ?? "Could not save changes.");
+        return;
+      }
+      setEditOpen(false);
+      router.refresh();
+    });
+  }
+
+  async function handleDelete() {
+    const res = await deletePurchase(restockId);
+    if (!res.ok) {
+      setError(res.error ?? "Could not delete purchase.");
+      throw new Error(res.error ?? "Delete failed");
+    }
+    router.push("/conversations");
+    router.refresh();
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      {editable ? (
+        <DrawerTrigger
+          isOpen={editOpen}
+          onOpenChange={(open) => {
+            if (open) resetForm();
+            setEditOpen(open);
+          }}
+        >
+          <Button size="small" variant="secondary" leadingIcon={RiEditLine}>
+            Edit
+          </Button>
+          <Drawer aria-label={`Edit ${title}`}>
+            <DrawerHeader title="Edit purchase" description="Update the title, quantity, or target due date." />
+            <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col" noValidate>
+              <DrawerBody className="flex flex-col gap-4">
+                <Input
+                  label="Purchase item"
+                  value={nextTitle}
+                  onChange={setNextTitle}
+                  isRequired
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    label={`Quantity (${unit})`}
+                    type="number"
+                    inputMode="numeric"
+                    value={nextQty}
+                    onChange={setNextQty}
+                    isRequired
+                  />
+                  <Input
+                    label="Due date"
+                    placeholder="YYYY-MM-DD or Fri"
+                    value={nextDeadline}
+                    onChange={setNextDeadline}
+                  />
+                </div>
+                {hasRequest ? (
+                  <Textarea
+                    label="Specification"
+                    rows={3}
+                    value={nextSpec}
+                    onChange={setNextSpec}
+                    placeholder="Grade, size, packaging…"
+                  />
+                ) : null}
+                {error ? (
+                  <p role="alert" className="text-body-2-regular text-text-error-primary">
+                    {error}
+                  </p>
+                ) : null}
+              </DrawerBody>
+              <DrawerFooter className="flex items-center justify-end gap-2">
+                <Button type="button" variant="secondary" disabled={saving} onClick={() => setEditOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving…" : "Save changes"}
+                </Button>
+              </DrawerFooter>
+            </form>
+          </Drawer>
+        </DrawerTrigger>
+      ) : null}
+
+      <Button
+        size="small"
+        variant="ghost"
+        iconOnly
+        leadingIcon={RiDeleteBinLine}
+        aria-label="Delete purchase"
+        title="Delete purchase"
+        className="text-foreground-icon-secondary hover:text-text-error-primary"
+        onClick={() => setDeleteOpen(true)}
+      />
+
+      <AlertDialog
+        isOpen={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete purchase?"
+        description={`Permanently delete "${title}" and its quotes, timeline, and inbox thread? This cannot be undone.`}
+        confirmLabel="Delete purchase"
+        pendingLabel="Deleting…"
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }
