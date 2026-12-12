@@ -286,6 +286,11 @@ export interface QuoteComparison {
 
 export type PoStatus = "draft" | "approved" | "sent" | "held";
 
+export interface PoRoleApproval {
+  role: string;
+  approvedAt: string;
+}
+
 export interface PurchaseOrder {
   number: string;
   supplierId: string;
@@ -300,6 +305,26 @@ export interface PurchaseOrder {
   approvedAt?: string;
   sentAt?: string;
   simulated?: boolean;
+  /** Per-role sign-offs recorded against the active Approval Policy Matrix tier. */
+  approvals?: PoRoleApproval[];
+}
+
+export interface DeliveryReceipt {
+  receivedAt: string;
+  quantityReceived: number;
+  onTime: boolean;
+  conditionNote?: string;
+  stockUpdated: boolean;
+}
+
+export interface InvoiceCheck {
+  number: string;
+  amountInclVat: number;
+  expectedInclVat: number;
+  checkedAt: string;
+  status: "matched" | "variance";
+  varianceAmount: number;
+  note?: string;
 }
 
 /**
@@ -397,6 +422,10 @@ export interface Restock {
   inbound: InboundMessage[];
   emailReplies: EmailReply[];
   timeline: { at: string; text: string }[];
+  /** Goods receipt recorded after PO is sent; automatically replenishes tracked stock. */
+  delivery?: DeliveryReceipt;
+  /** 3-way invoice check against PO total incl. VAT. */
+  invoice?: InvoiceCheck;
 }
 
 /** A short-lived character cue written by eve hooks; the UI expires it. */

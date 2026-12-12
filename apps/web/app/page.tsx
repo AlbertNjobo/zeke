@@ -1,4 +1,4 @@
-import { RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
+import { RiBarChartBoxLine, RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
@@ -91,6 +91,9 @@ export default async function HomePage() {
                 <QuickChip href="/requests/new" icon={RiFileList3Line}>
                   Use a form
                 </QuickChip>
+                <QuickChip href="/insights" icon={RiBarChartBoxLine}>
+                  Spend insights
+                </QuickChip>
               </div>
             </div>
           </div>
@@ -114,7 +117,7 @@ export default async function HomePage() {
             <b className="font-semibold text-text-primary tabular-nums">{lowItems.length}</b> low on stock
           </GlanceLink>
           <Dot />
-          <GlanceLink href="/audit">
+          <GlanceLink href="/insights">
             <b className="font-semibold text-text-primary tabular-nums">AED {formatMoney(spent)}</b> spent via Zeke
           </GlanceLink>
           <Dot />

@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
+import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
 import type { Company, Quote } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -364,15 +365,25 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
           {row.source.file ? ` · ${row.source.file}` : ""}
         </span>
         {quote ? (
-          <QuoteAnalysisModal
-            restockId={restockId}
-            row={row}
-            quote={quote}
-            company={company}
-            quantity={quantity}
-            unit={unit}
-            verdict={v}
-          />
+          <div className="flex items-center gap-1">
+            <QuoteNegotiateModal
+              restockId={restockId}
+              row={row}
+              quote={quote}
+              company={company}
+              quantity={quantity}
+              unit={unit}
+            />
+            <QuoteAnalysisModal
+              restockId={restockId}
+              row={row}
+              quote={quote}
+              company={company}
+              quantity={quantity}
+              unit={unit}
+              verdict={v}
+            />
+          </div>
         ) : null}
       </footer>
     </article>

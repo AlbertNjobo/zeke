@@ -1,11 +1,13 @@
 "use client";
 
-import { RiAlertLine, RiArrowDownSLine, RiDeleteBinLine, RiEditLine, RiInboxArchiveLine, RiRepeatLine, RiSparkling2Line } from "@remixicon/react";
+import { RiAlertLine, RiArrowDownSLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiInboxArchiveLine, RiRepeatLine, RiShieldCheckLine, RiSparkling2Line } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { approvePo, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
+import { approvePo, approvePoRole, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
+import { matchApprovalRule } from "@zeke/policies";
+import { PostPoPanel } from "@/components/zeke/post-po-panel";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
 import { Input } from "@/components/base/input/input";
@@ -354,6 +356,61 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             {poPreview ? (
               <EmailPreview subject={poPreview.subject} html={poPreview.html} to={poPlan?.to ?? poSupplier?.email ?? ""} from={poPlan?.from ?? company.zekeEmail} live={poPlan?.live ?? false} note={poPlan?.note} />
             ) : null}
+            {(() => {
+              const matchedPolicy = matchApprovalRule(company, poTotal);
+              const approvals = r.po.approvals ?? [];
+              const signedByRole = new Map(approvals.map((a) => [a.role.toLowerCase(), a.approvedAt]));
+              return (
+                <div className="flex flex-col gap-2.5 rounded-xl border border-separator-border bg-background-secondary-default/40 px-3.5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-caption-1-semibold text-text-primary">
+                      <RiShieldCheckLine className="size-3.5 text-accent-600" aria-hidden />
+                      Approval policy · {matchedPolicy.name}
+                    </span>
+                    {matchedPolicy.autoApprove ? (
+                      <span className="rounded-md bg-state-success-base px-2 py-0.5 text-caption-2-medium text-state-success-text">
+                        Fast-track auto-approve
+                      </span>
+                    ) : (
+                      <span className="text-caption-1-regular text-text-tertiary">
+                        {approvals.length}/{matchedPolicy.approvers.length} role sign-off{matchedPolicy.approvers.length === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </div>
+                  {!matchedPolicy.autoApprove && matchedPolicy.approvers.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {matchedPolicy.approvers.map((role) => {
+                        const signedAt = signedByRole.get(role.toLowerCase());
+                        return signedAt ? (
+                          <span
+                            key={role}
+                            className="inline-flex items-center gap-1 rounded-lg border border-state-success-mark/30 bg-state-success-base px-2.5 py-1 text-caption-1-medium text-state-success-text"
+                          >
+                            <RiCheckLine className="size-3.5 text-state-success-mark" aria-hidden />
+                            {role} · {shortTime(signedAt)}
+                          </span>
+                        ) : (
+                          <Button
+                            key={role}
+                            size="xs"
+                            variant="secondary"
+                            disabled={pending || view.poBlockers.length > 0}
+                            onClick={() =>
+                              run(
+                                () => approvePoRole(r.id, role),
+                                `${role} sign-off recorded on ${r.po!.number}.`,
+                              )
+                            }
+                          >
+                            Sign off as {role}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()}
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={pending || view.poBlockers.length > 0}
@@ -410,10 +467,10 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               {r.po.sentAt ? ` at ${shortTime(r.po.sentAt)}` : ""}.
             </p>
             {r.po.simulated ? <p className="text-body-2-regular text-text-secondary">Test mode: not really sent.</p> : null}
-            <Link href={`/orders/${r.po.number}`} className="w-fit text-body-2-medium text-accent-700 hover:underline">
-              Open {r.po.number}
-            </Link>
-            <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href={`/orders/${r.po.number}`} className="w-fit text-body-2-medium text-accent-700 hover:underline">
+                Open {r.po.number}
+              </Link>
               <Button
                 size="small"
                 variant="secondary"
@@ -430,6 +487,16 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 Request again
               </Button>
             </div>
+            <PostPoPanel
+              restockId={r.id}
+              po={r.po}
+              poTotal={poTotal}
+              currency={company.currency}
+              unit={unit}
+              itemName={item?.name}
+              delivery={r.delivery}
+              invoice={r.invoice}
+            />
           </ZekeSays>
         ) : null}
 

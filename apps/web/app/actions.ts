@@ -12,6 +12,7 @@ import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist, reopenForMoreQuotes } from "@zeke/shortlist";
 import { refreshSeedPurchases, SEED_RESTOCK_IDS } from "@zeke/demo-tidy";
 import { recordPlaybookLesson } from "@zeke/playbook";
+import { matchApprovalRule } from "@zeke/policies";
 import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
 import { readState, resetState, updateState } from "@zeke/store";
@@ -1599,4 +1600,295 @@ export async function deleteRequestDraft(draftId: string): Promise<{ ok: boolean
   });
   refresh();
   return { ok: true };
+}
+
+/**
+ * Record one role's sign-off on a draft PO against the configured Approval Policy Matrix tier.
+ * Once every required role in the matched tier has signed off, automatically approves & sends the PO.
+ */
+export async function approvePoRole(
+  restockId: string,
+  role: string,
+): Promise<TellResult & { fullyApproved?: boolean }> {
+  const outcome = await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r?.po || r.status !== "po-review" || (r.po.status !== "draft" && r.po.status !== "held")) {
+      throw new Error("This purchase order isn't waiting for approval any more.");
+    }
+    const blockers = poBlockers(s.company, r.po, senderAddress(s.company));
+    if (blockers.length) throw new Error(`Can't approve yet. ${blockers.join(" ")}`);
+
+    const at = nowIso();
+    const total = poTotals(r.po, s.company.vatRate).total;
+    const rule = matchApprovalRule(s.company, total);
+    r.po.approvals ??= [];
+    if (!r.po.approvals.some((a) => a.role.toLowerCase() === role.toLowerCase())) {
+      r.po.approvals.push({ role, approvedAt: at });
+      r.timeline.push({ at, text: `${role} signed off on ${r.po.number}` });
+      appendAudit(s, {
+        actor: "buyer",
+        action: `${role} approved ${r.po.number}`,
+        detail: `Signed off under "${rule.name}" policy tier.`,
+        restockId,
+        supplierId: r.po.supplierId,
+      });
+    }
+
+    const signedRoles = new Set(r.po.approvals.map((a) => a.role.toLowerCase()));
+    const allSigned = rule.autoApprove || rule.approvers.every((req) => signedRoles.has(req.toLowerCase()));
+
+    if (allSigned) {
+      r.po.status = "approved";
+      r.po.approvedAt = at;
+      r.timeline.push({ at, text: `All required approvals complete — sending ${r.po.number}` });
+      const winner = supplierById(s, r.po.supplierId)?.name ?? r.po.supplierId;
+      const needName = r.request?.need ?? itemById(s, r.itemId)?.name ?? r.itemId;
+      recordPlaybookLesson(s, {
+        source: "learned",
+        category: "supplier",
+        rule: `Approved ${winner} for ${needName} at ${s.company.currency} ${r.po.unitPrice.toFixed(2)}/unit (${r.po.payment}).`,
+        supplierId: r.po.supplierId,
+        restockId,
+      });
+    }
+
+    return { poNumber: r.po.number, allSigned };
+  });
+
+  refresh();
+  if (!outcome.allSigned) return { ok: true, fullyApproved: false };
+
+  try {
+    const out = await sendPurchaseOrder(restockId);
+    refresh();
+    if (out.kind === "sent") {
+      await tellZeke(
+        restockId,
+        `[App] All policy approvals completed for ${outcome.poNumber} and the app sent it to the supplier${out.result.simulated ? ` (simulated: ${out.result.simulatedReason ?? "not sent"})` : ""}. Don't call send_po.`,
+      );
+      return { ok: true, fullyApproved: true };
+    }
+    return { ok: false, error: out.reason, fullyApproved: true };
+  } catch (error) {
+    refresh();
+    return {
+      ok: false,
+      fullyApproved: true,
+      error: error instanceof Error ? `Approved, but sending failed: ${error.message}` : "Approved, but sending failed.",
+    };
+  }
+}
+
+/**
+ * Mark a sent PO as received: automatically replenishes tracked stock onHand, updates lastUnitPrice,
+ * updates the supplier's onTime & ordersThisYear metrics, and records any late/damage lesson in Context Memory.
+ */
+export async function markOrderReceived(
+  restockId: string,
+  input: { quantityReceived: number; onTime: boolean; conditionNote?: string },
+): Promise<{ ok: boolean; stockUpdated?: boolean; error?: string }> {
+  if (!Number.isInteger(input.quantityReceived) || input.quantityReceived <= 0) {
+    return { ok: false, error: "Enter a whole number greater than 0 for quantity received." };
+  }
+  const note = input.conditionNote?.trim() || undefined;
+  const result = { found: false, stockUpdated: false };
+
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r?.po || r.status !== "sent") return;
+    result.found = true;
+    const at = nowIso();
+    const alreadyReceived = Boolean(r.delivery);
+    const item = itemById(s, r.itemId);
+    let stockUpdated = false;
+
+    if (item && !alreadyReceived) {
+      item.onHand += input.quantityReceived;
+      if (r.po.unitPrice > 0) item.lastUnitPrice = r.po.unitPrice;
+      if (item.capacity < item.onHand) item.capacity = Math.max(item.capacity, Math.round(item.onHand * 1.25));
+      stockUpdated = true;
+    }
+
+    const sup = supplierById(s, r.po.supplierId);
+    if (sup && !alreadyReceived) {
+      sup.ordersThisYear = (sup.ordersThisYear ?? 0) + 1;
+      const parts = sup.onTime.split("/").map(Number);
+      const done = Number.isFinite(parts[0]) ? parts[0]! : 0;
+      const total = Number.isFinite(parts[1]) ? parts[1]! : 0;
+      sup.onTime = `${done + (input.onTime ? 1 : 0)}/${total + 1}`;
+      sup.history.unshift({
+        channel: "po",
+        title: `Delivered ${r.po.number}`,
+        meta: `${input.quantityReceived} received · ${input.onTime ? "On time" : "Late"}${note ? ` · ${note}` : ""}`,
+        at,
+      });
+    }
+
+    r.delivery = {
+      receivedAt: at,
+      quantityReceived: input.quantityReceived,
+      onTime: input.onTime,
+      conditionNote: note,
+      stockUpdated: alreadyReceived ? Boolean(r.delivery?.stockUpdated) : stockUpdated,
+    };
+
+    const summary = `Marked ${r.po.number} received (${input.quantityReceived} units, ${input.onTime ? "on time" : "late"})${stockUpdated && item ? ` — updated ${item.name} stock to ${item.onHand} ${item.unit}` : ""}`;
+    r.timeline.push({ at, text: summary });
+    appendAudit(s, {
+      actor: "buyer",
+      action: `Received ${r.po.number}`,
+      detail: `${summary}${note ? `. Note: ${note}` : ""}`,
+      restockId,
+      supplierId: r.po.supplierId,
+    });
+
+    if (!input.onTime || input.quantityReceived < r.po.quantity || note) {
+      recordPlaybookLesson(s, {
+        source: "learned",
+        category: "delivery",
+        rule: `${sup?.name ?? r.po.supplierId} on ${r.po.number}: ${input.onTime ? "on time" : "delivered late"}${input.quantityReceived < r.po.quantity ? ` (short-shipped ${input.quantityReceived}/${r.po.quantity})` : ""}${note ? ` — ${note}` : ""}.`,
+        supplierId: r.po.supplierId,
+        restockId,
+      });
+    }
+
+    result.stockUpdated = stockUpdated;
+  });
+
+  if (!result.found) return { ok: false, error: "Sent PO not found." };
+  refresh();
+  return { ok: true, stockUpdated: result.stockUpdated };
+}
+
+/**
+ * Deterministic 3-way invoice check against the PO total incl. VAT (within 0.50 currency rounding tolerance).
+ */
+export async function checkOrderInvoice(
+  restockId: string,
+  input: { invoiceNumber: string; amountInclVat: number; note?: string },
+): Promise<{ ok: boolean; status?: "matched" | "variance"; varianceAmount?: number; error?: string }> {
+  const num = input.invoiceNumber.trim();
+  if (!num) return { ok: false, error: "Enter the supplier's invoice number." };
+  if (!Number.isFinite(input.amountInclVat) || input.amountInclVat <= 0) {
+    return { ok: false, error: "Enter a valid invoice total greater than 0." };
+  }
+
+  const out: { found: boolean; status?: "matched" | "variance"; varianceAmount?: number } = { found: false };
+  await updateState((s) => {
+    const r = restockById(s, restockId);
+    if (!r?.po) return;
+    out.found = true;
+    const at = nowIso();
+    const expected = Math.round(poTotals(r.po, s.company.vatRate).total * 100) / 100;
+    const actual = Math.round(input.amountInclVat * 100) / 100;
+    const variance = Math.round((actual - expected) * 100) / 100;
+    const status: "matched" | "variance" = Math.abs(variance) <= 0.5 ? "matched" : "variance";
+
+    r.invoice = {
+      number: num,
+      amountInclVat: actual,
+      expectedInclVat: expected,
+      checkedAt: at,
+      status,
+      varianceAmount: variance,
+      note: input.note?.trim() || undefined,
+    };
+
+    const desc =
+      status === "matched"
+        ? `Invoice ${num} matched ${r.po.number} (${s.company.currency} ${formatMoney(actual)} incl. VAT)`
+        : `Invoice ${num} variance on ${r.po.number}: billed ${s.company.currency} ${formatMoney(actual)} vs PO ${s.company.currency} ${formatMoney(expected)} (${variance > 0 ? "+" : ""}${s.company.currency} ${formatMoney(variance)})`;
+
+    r.timeline.push({ at, text: desc });
+    appendAudit(s, {
+      actor: "buyer",
+      action: status === "matched" ? `Invoice matched (${num})` : `Invoice variance (${num})`,
+      detail: desc,
+      restockId,
+      supplierId: r.po.supplierId,
+    });
+
+    if (status === "variance" && variance > 0) {
+      const supName = supplierById(s, r.po.supplierId)?.name ?? r.po.supplierId;
+      recordPlaybookLesson(s, {
+        source: "learned",
+        category: "pricing",
+        rule: `${supName} billed +${s.company.currency} ${formatMoney(variance)} above ${r.po.number} on invoice ${num} — verify invoice totals before paying.`,
+        supplierId: r.po.supplierId,
+        restockId,
+      });
+    }
+
+    out.status = status;
+    out.varianceAmount = variance;
+  });
+
+  if (!out.found) return { ok: false, error: "Purchase order not found." };
+  refresh();
+  return { ok: true, status: out.status, varianceAmount: out.varianceAmount };
+}
+
+/**
+ * Send a 1-click benchmark-backed counter-offer to a supplier via their preferred channel (Email / WhatsApp / Phone).
+ */
+export async function sendCounterOffer(
+  restockId: string,
+  supplierId: string,
+  input: { targetPrice?: number; message: string },
+): Promise<TellResult & { simulated?: boolean }> {
+  const message = input.message.trim();
+  if (!message) return { ok: false, error: "Counter-offer message cannot be empty." };
+
+  const state = await readState();
+  const r = restockById(state, restockId);
+  const sup = supplierById(state, supplierId);
+  if (!r || !sup) return { ok: false, error: "Purchase or supplier not found." };
+
+  const channel = r.quotes.find((q) => q.supplierId === supplierId)?.channel ?? sup.preferredChannel;
+  const itemName = r.request?.need ?? itemById(state, r.itemId)?.name ?? r.itemId;
+  let sent;
+  try {
+    sent = await sendFromZeke(sup, channel, message, state.company, {
+      kind: "reply",
+      about: `${itemName} × ${r.quantity}`,
+      reference: restockId,
+    });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Could not send counter-offer." };
+  }
+
+  await updateState((s) => {
+    const target = restockById(s, restockId);
+    if (!target) return;
+    const at = nowIso();
+    target.emailReplies.push({
+      id: newId("neg"),
+      supplierId,
+      channel,
+      to: sent.to,
+      text: message,
+      sentAt: at,
+      simulated: sent.simulated,
+      providerMessageId: sent.providerMessageId,
+    });
+    const priceNote = input.targetPrice ? ` (target ${s.company.currency} ${input.targetPrice.toFixed(2)}/unit)` : "";
+    target.timeline.push({
+      at,
+      text: `Sent counter-offer to ${sup.name}${priceNote} via ${channel}${sent.simulated ? " · simulated" : ""}`,
+    });
+    appendAudit(s, {
+      actor: "buyer",
+      action: "Sent counter-offer",
+      detail: `Counter-offer to ${sup.name}${priceNote}: ${message.slice(0, 140)}`,
+      restockId,
+      supplierId,
+    });
+  });
+
+  refresh();
+  await tellZeke(
+    restockId,
+    `[App] The buyer sent a counter-offer to ${sup.name}${input.targetPrice ? ` targeting ${state.company.currency} ${input.targetPrice.toFixed(2)}/unit` : ""}. Watch for their revised quote and update the comparison when they reply.`,
+  );
+  return { ok: true, simulated: sent.simulated };
 }
