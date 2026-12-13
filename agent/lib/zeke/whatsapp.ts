@@ -170,12 +170,19 @@ async function graphGet(path: string, authHeader: string) {
   }
 }
 
+function validMetaId(value?: string) {
+  const trimmed = value?.trim();
+  return trimmed && /^\d{5,30}$/.test(trimmed) ? trimmed : undefined;
+}
+
 /** Read-only, secret-free Graph API diagnostics for troubleshooting WhatsApp Cloud API errors. */
-export async function diagnoseWhatsapp() {
+export async function diagnoseWhatsapp(opts?: { wabaId?: string; bizId?: string }) {
   const rawToken = process.env.WHATSAPP_ACCESS_TOKEN ?? "";
   const token = waToken() ?? "";
   const phoneId = waPhoneId() ?? "";
   const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() ?? "";
+  const hintBizId = validMetaId(opts?.bizId) ?? validMetaId(process.env.WHATSAPP_BUSINESS_ID);
+  const hintWabaId = validMetaId(opts?.wabaId) ?? validMetaId(process.env.WHATSAPP_WABA_ID);
 
   const tokenShape = {
     present: Boolean(token),
@@ -194,6 +201,8 @@ export async function diagnoseWhatsapp() {
     quoteTemplate: waQuoteTemplate() ?? null,
     templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "en",
     hasAppSecret: Boolean(appSecret),
+    hintBizId: hintBizId ?? null,
+    hintWabaId: hintWabaId ?? null,
   };
 
   if (!token) {
@@ -267,10 +276,13 @@ export async function diagnoseWhatsapp() {
   }
 
   const wabaBusiness = new Map<string, string>();
-  const businessIds = (businesses.ok && Array.isArray(businesses.body?.data) ? businesses.body.data : [])
-    .map((b) => (b && typeof b === "object" ? (b as { id?: unknown }).id : undefined))
-    .filter((id): id is string => typeof id === "string" && id.length > 0)
-    .slice(0, 5);
+  const businessIdSet = new Set<string>(
+    (businesses.ok && Array.isArray(businesses.body?.data) ? businesses.body.data : [])
+      .map((b) => (b && typeof b === "object" ? (b as { id?: unknown }).id : undefined))
+      .filter((id): id is string => typeof id === "string" && id.length > 0),
+  );
+  if (hintBizId) businessIdSet.add(hintBizId);
+  const businessIds = [...businessIdSet].slice(0, 5);
 
   const businessDetails = await Promise.all(
     businessIds.map(async (bizId) => {
@@ -292,6 +304,11 @@ export async function diagnoseWhatsapp() {
       return { bizId, systemUsers, ownedWabas, clientWabas };
     }),
   );
+
+  if (hintWabaId) {
+    wabaIdSet.add(hintWabaId);
+    if (hintBizId && !wabaBusiness.has(hintWabaId)) wabaBusiness.set(hintWabaId, hintBizId);
+  }
 
   const wabaIds = [...wabaIdSet].slice(0, 5);
   const wabas = await Promise.all(
@@ -348,6 +365,10 @@ async function tryAssignSystemUserToWaba(): Promise<boolean> {
     .slice(0, 5);
 
   const candidates: { bizId: string; wabaId: string }[] = [];
+  const hintBizId = validMetaId(process.env.WHATSAPP_BUSINESS_ID);
+  const hintWabaId = validMetaId(process.env.WHATSAPP_WABA_ID);
+  if (hintBizId && hintWabaId) candidates.push({ bizId: hintBizId, wabaId: hintWabaId });
+
   await Promise.all(
     businessIds.map(async (bizId) => {
       const [owned, client] = await Promise.all([

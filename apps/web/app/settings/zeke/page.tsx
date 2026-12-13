@@ -8,9 +8,10 @@ import { getState } from "@/lib/zeke/server";
 export const dynamic = "force-dynamic";
 
 /** Zeke's own page in Settings: who suppliers are talking to, on which address and number. */
-export default async function ZekeSettingsPage({ searchParams }: { searchParams: Promise<{ check?: string }> }) {
-  if ((await searchParams).check === "whatsapp") {
-    const diag = await diagnoseWhatsapp();
+export default async function ZekeSettingsPage({ searchParams }: { searchParams: Promise<{ check?: string; waba?: string; biz?: string }> }) {
+  const params = await searchParams;
+  if (params.check === "whatsapp") {
+    const diag = await diagnoseWhatsapp({ wabaId: params.waba, bizId: params.biz });
     console.info("[zeke:whatsapp:diag]", JSON.stringify(diag));
   }
   const { company } = await getState();
