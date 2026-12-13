@@ -77,6 +77,18 @@ export function failureText(q: Pick<RfqRecord, "channel" | "error">): string {
   if (/\b401\b|unauthori[sz]ed|access token|session has expired|invalid oauth/i.test(error)) {
     return `${channel} refused Zeke's login: its access token has expired or was revoked. Reconnect it, then retry.`;
   }
+  if (/\[code 100(?:\/|\])[\s\S]*authorization error/i.test(error)) {
+    return "WhatsApp rejected the send (code 100: Authorization Error). Your Meta System User isn't assigned to the WhatsApp Business Account yet — assign it with Full control in Meta Business Settings, update the token, and retry.";
+  }
+  if (/\[code 13200[01](?:\/|\])/i.test(error)) {
+    return "WhatsApp couldn't match an approved template for this send. Approve the template in WhatsApp Manager, or have the supplier message Zeke on WhatsApp first to open the 24-hour window, then retry.";
+  }
+  if (/\[code 131030(?:\/|\])/i.test(error)) {
+    return "This phone number isn't on Meta's test recipient list yet. Add and verify it under WhatsApp → API Setup in Meta Developers, then retry.";
+  }
+  if (/\[code 131047(?:\/|\])/i.test(error)) {
+    return "WhatsApp's 24-hour reply window closed. Have the supplier message Zeke on WhatsApp to reopen it, or send by email.";
+  }
   if (/24 hours|template/i.test(error)) return `${channel} only allows a template message here, because the supplier hasn't messaged Zeke in the last 24 hours. Send by email, or retry once they've messaged.`;
   if (/no record/i.test(error)) return `There's no record of this ${q.channel === "whatsapp" ? "WhatsApp" : q.channel === "phone" ? "phone" : "email"} request going out, so it most likely failed. Retry to send it.`;
   if (/placeholder/i.test(error)) return "The message still has template text like [YOUR ADDRESS]. Fill in Settings, then retry.";

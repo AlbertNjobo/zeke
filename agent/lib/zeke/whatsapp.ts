@@ -96,8 +96,8 @@ export function freeFormBody(to: string, message: string, ctx?: WhatsappContext)
  * Outside the window: WHATSAPP_QUOTE_TEMPLATE (the structured one, with header and buttons) for quote
  * requests when it is set, else the plain WHATSAPP_RFQ_TEMPLATE.
  */
-export function templateBody(to: string, message: string, ctx?: WhatsappContext) {
-  const language = { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "en" };
+export function templateBody(to: string, message: string, ctx?: WhatsappContext, languageOverride?: string) {
+  const language = { code: languageOverride ?? (process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "en") };
   const c = ctx?.content;
   const quoteTemplate = waQuoteTemplate();
   if (quoteTemplate && c?.kind === "quote-request") {
@@ -347,6 +347,10 @@ export async function diagnoseWhatsapp(opts?: { wabaId?: string; bizId?: string 
 }
 
 async function tryAssignSystemUserToWaba(): Promise<boolean> {
+  const hintBizId = validMetaId(process.env.WHATSAPP_BUSINESS_ID);
+  const hintWabaId = validMetaId(process.env.WHATSAPP_WABA_ID);
+  if (!hintBizId || !hintWabaId) return false;
+
   const token = waToken();
   const phoneId = waPhoneId();
   if (!token) return false;
@@ -364,10 +368,7 @@ async function tryAssignSystemUserToWaba(): Promise<boolean> {
     .filter((id): id is string => typeof id === "string" && id.length > 0)
     .slice(0, 5);
 
-  const candidates: { bizId: string; wabaId: string }[] = [];
-  const hintBizId = validMetaId(process.env.WHATSAPP_BUSINESS_ID);
-  const hintWabaId = validMetaId(process.env.WHATSAPP_WABA_ID);
-  if (hintBizId && hintWabaId) candidates.push({ bizId: hintBizId, wabaId: hintWabaId });
+  const candidates: { bizId: string; wabaId: string }[] = [{ bizId: hintBizId, wabaId: hintWabaId }];
 
   await Promise.all(
     businessIds.map(async (bizId) => {
@@ -496,7 +497,20 @@ export async function sendWhatsapp(
   };
 
   try {
-    const providerMessageId = await graph(`${waPhoneId()}/messages`, body, meta);
+    let providerMessageId: string | undefined;
+    try {
+      providerMessageId = await graph(`${waPhoneId()}/messages`, body, meta);
+    } catch (firstError) {
+      const msg = firstError instanceof Error ? firstError.message : "";
+      const triedLang = meta.templateLanguage;
+      if (!open && /\[code 132001(?:\/|\])/.test(msg) && (triedLang === "en" || triedLang === "en_US")) {
+        const altLang = triedLang === "en" ? "en_US" : "en";
+        const altBody = templateBody(to, message, ctx, altLang);
+        providerMessageId = await graph(`${waPhoneId()}/messages`, altBody, { ...meta, templateLanguage: altLang });
+      } else {
+        throw firstError;
+      }
+    }
     await updateState((state) => {
       if (state.whatsappSent?.[digest]) state.whatsappSent[digest].providerMessageId = providerMessageId;
     });
