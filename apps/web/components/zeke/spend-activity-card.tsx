@@ -3,8 +3,9 @@
 import { RiArrowDownSLine, RiArrowRightLine, RiBarChartBoxLine } from "@remixicon/react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
-import { AnimatedCollapse, INSTANT, SOFT_SPRING } from "@/components/zeke/motion-primitives";
+import { useRef, useState } from "react";
+import { ZekeWave } from "@/components/zeke/libraries-fx";
+import { INSTANT, SOFT_SPRING } from "@/components/zeke/motion-primitives";
 import { formatMoney } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -39,8 +40,8 @@ function heatTone(count: number) {
 }
 
 /**
- * Compact Spend & Activity bar on Overview that smoothly expands into a per-supplier spend breakdown
- * alongside a 14-day procurement activity heatmap strip.
+ * Compact Spend & Activity bar on Overview that morphs via a colourful distortion wave from the
+ * Breakdown button into a per-supplier spend breakdown card.
  */
 export function SpendActivityCard({
   currency,
@@ -54,15 +55,13 @@ export function SpendActivityCard({
 }: SpendActivityCardProps) {
   const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const maxSupplierSpend = Math.max(...suppliers.map((s) => s.spent), spent, 1);
   const totalUpdates = days.reduce((sum, d) => sum + d.count, 0);
 
-  return (
-    <section
-      aria-label="Spend and procurement activity"
-      className="-mt-4 overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card"
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3">
+  const summaryView = (
+    <div className="flex h-full min-h-34 flex-col justify-between gap-3 bg-background-primary-default px-4 pt-3.5 pb-14">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <Link
             href="/insights"
@@ -137,93 +136,123 @@ export function SpendActivityCard({
               ))}
             </div>
           ) : null}
-
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((e) => !e)}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border-button-default bg-background-secondary-default px-2.5 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-          >
-            Breakdown
-            <RiArrowDownSLine
-              className={cx("size-3.5 text-foreground-icon-secondary transition-transform duration-200", expanded && "rotate-180")}
-              aria-hidden
-            />
-          </button>
         </div>
       </div>
 
-      <AnimatedCollapse open={expanded}>
-        <div className="flex flex-col gap-3 border-t border-separator-border bg-background-secondary-default/40 px-4 py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-secondary">
-            <span>
-              Top suppliers by PO spend ({currency}) · Per-order cap{" "}
-              <b className="font-medium text-text-primary tabular-nums">
-                {currency} {formatMoney(orderLimit)}
-              </b>
-            </span>
-            <span className="tabular-nums text-text-tertiary">
-              {totalUpdates} update{totalUpdates === 1 ? "" : "s"} in last {days.length} days
-            </span>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-tertiary">
+        <span>
+          Per-order cap <b className="font-medium text-text-secondary tabular-nums">{currency} {formatMoney(orderLimit)}</b>
+        </span>
+        <span className="tabular-nums">
+          {totalUpdates} update{totalUpdates === 1 ? "" : "s"} in last {days.length} days
+        </span>
+      </div>
+    </div>
+  );
 
-          {suppliers.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {suppliers.map((s) => {
-                const pct = Math.max(4, Math.min(100, (s.spent / maxSupplierSpend) * 100));
-                return (
-                  <li key={s.id} className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between gap-2 text-body-2-medium">
-                      <Link
-                        href={`/suppliers/${s.id}`}
-                        className="truncate text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-                      >
-                        {s.name}
-                      </Link>
-                      <span className="shrink-0 text-caption-1-regular text-text-secondary tabular-nums">
-                        {s.orderCount} order{s.orderCount === 1 ? "" : "s"} ·{" "}
-                        <b className="font-semibold text-text-primary">
-                          {currency} {formatMoney(s.spent)}
-                        </b>
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-chart-track">
-                      <motion.div
-                        initial={reduced ? false : { width: 0 }}
-                        animate={{ width: `${pct}%` }}
-                        transition={reduced ? INSTANT : SOFT_SPRING}
-                        className="h-full rounded-full bg-chart-1"
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="rounded-lg border border-dashed border-separator-border bg-background-primary-default px-3 py-2.5 text-body-2-regular text-text-secondary">
-              No purchase orders sent yet — spend will appear here once you approve a PO.
-            </p>
-          )}
+  const breakdownView = (
+    <div className="flex h-full min-h-34 flex-col gap-3 bg-background-primary-default px-4 pt-3.5 pb-14">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-secondary">
+        <span>
+          Top suppliers by PO spend ({currency}) · Per-order cap{" "}
+          <b className="font-medium text-text-primary tabular-nums">
+            {currency} {formatMoney(orderLimit)}
+          </b>
+        </span>
+        <span className="tabular-nums text-text-tertiary">
+          {totalUpdates} update{totalUpdates === 1 ? "" : "s"} in last {days.length} days
+        </span>
+      </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-separator-border pt-2.5 text-caption-1-medium">
-            <Link
-              href="/insights"
-              className="inline-flex items-center gap-1.5 text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-            >
-              <RiBarChartBoxLine className="size-3.5" aria-hidden />
-              Open Spend Insights
-              <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
-            </Link>
-            <Link
-              href="/conversations"
-              className="inline-flex items-center gap-1 text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-            >
-              All purchases
-              <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
-            </Link>
-          </div>
-        </div>
-      </AnimatedCollapse>
+      {suppliers.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {suppliers.map((s) => {
+            const pct = Math.max(4, Math.min(100, (s.spent / maxSupplierSpend) * 100));
+            return (
+              <li key={s.id} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2 text-body-2-medium">
+                  <Link
+                    href={`/suppliers/${s.id}`}
+                    className="truncate text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                  >
+                    {s.name}
+                  </Link>
+                  <span className="shrink-0 text-caption-1-regular text-text-secondary tabular-nums">
+                    {s.orderCount} order{s.orderCount === 1 ? "" : "s"} ·{" "}
+                    <b className="font-semibold text-text-primary">
+                      {currency} {formatMoney(s.spent)}
+                    </b>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-chart-track">
+                  <motion.div
+                    initial={reduced ? false : { width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={reduced ? INSTANT : SOFT_SPRING}
+                    className="h-full rounded-full bg-chart-1"
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="rounded-lg border border-dashed border-separator-border bg-background-secondary-default/40 px-3 py-2.5 text-body-2-regular text-text-secondary">
+          No purchase orders sent yet — spend will appear here once you approve a PO.
+        </p>
+      )}
+    </div>
+  );
+
+  const footerOverlay = (
+    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 border-t border-separator-border bg-background-primary-default/95 px-4 py-2 text-caption-1-medium backdrop-blur-xs">
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          href="/insights"
+          className="inline-flex items-center gap-1.5 text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <RiBarChartBoxLine className="size-3.5" aria-hidden />
+          Open Spend Insights
+          <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
+        </Link>
+        <Link
+          href="/conversations"
+          className="inline-flex items-center gap-1 text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          All purchases
+          <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
+        </Link>
+      </div>
+
+      <button
+        ref={toggleRef}
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((e) => !e)}
+        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border-button-default bg-background-secondary-default px-2.5 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      >
+        {expanded ? "Back to summary" : "Breakdown"}
+        <RiArrowDownSLine
+          className={cx("size-3.5 text-foreground-icon-secondary transition-transform duration-200", expanded && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+    </div>
+  );
+
+  return (
+    <section aria-label="Spend and procurement activity" className="-mt-4">
+      <ZekeWave
+        revealed={expanded}
+        source={toggleRef}
+        type="vertical"
+        palette="colorful"
+        revealedContent={breakdownView}
+        overlay={footerOverlay}
+        className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card"
+      >
+        {summaryView}
+      </ZekeWave>
     </section>
   );
 }

@@ -28,6 +28,7 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
 import { ZekeFace } from "@/components/zeke/zeke-face";
+import { ZekeWave, type DistortionWaveHandle } from "@/components/zeke/libraries-fx";
 import { EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import type { OwnedStep, PurchaseView } from "@/lib/zeke/purchase-view";
@@ -155,8 +156,15 @@ export function LivePurchaseCard({
   const panel = useOptionalZekePanel();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
+  const waveRef = useRef<DistortionWaveHandle>(null);
+  const [waveSource, setWaveSource] = useState<HTMLElement | null>(null);
   const mounted = useRef(true);
   useEffect(() => () => void (mounted.current = false), []);
+
+  function triggerWaveFrom(target: HTMLElement | null) {
+    if (target) setWaveSource(target);
+    waveRef.current?.play({ source: target ?? undefined });
+  }
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string, onSuccess?: () => void) {
     setNotice(undefined);
@@ -187,14 +195,21 @@ export function LivePurchaseCard({
   const d = view.decision;
   const stageKey = `${view.status}:${d?.kind ?? (view.rfqs.length ? "rfqs" : "idle")}`;
   return (
-    <section
-      aria-label={`${view.title}: ${view.headline}`}
+    <ZekeWave
+      ref={waveRef}
+      source={waveSource ?? undefined}
+      type="vertical"
+      palette="colorful"
       className={cx(
-        "flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card transition-shadow",
+        "overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card transition-shadow",
         justUpdated && "border-accent-300 ring-1 ring-accent-200",
         className,
       )}
     >
+      <section
+        aria-label={`${view.title}: ${view.headline}`}
+        className="flex flex-col bg-background-primary-default"
+      >
       <header className="flex items-center gap-2 border-b border-separator-border bg-background-secondary-default px-3.5 py-2">
         <ZekeFace state={view.terminal ? "done" : d ? "waiting" : "working"} size={18} decorative />
         <span className="text-caption-1-semibold text-text-secondary">Zeke</span>
@@ -263,7 +278,8 @@ export function LivePurchaseCard({
               <Button
                 size="small"
                 disabled={pending}
-                onClick={() =>
+                onClick={(e) => {
+                  triggerWaveFrom(e.currentTarget);
                   run(
                     () => approveRestock(view.id),
                     d.origin === "request" ? "Confirmed. Shortlist below." : "Approved. Zeke is asking suppliers.",
@@ -275,8 +291,8 @@ export function LivePurchaseCard({
                         router.push(href);
                       }
                     },
-                  )
-                }
+                  );
+                }}
               >
                 {d.origin === "request" ? "Confirm request" : "Ask for quotes"}
               </Button>
@@ -317,7 +333,14 @@ export function LivePurchaseCard({
             </p>
             <PoBlockers blockers={d.blockers} />
             <div className="flex flex-wrap gap-2">
-              <Button size="small" disabled={pending || d.blockers.length > 0} onClick={() => run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}>
+              <Button
+                size="small"
+                disabled={pending || d.blockers.length > 0}
+                onClick={(e) => {
+                  triggerWaveFrom(e.currentTarget);
+                  run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`);
+                }}
+              >
                 Approve and send
               </Button>
               {!d.held ? (
@@ -393,7 +416,15 @@ export function LivePurchaseCard({
             </ul>
             {view.canCompareNow ? (
               <div>
-                <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => compareNow(view.id), "Compared. The PO is drafted.")}>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={(e) => {
+                    triggerWaveFrom(e.currentTarget);
+                    run(() => compareNow(view.id), "Compared. The PO is drafted.");
+                  }}
+                >
                   Go with the {view.quotesIn} quote{view.quotesIn === 1 ? "" : "s"} in
                 </Button>
               </div>
@@ -423,7 +454,14 @@ export function LivePurchaseCard({
         {view.poAwaitingSend ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-accent-300 px-3 py-2">
             <span className="flex-1 text-body-2-regular text-text-primary">{view.poAwaitingSend} is approved but not sent yet.</span>
-            <Button size="small" disabled={pending} onClick={() => run(() => sendApprovedPo(view.id), `${view.poAwaitingSend} sent.`)}>
+            <Button
+              size="small"
+              disabled={pending}
+              onClick={(e) => {
+                triggerWaveFrom(e.currentTarget);
+                run(() => sendApprovedPo(view.id), `${view.poAwaitingSend} sent.`);
+              }}
+            >
               Send now
             </Button>
           </div>
@@ -458,7 +496,8 @@ export function LivePurchaseCard({
           ))}
         </span>
       </footer>
-    </section>
+      </section>
+    </ZekeWave>
   );
 }
 

@@ -19,8 +19,9 @@ import { Button } from "@/components/base/buttons/button";
 import { SearchField } from "@/components/base/search-field/search-field";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon } from "@/components/zeke/channel";
-import { ZekeFace } from "@/components/zeke/zeke-face";
+import { ZekeMetalButton } from "@/components/zeke/libraries-fx";
 import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
+import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { shortTime, type ZekeIdentity } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -146,7 +147,9 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
       setSessionId(id);
       setFirstPrompt(undefined);
       setShowHistory(false);
-      setOpen(true);
+      // Keep the side panel closed when handing off to a dedicated purchase record so the screen
+      // stays uncluttered; clicking "Ask Zeke" reopens this saved chat session anytime.
+      setOpen(false);
       if (resumeId !== id) {
         setResumeId(id);
         setChatKey((k) => k + 1);
@@ -317,23 +320,25 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
   if (!ctx) return null;
   const { open, toggle } = ctx;
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={open}
-      aria-keyshortcuts="Meta+J Control+J"
-      className={cx(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-        open
-          ? "border-accent-300 bg-background-secondary-default text-text-primary"
-          : "border-border-button-default bg-background-primary-default text-text-primary hover:bg-background-secondary-hover",
-        className,
-      )}
-    >
-      <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
-      {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
-      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
-    </button>
+    <ZekeMetalButton preset="chromatic" strength={0.6} className="rounded-md">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={open}
+        aria-keyshortcuts="Meta+J Control+J"
+        className={cx(
+          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+          open
+            ? "border-accent-300 bg-background-secondary-default text-text-primary"
+            : "border-border-button-default bg-background-primary-default text-text-primary hover:bg-background-secondary-hover",
+          className,
+        )}
+      >
+        <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
+        {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
+        {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
+      </button>
+    </ZekeMetalButton>
   );
 }
 

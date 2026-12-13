@@ -12,7 +12,7 @@ import {
 } from "eve/events";
 import { useEveAgent } from "eve/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiBrainLine, RiStopFill } from "@remixicon/react";
+import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiStopFill } from "@remixicon/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -32,6 +32,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/base/buttons/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
@@ -458,13 +459,21 @@ function ChatHeader({ canStartNewChat, backHref, backLabel }: { readonly canStar
 }
 
 function PendingActivity({ activity }: { readonly activity: Activity }) {
+  const orbState =
+    activity.kind === "calling"
+      ? orbStateForTool(activity.names[0])
+      : activity.kind === "waiting-on-tasks"
+        ? "connecting"
+        : activity.kind === "compacting"
+          ? "weaving"
+          : "working";
   return (
     <Message aria-live="polite" from="assistant">
       <MessageContent>
         <Trace>
           <TraceLine status="running">
             <TraceIcon>
-              <RiBrainLine />
+              <ZekeThinkingOrb size={20} state={orbState} />
             </TraceIcon>
             <TraceTitle>{activityLabel(activity)}</TraceTitle>
           </TraceLine>

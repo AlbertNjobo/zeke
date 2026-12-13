@@ -14,6 +14,7 @@ import { useId, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
+import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { AnimatedCollapse, INSTANT, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
@@ -43,7 +44,11 @@ export function DueBanner({ view, href }: { view: PurchaseView; href?: string })
           tone === "neutral" && "bg-background-secondary-default text-foreground-icon-secondary",
         )}
       >
-        <Icon className={cx("size-4", tone === "working" && "animate-spin motion-reduce:animate-none")} aria-hidden />
+        {tone === "working" ? (
+          <ZekeThinkingOrb size={20} state={view.quotesExpected > 0 ? "connecting" : "searching"} />
+        ) : (
+          <Icon className="size-4" aria-hidden />
+        )}
       </span>
       <span className="min-w-0 flex-1 text-body-2-regular text-text-secondary">
         <b className={cx("font-semibold", tone === "attention" ? "text-accent-700" : tone === "error" ? "text-text-error-primary" : "text-text-primary")}>{lead}</b>{" "}
@@ -91,8 +96,10 @@ export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; fin
   const reduced = useReducedMotion();
   const workId = useId();
   const current = view.steps.find((s) => s.state === "active" || s.state === "needs-you" || s.state === "blocked");
+  const isWorking = view.steps.some((s) => s.state === "active");
   return (
-    <section aria-label="What Zeke is doing" className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
+    <ZekeBorderBeam size="sm" colorVariant="sunset" strength={0.55} active={isWorking} borderRadius={12}>
+      <section aria-label="What Zeke is doing" className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
       <header className="flex items-center gap-2 border-b border-separator-border px-4 py-3">
         <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
         <h2 className="text-body-semibold text-text-primary">Zeke at work</h2>
@@ -140,7 +147,8 @@ export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; fin
         </dl>
       ) : null}
       {footer ? <div className="flex flex-wrap items-center gap-2 border-t border-separator-border px-4 py-3">{footer}</div> : null}
-    </section>
+      </section>
+    </ZekeBorderBeam>
   );
 }
 
@@ -154,7 +162,7 @@ function StepDot({ state }: { state: PurchaseView["steps"][number]["state"] }) {
   if (state === "active")
     return (
       <span className="z-10 flex size-5.5 shrink-0 items-center justify-center rounded-full border border-accent-300 bg-accent-50 text-accent-700">
-        <RiLoader4Line className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+        <ZekeThinkingOrb size={20} state="searching" />
       </span>
     );
   if (state === "needs-you")

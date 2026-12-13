@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { InputBase, TextField } from "@/components/base/input/input";
+import { ZekeBorderBeam, ZekeMetalCircle } from "@/components/zeke/libraries-fx";
 import { cx } from "@/utils/cx";
 
 interface ComposerProps {
@@ -22,6 +23,7 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
+  const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -64,72 +66,87 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <form
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!dragging) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-        className={cx(
-          "flex flex-col gap-2 rounded-lg border bg-background-primary-default p-1.5 ps-4 shadow-xs transition-colors focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring",
-          dragging ? "border-accent-400 bg-accent-50/40" : "border-border-button-default",
-          className,
-        )}
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
+      <ZekeBorderBeam
+        size="sm"
+        colorVariant="colorful"
+        strength={0.65}
+        active={focused || Boolean(value.trim()) || dragging || Boolean(uploadingName)}
+        borderRadius={10}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv"
-          className="sr-only"
-          aria-label="Upload quote, invoice, or photo"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void processFile(file);
+        <form
+          onFocus={() => setFocused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
           }}
-        />
-        <TextField aria-label="Message Zeke" value={value} onChange={setValue} className="flex-1">
-          <InputBase
-            id={id}
-            placeholder={
-              uploadingName
-                ? `Reading ${uploadingName}…`
-                : dragging
-                  ? "Drop quote, invoice, or photo to start request…"
-                  : placeholder
-            }
-            fieldClassName="border-0 bg-transparent shadow-none px-0 focus-within:ring-0"
-            className="text-body-regular"
-            trailingAddon={
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  iconOnly
-                  leadingIcon={uploadingName ? RiLoader4Line : RiAttachment2}
-                  aria-label="Attach quote, invoice, or photo"
-                  title="Drop or attach quote PDF, invoice, or photo"
-                  disabled={Boolean(uploadingName)}
-                  onClick={() => fileInputRef.current?.click()}
-                />
-                <Button
-                  type="submit"
-                  iconOnly
-                  leadingIcon={RiArrowUpLine}
-                  aria-label="Send to Zeke"
-                  disabled={Boolean(uploadingName)}
-                />
-              </div>
-            }
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!dragging) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          className={cx(
+            "flex flex-col gap-2 rounded-lg border bg-background-primary-default p-1.5 ps-4 shadow-xs transition-colors focus-within:border-accent-300 focus-within:ring-2 focus-within:ring-border-focus-ring",
+            dragging ? "border-accent-400 bg-accent-50/40" : "border-border-button-default",
+            className,
+          )}
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv"
+            className="sr-only"
+            aria-label="Upload quote, invoice, or photo"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void processFile(file);
+            }}
           />
-        </TextField>
-        {hint ? <p className="px-0 pb-1 text-caption-1-regular text-text-secondary">{hint}</p> : null}
-      </form>
+          <TextField aria-label="Message Zeke" value={value} onChange={setValue} className="flex-1">
+            <InputBase
+              id={id}
+              placeholder={
+                uploadingName
+                  ? `Reading ${uploadingName}…`
+                  : dragging
+                    ? "Drop quote, invoice, or photo to start request…"
+                    : placeholder
+              }
+              fieldClassName="border-0 bg-transparent shadow-none px-0 focus-within:ring-0"
+              className="text-body-regular"
+              trailingAddon={
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    iconOnly
+                    leadingIcon={uploadingName ? RiLoader4Line : RiAttachment2}
+                    aria-label="Attach quote, invoice, or photo"
+                    title="Drop or attach quote PDF, invoice, or photo"
+                    disabled={Boolean(uploadingName)}
+                    onClick={() => fileInputRef.current?.click()}
+                  />
+                  <ZekeMetalCircle preset="chromatic" strength={0.85}>
+                    <Button
+                      type="submit"
+                      iconOnly
+                      leadingIcon={RiArrowUpLine}
+                      aria-label="Send to Zeke"
+                      disabled={Boolean(uploadingName)}
+                      className="rounded-full"
+                    />
+                  </ZekeMetalCircle>
+                </div>
+              }
+            />
+          </TextField>
+          {hint ? <p className="px-0 pb-1 text-caption-1-regular text-text-secondary">{hint}</p> : null}
+        </form>
+      </ZekeBorderBeam>
       {uploadError ? (
         <p role="alert" className="px-1 text-caption-1-regular text-text-error-primary">
           {uploadError}

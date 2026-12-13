@@ -79,13 +79,10 @@ export function InlineRequestForm({
 
     setFieldErrors({});
     setSending(true);
-    const lines = [
-      `Item: ${need.trim()}`,
-      `Quantity: ${qty} ${unit.trim()}`,
-      `Specification: ${spec.trim()}`,
-      `Deliver to: ${deliveryCity.trim()}`,
-      `Deliver by: ${deliverBy!.toString()}`,
-    ];
+    const lines = [`Item: ${need.trim()}`, `Quantity: ${qty} ${unit.trim()}`];
+    if (spec.trim()) lines.push(`Specification: ${spec.trim()}`);
+    if (deliveryCity.trim()) lines.push(`Deliver to: ${deliveryCity.trim()}`);
+    lines.push(`Deliver by: ${deliverBy!.toString()}`);
     if (Number(budget) > 0) lines.push(`Budget: AED ${Number(budget)}`);
     lines.push(includeNew ? "Include new suppliers: yes" : "Include new suppliers: known suppliers only");
 

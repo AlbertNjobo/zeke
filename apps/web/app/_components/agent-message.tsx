@@ -56,6 +56,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
+import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { LivePurchaseCard, PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
 import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
@@ -362,6 +363,13 @@ function Steps({
       : [],
   );
 
+  // Hide finished internal tool traces ("Structure the purchase request >") once Zeke is done.
+  if (!working && !waiting && !endedInFailure && approvals.length === 0) {
+    return null;
+  }
+
+  const activeStep = steps.find((step, i) => states[i] === "working");
+
   return (
     <>
       {steps.length === 1 ? (
@@ -370,9 +378,17 @@ function Steps({
         <TraceCollapsible onOpenChange={setOpen} open={open ?? waiting}>
           <TraceCollapsibleTrigger>
             <TraceLine status={working ? "running" : endedInFailure ? "error" : undefined}>
+              {working ? (
+                <TraceIcon>
+                  <ZekeThinkingOrb
+                    size={20}
+                    state={orbStateForTool(activeStep?.type === "tool" ? activeStep.name : undefined)}
+                  />
+                </TraceIcon>
+              ) : null}
               <TraceTitle>
                 {working
-                  ? workingLine(steps.find((step, i) => states[i] === "working"))
+                  ? workingLine(activeStep)
                   : waiting
                     ? "Waiting for you"
                     : `Worked${duration(steps, view) ?? ""}`}
@@ -483,7 +499,7 @@ function ToolLine({
   const line = (
     <TraceLine status={status}>
       <TraceIcon>
-        <Icon />
+        {status === "running" ? <ZekeThinkingOrb size={20} state={orbStateForTool(part.name)} /> : <Icon />}
       </TraceIcon>
       <TraceTitle>{status === "running" && WORKING_LINES[part.name] ? WORKING_LINES[part.name] : part.label}</TraceTitle>
       {(answered ?? note) ? <TraceDescription>{answered ?? note}</TraceDescription> : null}

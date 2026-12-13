@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { library } from "@/lib/openui";
 
 interface InsightTurn {
@@ -239,32 +240,41 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
           {turns.map((turn) => {
             const isStreaming = streamingId === turn.id;
             return (
-              <article
+              <ZekeBorderBeam
                 key={turn.id}
-                className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card"
+                size="md"
+                colorVariant="colorful"
+                strength={0.65}
+                active={isStreaming}
+                borderRadius={12}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-separator-border pb-2.5">
-                  <h2 className="text-body-medium text-text-primary">{turn.prompt}</h2>
-                  {isStreaming ? (
-                    <span className="text-caption-1-medium text-accent-700">Streaming live UI…</span>
-                  ) : null}
-                </div>
+                <article className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card">
+                  <div className="flex items-center justify-between gap-2 border-b border-separator-border pb-2.5">
+                    <h2 className="text-body-medium text-text-primary">{turn.prompt}</h2>
+                    {isStreaming ? (
+                      <span className="inline-flex items-center gap-2 text-caption-1-medium text-accent-700">
+                        <ZekeThinkingOrb size={20} state="composing" />
+                        Streaming live UI…
+                      </span>
+                    ) : null}
+                  </div>
 
-                {turn.error ? (
-                  <p role="alert" className="text-body-2-regular text-text-error-primary">
-                    {turn.error}
-                  </p>
-                ) : (
-                  <ThemeProvider mode={mode}>
-                    <Renderer
-                      response={turn.response}
-                      library={library}
-                      isStreaming={isStreaming}
-                      onAction={handleAction}
-                    />
-                  </ThemeProvider>
-                )}
-              </article>
+                  {turn.error ? (
+                    <p role="alert" className="text-body-2-regular text-text-error-primary">
+                      {turn.error}
+                    </p>
+                  ) : (
+                    <ThemeProvider mode={mode}>
+                      <Renderer
+                        response={turn.response}
+                        library={library}
+                        isStreaming={isStreaming}
+                        onAction={handleAction}
+                      />
+                    </ThemeProvider>
+                  )}
+                </article>
+              </ZekeBorderBeam>
             );
           })}
         </div>
