@@ -12,8 +12,13 @@ import type { EmailContent } from "./emails/render";
 
 const GRAPH = "https://graph.facebook.com/v23.0";
 
+const waToken = () => process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+const waPhoneId = () => process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+const waRfqTemplate = () => process.env.WHATSAPP_RFQ_TEMPLATE?.trim();
+const waQuoteTemplate = () => process.env.WHATSAPP_QUOTE_TEMPLATE?.trim();
+
 export function whatsappConfigured() {
-  return process.env.ZEKE_WHATSAPP_ENABLED === "1" && Boolean(process.env.WHATSAPP_ACCESS_TOKEN) && Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID);
+  return process.env.ZEKE_WHATSAPP_ENABLED?.trim() === "1" && Boolean(waToken()) && Boolean(waPhoneId());
 }
 
 /** Digits only, as the Cloud API wants them: "+971 50 123 4567" → "971501234567". */
@@ -92,9 +97,9 @@ export function freeFormBody(to: string, message: string, ctx?: WhatsappContext)
  * requests when it is set, else the plain WHATSAPP_RFQ_TEMPLATE.
  */
 export function templateBody(to: string, message: string, ctx?: WhatsappContext) {
-  const language = { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? "en" };
+  const language = { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "en" };
   const c = ctx?.content;
-  const quoteTemplate = process.env.WHATSAPP_QUOTE_TEMPLATE;
+  const quoteTemplate = waQuoteTemplate();
   if (quoteTemplate && c?.kind === "quote-request") {
     // Approved body: "*{{1}}* would like a quote for *{{2}}*, delivered by *{{3}}* to {{4}}. …"
     const text = (v: string) => ({ type: "text", text: v.replace(/\s+/g, " ").slice(0, 200) });
@@ -119,7 +124,7 @@ export function templateBody(to: string, message: string, ctx?: WhatsappContext)
     to: waNumber(to),
     type: "template",
     template: {
-      name: process.env.WHATSAPP_RFQ_TEMPLATE,
+      name: waRfqTemplate(),
       language,
       // The approved template body: "Hello, this is Zeke for {{1}}. {{2}}"
       components: [
@@ -138,12 +143,22 @@ export function templateBody(to: string, message: string, ctx?: WhatsappContext)
 async function graph(path: string, body: unknown) {
   const response = await fetch(`${GRAPH}/${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${waToken()}`, "content-type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
-  const json = (await response.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string } };
-  if (!response.ok) throw new Error(`WhatsApp send failed (${response.status}): ${json.error?.message ?? "unknown error"}`);
+  const json = (await response.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string; code?: number; error_subcode?: number; error_user_msg?: string; error_data?: { details?: string } };
+  };
+  if (!response.ok) {
+    console.error("[zeke:whatsapp] Graph API error", { status: response.status, path, error: json.error });
+    const err = json.error;
+    const codePart = err?.code !== undefined ? ` [code ${err.code}${err.error_subcode ? `/${err.error_subcode}` : ""}]` : "";
+    const detailPart = err?.error_user_msg ?? err?.error_data?.details;
+    const detail = detailPart ? `: ${detailPart}` : "";
+    throw new Error(`WhatsApp send failed (${response.status})${codePart}: ${err?.message ?? "unknown error"}${detail}`);
+  }
   return json.messages?.[0]?.id;
 }
 
@@ -160,7 +175,7 @@ export async function sendWhatsapp(
   if (!whatsappConfigured() || !isRealNumber(to)) return { to, simulated: true };
 
   const open = windowOpen(supplier);
-  const templateName = process.env.WHATSAPP_RFQ_TEMPLATE || (ctx?.content?.kind === "quote-request" ? process.env.WHATSAPP_QUOTE_TEMPLATE : undefined);
+  const templateName = waRfqTemplate() || (ctx?.content?.kind === "quote-request" ? waQuoteTemplate() : undefined);
   if (!open && !templateName) {
     throw new Error(`${supplier.name} hasn't messaged Zeke in the last 24 hours and no approved RFQ template is set (WHATSAPP_RFQ_TEMPLATE). Use email instead.`);
   }
@@ -178,7 +193,7 @@ export async function sendWhatsapp(
   const kind: WhatsappSend["kind"] = open ? (body.type === "interactive" ? "buttons" : "text") : "template";
 
   try {
-    const providerMessageId = await graph(`${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, body);
+    const providerMessageId = await graph(`${waPhoneId()}/messages`, body);
     await updateState((state) => {
       if (state.whatsappSent?.[digest]) state.whatsappSent[digest].providerMessageId = providerMessageId;
     });
@@ -194,7 +209,7 @@ export async function sendWhatsapp(
 
 /** Download a document or image a supplier sent, through the Graph media endpoint. */
 export async function downloadWhatsappMedia(mediaId: string): Promise<{ bytes: Uint8Array; mimeType?: string } | undefined> {
-  const token = process.env.WHATSAPP_ACCESS_TOKEN;
+  const token = waToken();
   if (!token) return undefined;
   const meta = await fetch(`${GRAPH}/${encodeURIComponent(mediaId)}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
   if (!meta.ok) return undefined;
@@ -213,11 +228,13 @@ let displayNumberCache: { value?: string; at: number } | undefined;
  */
 export async function whatsappDisplayNumber(): Promise<string | undefined> {
   // Needs only the credentials, not the send switch: the number is Zeke's whether or not sending is on.
-  if (!process.env.WHATSAPP_ACCESS_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) return undefined;
+  const token = waToken();
+  const phoneId = waPhoneId();
+  if (!token || !phoneId) return undefined;
   if (displayNumberCache && Date.now() - displayNumberCache.at < 60 * 60 * 1000) return displayNumberCache.value;
   try {
-    const response = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number`, {
-      headers: { authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}` },
+    const response = await fetch(`${GRAPH}/${phoneId}?fields=display_phone_number`, {
+      headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(3_000),
     });
     const json = (await response.json().catch(() => ({}))) as { display_phone_number?: string };

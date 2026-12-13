@@ -82,7 +82,7 @@ export function failureText(q: Pick<RfqRecord, "channel" | "error">): string {
   if (/placeholder/i.test(error)) return "The message still has template text like [YOUR ADDRESS]. Fill in Settings, then retry.";
   if (/\b(429|rate)/i.test(error)) return `${channel} is limiting how fast Zeke can send. Wait a minute, then retry.`;
   if (/timeout|timed out|fetch failed|network|ECONN/i.test(error)) return `Zeke couldn't reach ${channel}. Check the connection, then retry.`;
-  return `${channel} didn't accept the message${error ? ` (${error.replace(/^.*?:\s*/, "").slice(0, 120)})` : ""}. Retry, or check the channel in Settings.`;
+  return `${channel} didn't accept the message${error ? ` (${error.replace(/^.*?:\s*/, "").slice(0, 260)})` : ""}. Retry, or check the channel in Settings.`;
 }
 
 /**
