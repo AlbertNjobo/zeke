@@ -140,7 +140,165 @@ export function templateBody(to: string, message: string, ctx?: WhatsappContext)
   };
 }
 
-async function graph(path: string, body: unknown) {
+interface WhatsappSendMeta {
+  kind: string;
+  windowOpen: boolean;
+  templateName?: string;
+  templateLanguage?: string;
+}
+
+async function graphGet(path: string, authHeader: string) {
+  try {
+    const response = await fetch(`${GRAPH}/${path}`, {
+      headers: { authorization: authHeader },
+      signal: AbortSignal.timeout(8_000),
+    });
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    return {
+      status: response.status,
+      ok: response.ok,
+      wwwAuthenticate: response.headers.get("www-authenticate") ?? undefined,
+      body,
+    };
+  } catch (error) {
+    return {
+      status: 0,
+      ok: false,
+      error: error instanceof Error ? error.name : "fetch_error",
+      body: {} as Record<string, unknown>,
+    };
+  }
+}
+
+/** Read-only, secret-free Graph API diagnostics for troubleshooting WhatsApp Cloud API errors. */
+export async function diagnoseWhatsapp() {
+  const rawToken = process.env.WHATSAPP_ACCESS_TOKEN ?? "";
+  const token = waToken() ?? "";
+  const phoneId = waPhoneId() ?? "";
+  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() ?? "";
+
+  const tokenShape = {
+    present: Boolean(token),
+    length: token.length,
+    startsWithEAA: token.startsWith("EAA"),
+    hadLeadingOrTrailingWhitespace: rawToken !== token,
+    hasInnerWhitespace: /\s/.test(token),
+    hasQuotes: /^["']|["']$/.test(token),
+    startsWithBearer: /^bearer\s/i.test(token),
+  };
+
+  const env = {
+    enabled: process.env.ZEKE_WHATSAPP_ENABLED?.trim() ?? null,
+    phoneId: phoneId || null,
+    rfqTemplate: waRfqTemplate() ?? null,
+    quoteTemplate: waQuoteTemplate() ?? null,
+    templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "en",
+    hasAppSecret: Boolean(appSecret),
+  };
+
+  if (!token) {
+    return { tokenShape, env, error: "missing_token" };
+  }
+
+  const bearer = `Bearer ${token}`;
+  const [app, me] = await Promise.all([
+    graphGet("app?fields=id,name", bearer),
+    graphGet("me?fields=id,name", bearer),
+  ]);
+
+  const appId = typeof app.body?.id === "string" ? app.body.id : undefined;
+  const appAuth = appId && appSecret ? `Bearer ${appId}|${appSecret}` : bearer;
+  const debugRes = await graphGet(`debug_token?input_token=${encodeURIComponent(token)}`, appAuth);
+
+  const rawData =
+    debugRes.body?.data && typeof debugRes.body.data === "object"
+      ? (debugRes.body.data as Record<string, unknown>)
+      : undefined;
+  const safeDebugData = rawData
+    ? {
+        app_id: rawData.app_id,
+        type: rawData.type,
+        application: rawData.application,
+        is_valid: rawData.is_valid,
+        expires_at: rawData.expires_at,
+        data_access_expires_at: rawData.data_access_expires_at,
+        scopes: rawData.scopes,
+        granular_scopes: rawData.granular_scopes,
+        error: rawData.error,
+      }
+    : undefined;
+
+  let phone = phoneId
+    ? await graphGet(
+        `${phoneId}?fields=id,display_phone_number,verified_name,status,account_mode,code_verification_status,quality_rating,platform_type,is_official_business_account,throughput`,
+        bearer,
+      )
+    : undefined;
+  if (phone && !phone.ok && phoneId) {
+    phone = await graphGet(
+      `${phoneId}?fields=id,display_phone_number,verified_name,account_mode,quality_rating`,
+      bearer,
+    );
+  }
+
+  const wabaIdSet = new Set<string>();
+  const granularScopes = Array.isArray(rawData?.granular_scopes) ? rawData.granular_scopes : [];
+  for (const entry of granularScopes) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as { scope?: unknown; target_ids?: unknown };
+    if (typeof item.scope === "string" && item.scope.startsWith("whatsapp_business_") && Array.isArray(item.target_ids)) {
+      for (const id of item.target_ids) {
+        if (typeof id === "string" && id) wabaIdSet.add(id);
+      }
+    }
+  }
+
+  const meId = me.ok && typeof me.body?.id === "string" ? me.body.id : undefined;
+  const assignedWabas = meId
+    ? await graphGet(`${meId}/assigned_whatsapp_business_accounts?fields=id,name,account_review_status`, bearer)
+    : undefined;
+  if (assignedWabas?.ok && Array.isArray(assignedWabas.body?.data)) {
+    for (const item of assignedWabas.body.data) {
+      if (item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string") {
+        wabaIdSet.add((item as { id: string }).id);
+      }
+    }
+  }
+
+  const wabaIds = [...wabaIdSet].slice(0, 5);
+  const wabas = await Promise.all(
+    wabaIds.map(async (wabaId) => {
+      const [waba, phoneNumbers, templates, subscribedApps] = await Promise.all([
+        graphGet(`${wabaId}?fields=id,name,account_review_status`, bearer),
+        graphGet(
+          `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,status,account_mode,code_verification_status`,
+          bearer,
+        ),
+        graphGet(`${wabaId}/message_templates?fields=name,status,language,category&limit=25`, bearer),
+        graphGet(`${wabaId}/subscribed_apps`, bearer),
+      ]);
+      return { wabaId, waba, phoneNumbers, templates, subscribedApps };
+    }),
+  );
+
+  return {
+    tokenShape,
+    env,
+    app,
+    me,
+    debugToken: {
+      status: debugRes.status,
+      ok: debugRes.ok,
+      data: safeDebugData,
+      error: debugRes.body?.error,
+    },
+    phone,
+    assignedWabas,
+    wabas,
+  };
+}
+
+async function graph(path: string, body: unknown, meta?: WhatsappSendMeta) {
   const response = await fetch(`${GRAPH}/${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${waToken()}`, "content-type": "application/json" },
@@ -152,7 +310,19 @@ async function graph(path: string, body: unknown) {
     error?: { message?: string; code?: number; error_subcode?: number; error_user_msg?: string; error_data?: { details?: string } };
   };
   if (!response.ok) {
-    console.error("[zeke:whatsapp] Graph API error", { status: response.status, path, error: json.error });
+    console.error("[zeke:whatsapp] Graph API error", {
+      status: response.status,
+      path,
+      wwwAuthenticate: response.headers.get("www-authenticate"),
+      meta,
+      error: json.error,
+    });
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      console.error(
+        "[zeke:whatsapp] diagnostics",
+        JSON.stringify(await diagnoseWhatsapp().catch((e) => ({ diagError: String(e) }))),
+      );
+    }
     const err = json.error;
     const codePart = err?.code !== undefined ? ` [code ${err.code}${err.error_subcode ? `/${err.error_subcode}` : ""}]` : "";
     const detailPart = err?.error_user_msg ?? err?.error_data?.details;
@@ -191,9 +361,15 @@ export async function sendWhatsapp(
 
   const body = open ? freeFormBody(to, message, ctx) : templateBody(to, message, ctx);
   const kind: WhatsappSend["kind"] = open ? (body.type === "interactive" ? "buttons" : "text") : "template";
+  const meta: WhatsappSendMeta = {
+    kind,
+    windowOpen: open,
+    templateName: open ? undefined : (body as { template?: { name?: string } }).template?.name,
+    templateLanguage: open ? undefined : (body as { template?: { language?: { code?: string } } }).template?.language?.code,
+  };
 
   try {
-    const providerMessageId = await graph(`${waPhoneId()}/messages`, body);
+    const providerMessageId = await graph(`${waPhoneId()}/messages`, body, meta);
     await updateState((state) => {
       if (state.whatsappSent?.[digest]) state.whatsappSent[digest].providerMessageId = providerMessageId;
     });

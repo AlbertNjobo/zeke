@@ -1,11 +1,18 @@
 import { ownerEmails, zekeIdentity } from "@zeke/outbound";
+import { diagnoseWhatsapp } from "@zeke/whatsapp";
 import { EmailSettings } from "@/components/zeke/email-settings";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { getState } from "@/lib/zeke/server";
 
+export const dynamic = "force-dynamic";
+
 /** Zeke's own page in Settings: who suppliers are talking to, on which address and number. */
-export default async function ZekeSettingsPage() {
+export default async function ZekeSettingsPage({ searchParams }: { searchParams: Promise<{ check?: string }> }) {
+  if ((await searchParams).check === "whatsapp") {
+    const diag = await diagnoseWhatsapp();
+    console.info("[zeke:whatsapp:diag]", JSON.stringify(diag));
+  }
   const { company } = await getState();
   const identity = await zekeIdentity(company);
   return (
