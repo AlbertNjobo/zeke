@@ -25,6 +25,7 @@ export const DEFAULT_MODEL: string | EveLanguageModel = FREE_TIER;
 
 export const ZEKE_CHAT_MODEL: string | EveLanguageModel = process.env.THESYS_API_KEY
   ? (createOpenAI({
+      name: "openui",
       apiKey: process.env.THESYS_API_KEY,
       baseURL: OPENUI_GATEWAY_URL,
     }).chat(OPENUI_MODEL) as unknown as EveLanguageModel)
