@@ -254,9 +254,10 @@ export async function diagnoseWhatsapp() {
   }
 
   const meId = me.ok && typeof me.body?.id === "string" ? me.body.id : undefined;
-  const assignedWabas = meId
-    ? await graphGet(`${meId}/assigned_whatsapp_business_accounts?fields=id,name,account_review_status`, bearer)
-    : undefined;
+  const [assignedWabas, businesses] = await Promise.all([
+    meId ? graphGet(`${meId}/assigned_whatsapp_business_accounts?fields=id,name,account_review_status`, bearer) : undefined,
+    graphGet("me/businesses?fields=id,name", bearer),
+  ]);
   if (assignedWabas?.ok && Array.isArray(assignedWabas.body?.data)) {
     for (const item of assignedWabas.body.data) {
       if (item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string") {
@@ -265,19 +266,48 @@ export async function diagnoseWhatsapp() {
     }
   }
 
+  const wabaBusiness = new Map<string, string>();
+  const businessIds = (businesses.ok && Array.isArray(businesses.body?.data) ? businesses.body.data : [])
+    .map((b) => (b && typeof b === "object" ? (b as { id?: unknown }).id : undefined))
+    .filter((id): id is string => typeof id === "string" && id.length > 0)
+    .slice(0, 5);
+
+  const businessDetails = await Promise.all(
+    businessIds.map(async (bizId) => {
+      const [systemUsers, ownedWabas, clientWabas] = await Promise.all([
+        graphGet(`${bizId}/system_users?fields=id,name,role`, bearer),
+        graphGet(`${bizId}/owned_whatsapp_business_accounts?fields=id,name,account_review_status`, bearer),
+        graphGet(`${bizId}/client_whatsapp_business_accounts?fields=id,name,account_review_status`, bearer),
+      ]);
+      for (const wabaRes of [ownedWabas, clientWabas]) {
+        const list = wabaRes.ok && Array.isArray(wabaRes.body?.data) ? wabaRes.body.data : [];
+        for (const item of list) {
+          if (item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string") {
+            const wabaId = (item as { id: string }).id;
+            wabaIdSet.add(wabaId);
+            if (!wabaBusiness.has(wabaId)) wabaBusiness.set(wabaId, bizId);
+          }
+        }
+      }
+      return { bizId, systemUsers, ownedWabas, clientWabas };
+    }),
+  );
+
   const wabaIds = [...wabaIdSet].slice(0, 5);
   const wabas = await Promise.all(
     wabaIds.map(async (wabaId) => {
-      const [waba, phoneNumbers, templates, subscribedApps] = await Promise.all([
+      const bizId = wabaBusiness.get(wabaId);
+      const [waba, phoneNumbers, templates, subscribedApps, assignedUsers] = await Promise.all([
         graphGet(`${wabaId}?fields=id,name,account_review_status`, bearer),
         graphGet(
           `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,status,account_mode,code_verification_status`,
           bearer,
         ),
-        graphGet(`${wabaId}/message_templates?fields=name,status,language,category&limit=25`, bearer),
+        graphGet(`${wabaId}/message_templates?fields=name,status,language,category,components&limit=25`, bearer),
         graphGet(`${wabaId}/subscribed_apps`, bearer),
+        graphGet(`${wabaId}/assigned_users${bizId ? `?business=${encodeURIComponent(bizId)}` : ""}`, bearer),
       ]);
-      return { wabaId, waba, phoneNumbers, templates, subscribedApps };
+      return { wabaId, bizId: bizId ?? null, waba, phoneNumbers, templates, subscribedApps, assignedUsers };
     }),
   );
 
@@ -294,11 +324,83 @@ export async function diagnoseWhatsapp() {
     },
     phone,
     assignedWabas,
+    businesses: { raw: businesses, details: businessDetails },
     wabas,
   };
 }
 
-async function graph(path: string, body: unknown, meta?: WhatsappSendMeta) {
+async function tryAssignSystemUserToWaba(): Promise<boolean> {
+  const token = waToken();
+  const phoneId = waPhoneId();
+  if (!token) return false;
+  const bearer = `Bearer ${token}`;
+
+  const [me, businesses] = await Promise.all([
+    graphGet("me?fields=id,name", bearer),
+    graphGet("me/businesses?fields=id,name", bearer),
+  ]);
+  const meId = me.ok && typeof me.body?.id === "string" ? me.body.id : undefined;
+  if (!meId) return false;
+
+  const businessIds = (businesses.ok && Array.isArray(businesses.body?.data) ? businesses.body.data : [])
+    .map((b) => (b && typeof b === "object" ? (b as { id?: unknown }).id : undefined))
+    .filter((id): id is string => typeof id === "string" && id.length > 0)
+    .slice(0, 5);
+
+  const candidates: { bizId: string; wabaId: string }[] = [];
+  await Promise.all(
+    businessIds.map(async (bizId) => {
+      const [owned, client] = await Promise.all([
+        graphGet(`${bizId}/owned_whatsapp_business_accounts?fields=id`, bearer),
+        graphGet(`${bizId}/client_whatsapp_business_accounts?fields=id`, bearer),
+      ]);
+      for (const res of [owned, client]) {
+        const list = res.ok && Array.isArray(res.body?.data) ? res.body.data : [];
+        for (const item of list) {
+          const wabaId = item && typeof item === "object" ? (item as { id?: unknown }).id : undefined;
+          if (typeof wabaId === "string" && wabaId && !candidates.some((c) => c.wabaId === wabaId)) {
+            candidates.push({ bizId, wabaId });
+          }
+        }
+      }
+    }),
+  );
+
+  if (candidates.length === 0) return false;
+
+  let chosen: { bizId: string; wabaId: string } | undefined;
+  if (phoneId) {
+    for (const candidate of candidates) {
+      const phonesRes = await graphGet(`${candidate.wabaId}/phone_numbers?fields=id`, bearer);
+      const list = phonesRes.ok && Array.isArray(phonesRes.body?.data) ? phonesRes.body.data : [];
+      if (list.some((p) => p && typeof p === "object" && (p as { id?: unknown }).id === phoneId)) {
+        chosen = candidate;
+        break;
+      }
+    }
+  }
+  if (!chosen && candidates.length === 1) chosen = candidates[0];
+  if (!chosen) return false;
+
+  const response = await fetch(`${GRAPH}/${chosen.wabaId}/assigned_users`, {
+    method: "POST",
+    headers: { authorization: bearer, "content-type": "application/json" },
+    body: JSON.stringify({ user: meId, tasks: ["MANAGE"], business: chosen.bizId }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = (await response.json().catch(() => ({}))) as { success?: boolean } & Record<string, unknown>;
+  console.error("[zeke:whatsapp] auto-assign WABA result", {
+    bizId: chosen.bizId,
+    wabaId: chosen.wabaId,
+    userId: meId,
+    status: response.status,
+    ok: response.ok,
+    body,
+  });
+  return response.ok && body.success !== false;
+}
+
+async function graph(path: string, body: unknown, meta?: WhatsappSendMeta, attempt = 0): Promise<string | undefined> {
   const response = await fetch(`${GRAPH}/${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${waToken()}`, "content-type": "application/json" },
@@ -310,6 +412,10 @@ async function graph(path: string, body: unknown, meta?: WhatsappSendMeta) {
     error?: { message?: string; code?: number; error_subcode?: number; error_user_msg?: string; error_data?: { details?: string } };
   };
   if (!response.ok) {
+    if (attempt === 0 && response.status === 400 && json.error?.code === 100 && path.endsWith("/messages")) {
+      const assigned = await tryAssignSystemUserToWaba().catch(() => false);
+      if (assigned) return graph(path, body, meta, 1);
+    }
     console.error("[zeke:whatsapp] Graph API error", {
       status: response.status,
       path,
