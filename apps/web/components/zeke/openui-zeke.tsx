@@ -2,12 +2,14 @@
 
 import { RiAlertLine, RiArrowRightLine, RiCheckLine, RiLoader4Line, RiSparkling2Line } from "@remixicon/react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { approvePo, approveRestock } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { LivePurchaseCard, usePurchase } from "@/components/zeke/live-purchase-card";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
 
@@ -198,18 +200,22 @@ function reviewRows(view: PurchaseView): { label: string; value: string }[] {
 /** A purchase ready for a yes: label/value rows and one primary button that runs the real action. */
 export function ReviewCard({ restockId }: { restockId: string }) {
   const { view, missing, reload } = usePurchaseBlock(restockId);
+  const router = useRouter();
+  const pathname = usePathname();
+  const panel = useOptionalZekePanel();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   if (missing) return null;
   if (!view) return <Loading label="Loading the purchase…" />;
   const d = view.decision;
 
-  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string) {
+  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string, onSuccess?: () => void) {
     setNotice(undefined);
     start(async () => {
       try {
         const res = await action();
         setNotice(res.ok ? { ok: true, text: okText } : { ok: false, text: res.error ?? "That didn't go through." });
+        if (res.ok) onSuccess?.();
       } catch (error) {
         setNotice({ ok: false, text: error instanceof Error ? error.message : "That didn't go through." });
       } finally {
@@ -239,7 +245,24 @@ export function ReviewCard({ restockId }: { restockId: string }) {
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {d?.kind === "confirm" ? (
-          <Button size="small" disabled={pending} onClick={() => run(() => approveRestock(view.id), d.origin === "request" ? "Confirmed. Zeke is finding suppliers." : "Approved. Zeke is asking suppliers.")}>
+          <Button
+            size="small"
+            disabled={pending}
+            onClick={() =>
+              run(
+                () => approveRestock(view.id),
+                d.origin === "request" ? "Confirmed. Zeke is finding suppliers." : "Approved. Zeke is asking suppliers.",
+                () => {
+                  router.refresh();
+                  const href = `/conversations/${view.id}`;
+                  if (pathname !== href) {
+                    panel?.dockCurrentChatSession();
+                    router.push(href);
+                  }
+                },
+              )
+            }
+          >
             {d.origin === "request" ? "Create purchase" : "Approve reorder"}
           </Button>
         ) : d?.kind === "po" ? (
@@ -249,6 +272,7 @@ export function ReviewCard({ restockId }: { restockId: string }) {
         ) : null}
         <Link
           href={`/conversations/${view.id}`}
+          onClick={() => panel?.dockCurrentChatSession()}
           className="inline-flex items-center gap-1 rounded-md px-1 text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         >
           {d && d.kind !== "confirm" && d.kind !== "po" ? "Decide on the purchase" : "Open the purchase"}

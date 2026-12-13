@@ -2,8 +2,10 @@
 
 import { BuiltinActionType, Renderer, type ActionEvent } from "@openuidev/react-lang";
 import { ThemeProvider } from "@openuidev/react-ui";
+import { useRouter } from "next/navigation";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
+import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { zekeChatLibrary } from "@/lib/openui";
 
 function toModelMessage(event: ActionEvent): string {
@@ -61,6 +63,8 @@ export function OpenUIMessageText({
   readonly onSendText?: (text: string) => void | Promise<void>;
 }) {
   const mode = useThemeMode();
+  const router = useRouter();
+  const panel = useOptionalZekePanel();
   const segments = parseSegments(text);
 
   const handleAction = (event: ActionEvent) => {
@@ -68,7 +72,10 @@ export function OpenUIMessageText({
       if (onSendText) void onSendText(toModelMessage(event));
     } else if (event.type === BuiltinActionType.OpenUrl) {
       const url = String(event.params?.url ?? "");
-      if (/^https?:\/\//i.test(url) || url.startsWith("/")) {
+      if (url.startsWith("/")) {
+        panel?.dockCurrentChatSession();
+        router.push(url);
+      } else if (/^https?:\/\//i.test(url)) {
         window.open(url, "_blank", "noopener,noreferrer");
       }
     }

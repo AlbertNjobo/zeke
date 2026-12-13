@@ -2,6 +2,7 @@
 
 import { RiArrowRightLine, RiCheckLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   answerQuestion,
@@ -26,6 +27,7 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
 import { ZekeFace } from "@/components/zeke/zeke-face";
+import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import type { OwnedStep, PurchaseView } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
 
@@ -60,20 +62,82 @@ export function usePurchase(restockId: string) {
   return { view, missing, reload: load };
 }
 
-export function LivePurchaseCard({ restockId, className }: { restockId: string; className?: string }) {
+/** Persistent clickable chip linking back to a purchase from older chat messages or the /s header. */
+export function PurchaseLinkChip({
+  restockId,
+  compact = false,
+  sessionId,
+  className,
+}: {
+  restockId: string;
+  compact?: boolean;
+  sessionId?: string;
+  className?: string;
+}) {
+  const { view, missing } = usePurchase(restockId);
+  const panel = useOptionalZekePanel();
+
+  if (missing) return null;
+  if (!view) {
+    return (
+      <span
+        className={cx(
+          "inline-flex items-center gap-1.5 rounded-lg border border-border-button-default bg-background-secondary-default px-2.5 py-1 text-caption-1-regular text-text-secondary",
+          className,
+        )}
+      >
+        <RiLoader4Line className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+        Loading purchase…
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={`/conversations/${view.id}`}
+      onClick={() => panel?.dockCurrentChatSession(sessionId)}
+      className={cx(
+        compact
+          ? "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-2.5 py-1 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          : "inline-flex max-w-full items-center gap-2 rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-start shadow-card outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        className,
+      )}
+    >
+      {!compact ? <ZekeFace state={view.terminal ? "done" : view.decision ? "waiting" : "working"} size={16} decorative /> : null}
+      <span className="shrink-0 font-mono text-caption-2-medium text-text-tertiary">{view.recordId}</span>
+      <span className={cx("truncate text-text-primary", compact ? "max-w-[14rem] text-caption-1-medium" : "text-body-2-medium")}>{view.title}</span>
+      <ReviewBadge tone={view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
+      <RiArrowRightLine className="size-3 shrink-0 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
+    </Link>
+  );
+}
+
+export function LivePurchaseCard({
+  restockId,
+  sessionId,
+  className,
+}: {
+  restockId: string;
+  sessionId?: string;
+  className?: string;
+}) {
   const { view, missing, reload } = usePurchase(restockId);
+  const router = useRouter();
+  const pathname = usePathname();
+  const panel = useOptionalZekePanel();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   const mounted = useRef(true);
   useEffect(() => () => void (mounted.current = false), []);
 
-  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string) {
+  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string, onSuccess?: () => void) {
     setNotice(undefined);
     start(async () => {
       try {
         const res = await action();
         // A failed message to Zeke still means the decision was saved; say so rather than "failed".
         if (mounted.current) setNotice(res.ok ? { ok: true, text: okText } : { ok: false, text: res.error ?? "That didn't go through." });
+        if (res.ok) onSuccess?.();
       } catch (error) {
         if (mounted.current) setNotice({ ok: false, text: error instanceof Error ? error.message : "That didn't go through." });
       } finally {
@@ -152,7 +216,24 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
                 : "Asking costs nothing. Zeke sends the quote requests when you approve, and you approve the PO separately."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button size="small" disabled={pending} onClick={() => run(() => approveRestock(view.id), d.origin === "request" ? "Confirmed. Shortlist below." : "Approved. Zeke is asking suppliers.")}>
+              <Button
+                size="small"
+                disabled={pending}
+                onClick={() =>
+                  run(
+                    () => approveRestock(view.id),
+                    d.origin === "request" ? "Confirmed. Shortlist below." : "Approved. Zeke is asking suppliers.",
+                    () => {
+                      router.refresh();
+                      const href = `/conversations/${view.id}`;
+                      if (pathname !== href) {
+                        panel?.dockCurrentChatSession(sessionId);
+                        router.push(href);
+                      }
+                    },
+                  )
+                }
+              >
                 {d.origin === "request" ? "Confirm request" : "Ask for quotes"}
               </Button>
               <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(view.id), "Dropped. Nothing was sent.")}>
@@ -319,7 +400,12 @@ export function LivePurchaseCard({ restockId, className }: { restockId: string; 
       <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-separator-border px-4 py-2.5">
         <span className="ms-auto flex flex-wrap items-center gap-3">
           {view.nextSteps.map((n) => (
-            <Link key={n.href} href={n.href} className="inline-flex items-center gap-1 text-caption-1-medium text-accent-700 hover:underline">
+            <Link
+              key={n.href}
+              href={n.href}
+              onClick={() => panel?.dockCurrentChatSession(sessionId)}
+              className="inline-flex items-center gap-1 text-caption-1-medium text-accent-700 hover:underline"
+            >
               {n.label}
               <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
             </Link>

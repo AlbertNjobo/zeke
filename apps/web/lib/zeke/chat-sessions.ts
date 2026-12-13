@@ -68,3 +68,14 @@ export async function chatHistory(sessionId: string): Promise<{ role: "user" | "
     return [];
   }
 }
+
+/** Purchase ids linked to a given chat session, newest first. */
+export async function linkedRestocksForSession(sessionId: string): Promise<string[]> {
+  try {
+    const state = await readState();
+    return state.restocks.filter((r) => r.sessionId === sessionId).map((r) => r.id);
+  } catch (error) {
+    console.warn("[zeke] linked purchases unavailable", error);
+    return [];
+  }
+}

@@ -39,6 +39,8 @@ interface PanelContext {
   toggle: () => void;
   show: (prompt?: string) => void;
   close: () => void;
+  dockSession: (sessionId: string) => void;
+  dockCurrentChatSession: (fallbackSessionId?: string) => void;
 }
 
 const Ctx = createContext<PanelContext | null>(null);
@@ -137,6 +139,40 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     setChatKey((k) => k + 1);
   }, []);
 
+  const dockSession = useCallback(
+    (id: string) => {
+      if (!id) return;
+      localStorage.setItem(SESSION_KEY, id);
+      setSessionId(id);
+      setFirstPrompt(undefined);
+      setShowHistory(false);
+      setOpen(true);
+      if (resumeId !== id) {
+        setResumeId(id);
+        setChatKey((k) => k + 1);
+      }
+    },
+    [resumeId],
+  );
+
+  const dockCurrentChatSession = useCallback(
+    (fallbackSessionId?: string) => {
+      let id = fallbackSessionId?.trim();
+      if (!id && typeof window !== "undefined") {
+        const match = window.location.pathname.match(/^\/s\/([^/?#]+)/);
+        if (match?.[1]) {
+          try {
+            id = decodeURIComponent(match[1]);
+          } catch {
+            id = match[1];
+          }
+        }
+      }
+      if (id) dockSession(id);
+    },
+    [dockSession],
+  );
+
   const show = useCallback(
     (prompt?: string) => {
       setOpen(true);
@@ -145,7 +181,17 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     [startNew],
   );
 
-  const value = useMemo<PanelContext>(() => ({ open, toggle: () => setOpen((o) => !o), show, close: () => setOpen(false) }), [open, show]);
+  const value = useMemo<PanelContext>(
+    () => ({
+      open,
+      toggle: () => setOpen((o) => !o),
+      show,
+      close: () => setOpen(false),
+      dockSession,
+      dockCurrentChatSession,
+    }),
+    [open, show, dockSession, dockCurrentChatSession],
+  );
 
   // ⌘J / Ctrl+J toggles Zeke from anywhere, like Sidekick.
   useEffect(() => {

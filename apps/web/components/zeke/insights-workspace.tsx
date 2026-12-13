@@ -3,6 +3,7 @@
 import { BuiltinActionType, Renderer, type ActionEvent } from "@openuidev/react-lang";
 import { ThemeProvider } from "@openuidev/react-ui";
 import { RiArrowUpLine, RiBarChartBoxLine, RiRefreshLine, RiSparkling2Line, RiStopFill } from "@remixicon/react";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
 import { Button } from "@/components/base/buttons/button";
@@ -45,6 +46,7 @@ function toModelMessage(event: ActionEvent): string {
 
 export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boolean; companyName: string }) {
   const mode = useThemeMode();
+  const router = useRouter();
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<InsightTurn[]>([]);
   const [streamingId, setStreamingId] = useState<string | null>(null);
@@ -136,7 +138,9 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
       void runPrompt(toModelMessage(event), event.humanFriendlyMessage);
     } else if (event.type === BuiltinActionType.OpenUrl) {
       const url = String(event.params?.url ?? "");
-      if (/^https?:\/\//i.test(url) || url.startsWith("/")) {
+      if (url.startsWith("/")) {
+        router.push(url);
+      } else if (/^https?:\/\//i.test(url)) {
         window.open(url, "_blank", "noopener,noreferrer");
       }
     }

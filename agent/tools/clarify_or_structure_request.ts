@@ -19,7 +19,7 @@ export default defineTool({
     includeNewSuppliers: z.boolean().optional().describe("Whether the buyer wants suppliers beyond their directory."),
   }),
   label: { start: () => "Structure the purchase request" },
-  async execute(draft) {
+  async execute(draft, ctx) {
     const missing = missingFields(draft);
     if (missing.length) {
       return {
@@ -30,10 +30,11 @@ export default defineTool({
     }
     return updateState((state) => {
       const assumed = assumedDefaults(draft, state.company);
-      const r = createRequest(state, draft, "zeke");
+      const r = createRequest(state, draft, "zeke", ctx.session.id);
       return {
         saved: true,
         restockId: r.id,
+        href: `/conversations/${r.id}`,
         request: r.request,
         assumed,
         knownSuppliers: r.supplierIds.length,

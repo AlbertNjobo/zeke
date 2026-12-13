@@ -98,7 +98,7 @@ function catalogItem(spec: PurchaseSpec, id: string): StockItem {
 }
 
 /** Create a proposed request. The buyer confirms the spec in the app before Zeke looks for suppliers. */
-export function createRequest(state: ZekeState, draft: DraftSpec, by: "zeke" | "buyer"): Restock {
+export function createRequest(state: ZekeState, draft: DraftSpec, by: "zeke" | "buyer", sessionId?: string): Restock {
   const spec = completeSpec(draft, state.company.currency, { deliveryAddress: state.company.deliveryAddress, discoverByDefault: agentSettings(state.company).discoverByDefault });
   const id = `${slug(spec.need)}-${Date.now().toString(36)}`;
   const item = catalogItem(spec, id);
@@ -117,6 +117,7 @@ export function createRequest(state: ZekeState, draft: DraftSpec, by: "zeke" | "
     deadline: spec.deliverBy,
     mustHaves: mustHavesFor(spec),
     status: "proposed",
+    sessionId,
     createdAt: at,
     rfqs: [],
     quotes: [],

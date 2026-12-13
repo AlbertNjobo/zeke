@@ -11,9 +11,10 @@ import {
   type Activity,
 } from "eve/events";
 import { useEveAgent } from "eve/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiBrainLine, RiStopFill } from "@remixicon/react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Conversation,
   ConversationContent,
@@ -31,8 +32,10 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/base/buttons/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import { PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
+import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
-import { AgentMessage } from "./agent-message";
+import { AgentMessage, extractRestockIds } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
 const DEFAULT_AGENT_NAME = "Zeke";
@@ -47,6 +50,7 @@ export function AgentChat({
   emptyState,
   emptyFooter,
   history,
+  initialLinkedRestockIds,
   backHref,
   backLabel,
 }: {
@@ -63,13 +67,19 @@ export function AgentChat({
   readonly emptyFooter?: ReactNode;
   /** A saved chat's text from the server, shown until the live session has replayed its messages. */
   readonly history?: readonly { readonly role: "user" | "assistant"; readonly text: string }[];
+  /** Purchase ids already linked to this session in storage (for /s/[sessionId] initial paint). */
+  readonly initialLinkedRestockIds?: readonly string[];
   /** Where the header's back link goes, e.g. the chat archive. */
   readonly backHref?: string;
   readonly backLabel?: string;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const panel = useOptionalZekePanel();
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
   const hasSubmittedMessage = useRef(false);
+  const handledCreatedRef = useRef<Set<string>>(new Set());
   const replaceSessionRoute = (nextSessionId: string) => {
     if (sessionId !== undefined) return;
     if (embedded) {
@@ -191,6 +201,57 @@ export function AgentChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt, sessionId, isResuming]);
 
+  const linkedRestockIds = useMemo(() => {
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    const add = (id: string) => {
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    };
+    for (const id of initialLinkedRestockIds ?? []) add(id);
+    for (const m of agent.messages) {
+      for (const id of extractRestockIds(m)) add(id);
+      if (m.role === "assistant") {
+        for (const p of m.parts) {
+          if (p.type === "text") {
+            for (const match of p.text.matchAll(/\b(?:Decision|ReviewCard)\(\s*"([^"]+)"/g)) {
+              if (match[1]) add(match[1]);
+            }
+          }
+        }
+      }
+    }
+    return ids;
+  }, [initialLinkedRestockIds, agent.messages]);
+
+  // Smooth Omnea-style handoff: when a live turn creates a single new purchase/proposal, open its
+  // record in the main view and keep the active chat docked beside it in the Zeke panel.
+  useEffect(() => {
+    if (!hasSubmittedMessage.current || isBusy || lastMessage?.role !== "assistant") return;
+    const created: string[] = [];
+    for (const p of lastMessage.parts) {
+      if (p.type !== "tool" || p.output === undefined) continue;
+      if (p.name === "clarify_or_structure_request") {
+        const out = p.output as { saved?: unknown; restockId?: unknown };
+        if (out.saved === true && typeof out.restockId === "string") created.push(out.restockId);
+      } else if (p.name === "propose_restock") {
+        const out = p.output as { status?: unknown; restockId?: unknown };
+        if (out.status === "proposed" && typeof out.restockId === "string") created.push(out.restockId);
+      }
+    }
+    const freshIds = [...new Set(created)].filter((id) => !handledCreatedRef.current.has(id));
+    for (const id of freshIds) handledCreatedRef.current.add(id);
+    if (freshIds.length !== 1) return;
+
+    const targetId = freshIds[0]!;
+    const targetHref = `/conversations/${targetId}`;
+    if (pathname === targetHref) return;
+    if (!embedded && activeSessionId) panel?.dockSession(activeSessionId);
+    router.push(targetHref);
+  }, [isBusy, lastMessage, activeSessionId, embedded, pathname, panel, router]);
+
   const composer = (
     <PromptInput onSubmit={handleSubmit}>
       <PromptInputTextarea
@@ -217,6 +278,19 @@ export function AgentChat({
     >
       {showConversationLayout && !embedded ? (
         <ChatHeader canStartNewChat={activeSessionId !== undefined} backHref={backHref} backLabel={backLabel} />
+      ) : null}
+
+      {showConversationLayout && !embedded && linkedRestockIds.length > 0 ? (
+        <div className="shrink-0 border-b border-separator-border bg-background-primary-default">
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6">
+            <span className="shrink-0 text-caption-1-medium text-text-tertiary">
+              {linkedRestockIds.length === 1 ? "Linked purchase" : "Linked purchases"}
+            </span>
+            {linkedRestockIds.map((id) => (
+              <PurchaseLinkChip key={id} compact restockId={id} sessionId={activeSessionId} />
+            ))}
+          </div>
+        </div>
       ) : null}
 
       {showConversationLayout ? (
@@ -250,6 +324,7 @@ export function AgentChat({
                   isLatest={message.id === lastMessage?.id && !isBusy}
                   key={message.id}
                   message={message}
+                  sessionId={activeSessionId}
                   onSendText={(text) => handleSubmit({ text, files: [] })}
                   questionsFor={questionsFor}
                   view={agent.view}

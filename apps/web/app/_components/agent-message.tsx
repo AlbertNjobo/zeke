@@ -55,7 +55,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
-import { LivePurchaseCard } from "@/components/zeke/live-purchase-card";
+import { LivePurchaseCard, PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
 import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
 
@@ -76,16 +76,34 @@ interface Asks {
 type EveFilePart = Extract<EveMessagePart, { type: "file" }>;
 type Step = Extract<EveMessagePart, { type: "reasoning" | "tool" }>;
 
+export function extractRestockIds(message: EveMessage): string[] {
+  if (message.role !== "assistant") return [];
+  const toolParts = message.parts.filter((p): p is EveToolPart => p.type === "tool" && p.output !== undefined);
+  return [
+    ...new Set(
+      toolParts.flatMap((p) => {
+        const out = p.output as { restockId?: unknown; saved?: unknown } | undefined;
+        const inp = p.input as { restockId?: unknown } | undefined;
+        if (p.name === "clarify_or_structure_request" && out?.saved !== true) return [];
+        const id = typeof out?.restockId === "string" ? out.restockId : typeof inp?.restockId === "string" ? inp.restockId : undefined;
+        return id ? [id] : [];
+      }),
+    ),
+  ];
+}
+
 export function AgentMessage({
   message,
   view,
   isLatest = false,
+  sessionId,
   onSendText,
   ...asks
 }: Asks & {
   readonly message: EveMessage;
   readonly view: SessionView;
   readonly isLatest?: boolean;
+  readonly sessionId?: string;
   readonly onSendText?: (text: string) => void | Promise<void>;
 }) {
   const toolParts =
@@ -93,21 +111,9 @@ export function AgentMessage({
       ? message.parts.filter((p): p is EveToolPart => p.type === "tool" && p.output !== undefined)
       : [];
 
-  // Every purchase Zeke touched in its latest reply gets one live card: it shows the stage the purchase
-  // is really in and the decision waiting, with working buttons, instead of a frozen per-tool card.
-  const restockIds = isLatest
-    ? [
-        ...new Set(
-          toolParts.flatMap((p) => {
-            const out = p.output as { restockId?: unknown; saved?: unknown } | undefined;
-            const inp = p.input as { restockId?: unknown } | undefined;
-            if (p.name === "clarify_or_structure_request" && out?.saved !== true) return [];
-            const id = typeof out?.restockId === "string" ? out.restockId : typeof inp?.restockId === "string" ? inp.restockId : undefined;
-            return id ? [id] : [];
-          }),
-        ),
-      ]
-    : [];
+  // Every purchase Zeke touched gets a live card on the latest turn and a persistent clickable link chip
+  // on earlier messages so links never disappear as the chat continues.
+  const restockIds = extractRestockIds(message);
 
   // A reply that already shows a purchase's decision as an OpenUI block doesn't get a second live card.
   const shownInBlocks = new Set(
@@ -115,6 +121,7 @@ export function AgentMessage({
       p.type === "text" ? [...p.text.matchAll(/\b(?:Decision|ReviewCard)\(\s*"([^"]+)"/g)].map((m) => m[1]!) : [],
     ),
   );
+  const visibleRestockIds = restockIds.filter((id) => !shownInBlocks.has(id));
 
   const interactiveCards = [
     ...toolParts.flatMap((p) => {
@@ -136,7 +143,17 @@ export function AgentMessage({
       }
       return [];
     }),
-    ...restockIds.filter((id) => !shownInBlocks.has(id)).map((id) => <LivePurchaseCard key={`live-${id}`} restockId={id} className="mt-3" />),
+    ...(isLatest
+      ? visibleRestockIds.map((id) => <LivePurchaseCard key={`live-${id}`} restockId={id} sessionId={sessionId} className="mt-3" />)
+      : visibleRestockIds.length > 0
+        ? [
+            <div key="linked-chips" className="mt-2.5 flex flex-wrap gap-2">
+              {visibleRestockIds.map((id) => (
+                <PurchaseLinkChip key={`chip-${id}`} restockId={id} sessionId={sessionId} />
+              ))}
+            </div>,
+          ]
+        : []),
   ];
 
   return (
