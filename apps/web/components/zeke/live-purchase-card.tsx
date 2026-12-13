@@ -1,9 +1,10 @@
 "use client";
 
 import { RiArrowRightLine, RiCheckLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   answerQuestion,
   approvePo,
@@ -27,6 +28,7 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
 import { ZekeFace } from "@/components/zeke/zeke-face";
+import { EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import type { OwnedStep, PurchaseView } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
@@ -39,14 +41,37 @@ import { cx } from "@/utils/cx";
  */
 
 const POLL_MS = 3000;
+const PULSE_MS = 8000;
 
 export function usePurchase(restockId: string) {
   const [view, setView] = useState<PurchaseView>();
   const [missing, setMissing] = useState(false);
+  const [justUpdated, setJustUpdated] = useState(false);
+  const prevSigRef = useRef<string | undefined>(undefined);
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    prevSigRef.current = undefined;
+    setJustUpdated(false);
+    return () => {
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    };
+  }, [restockId]);
+
   const load = useCallback(async () => {
     const res = await fetch(`/api/purchase/${encodeURIComponent(restockId)}`, { cache: "no-store" });
     if (res.status === 404) return setMissing(true);
-    if (res.ok) setView((await res.json()) as PurchaseView);
+    if (res.ok) {
+      const next = (await res.json()) as PurchaseView;
+      const sig = `${next.status}|${next.decision?.kind ?? ""}|${next.quotesIn}|${next.rfqs.length}|${next.headline}`;
+      if (prevSigRef.current !== undefined && prevSigRef.current !== sig) {
+        setJustUpdated(true);
+        if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+        pulseTimerRef.current = setTimeout(() => setJustUpdated(false), PULSE_MS);
+      }
+      prevSigRef.current = sig;
+      setView(next);
+    }
   }, [restockId]);
   useEffect(() => {
     void load();
@@ -59,7 +84,7 @@ export function usePurchase(restockId: string) {
     }, POLL_MS);
     return () => clearInterval(t);
   }, [load, terminal]);
-  return { view, missing, reload: load };
+  return { view, missing, reload: load, justUpdated };
 }
 
 /** Persistent clickable chip linking back to a purchase from older chat messages or the /s header. */
@@ -74,7 +99,7 @@ export function PurchaseLinkChip({
   sessionId?: string;
   className?: string;
 }) {
-  const { view, missing } = usePurchase(restockId);
+  const { view, missing, justUpdated } = usePurchase(restockId);
   const panel = useOptionalZekePanel();
 
   if (missing) return null;
@@ -100,12 +125,14 @@ export function PurchaseLinkChip({
         compact
           ? "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-2.5 py-1 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           : "inline-flex max-w-full items-center gap-2 rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-start shadow-card outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        justUpdated && "border-accent-300 ring-1 ring-accent-200",
         className,
       )}
     >
       {!compact ? <ZekeFace state={view.terminal ? "done" : view.decision ? "waiting" : "working"} size={16} decorative /> : null}
       <span className="shrink-0 font-mono text-caption-2-medium text-text-tertiary">{view.recordId}</span>
       <span className={cx("truncate text-text-primary", compact ? "max-w-[14rem] text-caption-1-medium" : "text-body-2-medium")}>{view.title}</span>
+      <JustNowBadge show={justUpdated} />
       <ReviewBadge tone={view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
       <RiArrowRightLine className="size-3 shrink-0 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
     </Link>
@@ -121,7 +148,8 @@ export function LivePurchaseCard({
   sessionId?: string;
   className?: string;
 }) {
-  const { view, missing, reload } = usePurchase(restockId);
+  const { view, missing, reload, justUpdated } = usePurchase(restockId);
+  const reduced = useReducedMotion();
   const router = useRouter();
   const pathname = usePathname();
   const panel = useOptionalZekePanel();
@@ -157,15 +185,21 @@ export function LivePurchaseCard({
   }
 
   const d = view.decision;
+  const stageKey = `${view.status}:${d?.kind ?? (view.rfqs.length ? "rfqs" : "idle")}`;
   return (
     <section
       aria-label={`${view.title}: ${view.headline}`}
-      className={cx("flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card", className)}
+      className={cx(
+        "flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card transition-shadow",
+        justUpdated && "border-accent-300 ring-1 ring-accent-200",
+        className,
+      )}
     >
       <header className="flex items-center gap-2 border-b border-separator-border bg-background-secondary-default px-3.5 py-2">
         <ZekeFace state={view.terminal ? "done" : d ? "waiting" : "working"} size={18} decorative />
         <span className="text-caption-1-semibold text-text-secondary">Zeke</span>
         <span className="ms-auto font-mono text-caption-2-medium text-text-secondary">{view.recordId}</span>
+        <JustNowBadge show={justUpdated} />
         <ReviewBadge tone={view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
       </header>
 
@@ -179,6 +213,16 @@ export function LivePurchaseCard({
         </div>
 
         <StepDots steps={view.steps} />
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={stageKey}
+            initial={reduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -4 }}
+            transition={reduced ? INSTANT : { duration: 0.18, ease: EASE_OUT }}
+            className="flex flex-col gap-3"
+          >
 
         {d?.kind === "confirm" ? (
           <div className="flex flex-col gap-3">
@@ -356,6 +400,8 @@ export function LivePurchaseCard({
             ) : null}
           </div>
         ) : null}
+          </motion.div>
+        </AnimatePresence>
 
         {view.demoReplies ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border-button-default px-3 py-2">
@@ -427,6 +473,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** The workflow as a row of dots, the current step named: Omnea's strip, small enough for chat. */
 function StepDots({ steps }: { steps: OwnedStep[] }) {
+  const reduced = useReducedMotion();
+  const groupId = useId();
   const current = steps.find((s) => s.state === "needs-you" || s.state === "active" || s.state === "blocked") ?? steps.find((s) => s.state !== "done");
   const index = current ? steps.indexOf(current) : steps.length - 1;
   return (
@@ -437,15 +485,23 @@ function StepDots({ steps }: { steps: OwnedStep[] }) {
             key={s.id}
             title={`${s.label} · ${s.owner}`}
             className={cx(
-              "h-1.5 flex-1 rounded-full",
+              "relative h-1.5 flex-1 rounded-full",
               s.state === "done" && "bg-state-success-mark",
               s.state === "needs-you" && "bg-accent-500",
               s.state === "active" && "animate-pulse bg-text-primary motion-reduce:animate-none",
               s.state === "blocked" && "bg-text-error-primary",
               s.state === "todo" && "bg-background-tertiary-default",
-              i === index && "ring-2 ring-background-primary-default",
             )}
-          />
+          >
+            {i === index ? (
+              <motion.span
+                layoutId={`step-dot-active-${groupId}`}
+                transition={reduced ? INSTANT : SNAP_SPRING}
+                aria-hidden
+                className="pointer-events-none absolute -inset-px rounded-full ring-2 ring-background-primary-default"
+              />
+            ) : null}
+          </li>
         ))}
       </ol>
       {current ? (

@@ -10,9 +10,11 @@ import {
   RiSparkling2Line,
   RiTimeLine,
 } from "@remixicon/react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
+import { AnimatedCollapse, INSTANT, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
@@ -85,7 +87,9 @@ function bannerFor(view: PurchaseView): { tone: Tone; icon: typeof RiAlertLine; 
  * Zeke at work: the agent's steps with what it is doing now and what it has found so far.
  * ---------------------------------------------------------------------------------------------- */
 
-export function ZekeAtWork({ view, findings }: { view: PurchaseView; findings: { label: string; value: ReactNode }[] }) {
+export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; findings: { label: string; value: ReactNode }[]; footer?: ReactNode }) {
+  const reduced = useReducedMotion();
+  const workId = useId();
   const current = view.steps.find((s) => s.state === "active" || s.state === "needs-you" || s.state === "blocked");
   return (
     <section aria-label="What Zeke is doing" className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
@@ -101,13 +105,25 @@ export function ZekeAtWork({ view, findings }: { view: PurchaseView; findings: {
           return (
             <li key={s.id} className="relative flex gap-3 pb-3 last:pb-0">
               {!isLast ? <span className={cx("absolute start-2.75 top-6 bottom-0 w-px", s.state === "done" ? "bg-state-success-mark/40" : "bg-separator-border")} aria-hidden /> : null}
-              <StepDot state={s.state} />
+              <span className="relative z-10 flex size-5.5 shrink-0 items-center justify-center">
+                {isCurrent ? (
+                  <motion.span
+                    layoutId={`zeke-work-active-${workId}`}
+                    transition={reduced ? INSTANT : SNAP_SPRING}
+                    aria-hidden
+                    className="pointer-events-none absolute -inset-1 rounded-full ring-2 ring-accent-200"
+                  />
+                ) : null}
+                <StepDot state={s.state} />
+              </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
                 <div className="flex items-baseline gap-2">
                   <span className={cx("text-body-2-medium", s.state === "todo" ? "text-text-tertiary" : "text-text-primary")}>{s.label}</span>
                   <span className="ms-auto shrink-0 text-caption-1-regular text-text-tertiary">{s.owner}</span>
                 </div>
-                {isCurrent && s.detail ? <p className="text-caption-1-regular text-text-secondary">{s.detail}</p> : null}
+                <AnimatedCollapse open={Boolean(isCurrent && s.detail)}>
+                  <p className="pt-0.5 text-caption-1-regular text-text-secondary">{s.detail}</p>
+                </AnimatedCollapse>
               </div>
             </li>
           );
@@ -123,6 +139,7 @@ export function ZekeAtWork({ view, findings }: { view: PurchaseView; findings: {
           ))}
         </dl>
       ) : null}
+      {footer ? <div className="flex flex-wrap items-center gap-2 border-t border-separator-border px-4 py-3">{footer}</div> : null}
     </section>
   );
 }
@@ -171,6 +188,7 @@ export function priceVerdictText(row: QuoteRow, currency: string): { label: stri
 }
 
 export function PriceBar({ row, currency }: { row: QuoteRow; currency: string }) {
+  const reduced = useReducedMotion();
   const p = row.price;
   if (!p) return null;
   const span = p.max - p.min || p.max || 1;
@@ -183,17 +201,22 @@ export function PriceBar({ row, currency }: { row: QuoteRow; currency: string })
         role="img"
         aria-label={`This quote ${currency} ${p.perUnit.toFixed(2)} a unit${p.usual !== undefined ? `, usual ${currency} ${p.usual.toFixed(2)}` : ""}. ${v.label}.`}
       >
-        <span
+        <motion.span
+          initial={reduced ? false : { width: 0 }}
+          animate={{ width: `${pos(p.perUnit)}%` }}
+          transition={reduced ? INSTANT : SOFT_SPRING}
           className={cx(
             "absolute inset-y-0 start-0 rounded-full",
             v.tone === "high" ? "bg-text-error-primary/70" : v.tone === "good" ? "bg-state-success-mark/70" : "bg-foreground-icon-quaternary",
           )}
-          style={{ width: `${pos(p.perUnit)}%` }}
         />
         {p.usual !== undefined ? (
           <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-text-primary" style={{ insetInlineStart: `${pos(p.usual)}%` }} title={`Usual ${currency} ${p.usual.toFixed(2)}`} />
         ) : null}
-        <span
+        <motion.span
+          initial={reduced ? false : { opacity: 0, scale: 0.7 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={reduced ? INSTANT : SOFT_SPRING}
           className={cx("absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background-primary-default shadow-sm rtl:translate-x-1/2", v.tone === "high" ? "bg-text-error-primary" : v.tone === "good" ? "bg-state-success-mark" : "bg-text-primary")}
           style={{ insetInlineStart: `${pos(p.perUnit)}%` }}
         />
@@ -327,6 +350,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
       </dl>
 
       <PriceBar row={row} currency={company.currency} />
+      <SpendCapBar compact amount={row.totalValue} cap={company.orderLimit} currency={company.currency} />
 
       {row.evidence ? (
         <blockquote className="flex gap-2 rounded-lg bg-background-secondary-default px-3 py-2.5 text-body-2-regular text-text-secondary">

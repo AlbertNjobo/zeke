@@ -1,8 +1,10 @@
 "use client";
 
 import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
+import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { cx } from "@/utils/cx";
 
@@ -33,6 +35,7 @@ export interface TaskTab {
  * money, date, one action.
  */
 export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string }) {
+  const reduced = useReducedMotion();
   const [active, setActive] = useState(initial ?? tabs[0]?.id);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const tab = tabs.find((t) => t.id === active) ?? tabs[0];
@@ -56,8 +59,8 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
               aria-selected={on}
               onClick={() => setActive(t.id)}
               className={cx(
-                "flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                on ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+                "relative flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2.5 text-body-2-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                on ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
               )}
             >
               {t.label}
@@ -69,6 +72,14 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
               >
                 {t.rows.length}
               </span>
+              {on ? (
+                <motion.span
+                  layoutId="overview-tasks-tab"
+                  transition={reduced ? INSTANT : SNAP_SPRING}
+                  aria-hidden
+                  className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-text-primary"
+                />
+              ) : null}
             </button>
           );
         })}
@@ -95,11 +106,11 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                   }
                   className="flex w-full items-center gap-2 border-b border-separator-border bg-background-secondary-default px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
                 >
-                  <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform", isClosed && "-rotate-90")} aria-hidden />
+                  <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform duration-200", isClosed && "-rotate-90")} aria-hidden />
                   <span className="text-caption-1-medium text-text-primary">{g.name}</span>
                   <span className="rounded-full bg-background-tertiary-default px-1.5 text-caption-2-medium tabular-nums text-text-secondary">{g.rows.length}</span>
                 </button>
-                {isClosed ? null : (
+                <AnimatedCollapse open={!isClosed}>
                   <ul className="divide-y divide-separator-border border-b border-separator-border last:border-b-0">
                     {g.rows.map((row) => (
                       <li key={row.key}>
@@ -124,7 +135,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                       </li>
                     ))}
                   </ul>
-                )}
+                </AnimatedCollapse>
               </section>
             );
           })}

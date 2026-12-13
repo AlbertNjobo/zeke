@@ -1,6 +1,7 @@
 "use client";
 
 import { RiArrowRightLine, RiBookmarkLine, RiCloseLine, RiDeleteBinLine, RiDownloadLine } from "@remixicon/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -10,8 +11,8 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
 import { SearchField } from "@/components/base/search-field/search-field";
-import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
+import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { downloadCsv } from "@/lib/zeke/csv";
 import type { Channel } from "@/lib/zeke/views";
@@ -40,6 +41,7 @@ type FilterKey = "all" | "needs" | "zeke" | "done";
 
 export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRowItem[]; savedViews?: SavedView[] }) {
   const router = useRouter();
+  const reduced = useReducedMotion();
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
@@ -196,25 +198,51 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
           </Button>
         </div>
 
-        <SegmentedControl
+        <div
+          role="tablist"
           aria-label="Filter by stage"
-          selectedKeys={new Set([filter])}
-          onSelectionChange={(keys) => {
-            const first = [...keys][0];
-            if (first === "all" || first === "needs" || first === "zeke" || first === "done") {
-              setFilter(first);
-              setActiveViewId(null);
-            }
-          }}
+          className="relative inline-flex items-center gap-0.5 rounded-2lg bg-segmented-control-background p-1"
         >
-          <SegmentedControlItem id="all">All ({counts.all})</SegmentedControlItem>
-          <SegmentedControlItem id="needs">Needs you ({counts.needs})</SegmentedControlItem>
-          <SegmentedControlItem id="zeke">With Zeke ({counts.zeke})</SegmentedControlItem>
-          <SegmentedControlItem id="done">Done ({counts.done})</SegmentedControlItem>
-        </SegmentedControl>
+          {(
+            [
+              { id: "all", label: `All (${counts.all})` },
+              { id: "needs", label: `Needs you (${counts.needs})` },
+              { id: "zeke", label: `With Zeke (${counts.zeke})` },
+              { id: "done", label: `Done (${counts.done})` },
+            ] as const
+          ).map((item) => {
+            const active = filter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setFilter(item.id);
+                  setActiveViewId(null);
+                }}
+                className={cx(
+                  "relative inline-flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1 text-center whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                  active ? "text-body-medium text-text-primary" : "text-body-regular text-text-secondary hover:text-text-primary",
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="purchases-stage-filter"
+                    transition={reduced ? INSTANT : SNAP_SPRING}
+                    aria-hidden
+                    className="absolute inset-0 rounded-md bg-segmented-control-selected-background shadow-2xs"
+                  />
+                ) : null}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {savingViewOpen ? (
+      <AnimatedCollapse open={savingViewOpen}>
         <form
           onSubmit={(e) => void handleSaveView(e)}
           className="flex flex-wrap items-end gap-2 rounded-xl border border-border-button-default bg-background-primary-default p-3.5 shadow-card"
@@ -235,38 +263,49 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
             Cancel
           </Button>
         </form>
-      ) : null}
+      </AnimatedCollapse>
 
       {savedViews.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="me-1 text-caption-1-medium text-text-tertiary">Saved views:</span>
-          {savedViews.map((v) => (
-            <span
-              key={v.id}
-              className={cx(
-                "inline-flex items-center gap-1 rounded-full border ps-2.5 pe-1 py-0.5 text-caption-1-medium transition-colors",
-                activeViewId === v.id
-                  ? "border-accent-400 bg-accent-50 text-accent-700"
-                  : "border-border-button-default bg-background-primary-default text-text-secondary hover:text-text-primary",
-              )}
-            >
-              <button type="button" onClick={() => applySavedView(v)} className="outline-none">
-                {v.name}
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete view ${v.name}`}
-                onClick={async () => {
-                  await deleteSavedView(v.id);
-                  if (activeViewId === v.id) setActiveViewId(null);
-                  router.refresh();
-                }}
-                className="flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary hover:text-text-error-primary"
+          {savedViews.map((v) => {
+            const active = activeViewId === v.id;
+            return (
+              <span
+                key={v.id}
+                className={cx(
+                  "relative inline-flex items-center gap-1 rounded-full border ps-2.5 pe-1 py-0.5 text-caption-1-medium transition-colors",
+                  active
+                    ? "border-accent-400 text-accent-700"
+                    : "border-border-button-default bg-background-primary-default text-text-secondary hover:text-text-primary",
+                )}
               >
-                <RiCloseLine className="size-3" aria-hidden />
-              </button>
-            </span>
-          ))}
+                {active ? (
+                  <motion.span
+                    layoutId="purchases-saved-view-pill"
+                    transition={reduced ? INSTANT : SNAP_SPRING}
+                    aria-hidden
+                    className="absolute inset-0 rounded-full bg-accent-50"
+                  />
+                ) : null}
+                <button type="button" onClick={() => applySavedView(v)} className="relative z-10 outline-none">
+                  {v.name}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete view ${v.name}`}
+                  onClick={async () => {
+                    await deleteSavedView(v.id);
+                    if (activeViewId === v.id) setActiveViewId(null);
+                    router.refresh();
+                  }}
+                  className="relative z-10 flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary hover:text-text-error-primary"
+                >
+                  <RiCloseLine className="size-3" aria-hidden />
+                </button>
+              </span>
+            );
+          })}
         </div>
       ) : null}
 
@@ -276,7 +315,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
         </p>
       ) : null}
 
-      {selectedIds.size > 0 ? (
+      <AnimatedCollapse open={selectedIds.size > 0}>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-button-default bg-background-secondary-default px-4 py-2.5">
           <div className="flex items-center gap-3">
             <Checkbox
@@ -303,7 +342,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
             </Button>
           </div>
         </div>
-      ) : null}
+      </AnimatedCollapse>
 
       <div className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
         {visible.length === 0 ? (

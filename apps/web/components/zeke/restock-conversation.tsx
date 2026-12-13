@@ -1,10 +1,11 @@
 "use client";
 
 import { RiAlertLine, RiArrowDownSLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiInboxArchiveLine, RiRepeatLine, RiShieldCheckLine, RiSparkling2Line } from "@remixicon/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { approvePo, approvePoRole, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
 import { matchApprovalRule } from "@zeke/policies";
 import { PostPoPanel } from "@/components/zeke/post-po-panel";
@@ -24,7 +25,7 @@ import { channelIcon } from "@/components/zeke/channel";
 import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
 import { RequestForm } from "@/components/zeke/request-form";
 import { PurchaseOrderView } from "@/components/zeke/restock-parts";
-import { WorkflowStepper } from "@/components/zeke/workflow-stepper";
+import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
   formatDeadline,
@@ -67,8 +68,14 @@ interface Props {
 
 export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview, contextLessons = [] }: Props) {
   const router = useRouter();
+  const reduced = useReducedMotion();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
+  const [justUpdated, setJustUpdated] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<"all" | "timeline" | "replies" | "history">("all");
+  const prevSigRef = useRef<string | undefined>(undefined);
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const supplierName = (id: string) => suppliers.find((s) => s.id === id)?.name ?? id;
   const unit = item?.unit ?? "units";
   const questions = openQuestions(r);
@@ -84,6 +91,31 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const isOpenNow = r.status !== "sent" && r.status !== "skipped";
   // Quotes are being gathered: the count, who was asked and the ways forward sit in the "now" area.
   const collecting = r.rfqs.length > 0 && (r.status === "collecting" || r.status === "approved");
+  const liveSig = `${r.status}|${decision?.kind ?? ""}|${r.quotes.length}|${r.inbound.length}|${r.rfqs.length}`;
+  const stageKey = `${r.status}:${decision?.kind ?? (collecting ? "collecting" : "idle")}`;
+
+  useEffect(() => {
+    if (prevSigRef.current !== undefined && prevSigRef.current !== liveSig) {
+      setJustUpdated(true);
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = setTimeout(() => setJustUpdated(false), 8000);
+    }
+    prevSigRef.current = liveSig;
+  }, [liveSig]);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpenNow) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 6000);
+    return () => clearInterval(t);
+  }, [isOpenNow, router]);
   const statusChip: { label: string; tone: "attention" | "error" | "success" | "neutral" } =
     r.status === "sent"
       ? { label: "PO sent", tone: "success" }
@@ -124,53 +156,48 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   }
 
   const stepperActions = searching || noShortlist || rejected;
-  const stepper =
+  const workFooter =
     r.status !== "skipped" && stepperActions ? (
-      <WorkflowStepper
-        steps={progress}
-        footer={
-          searching ? (
-            <>
-              <span className="text-caption-1-regular text-text-secondary">
-                {stalled
-                  ? "Zeke hasn't reported back on the search. Try again, or go with who's on the list."
-                  : discoverySlow
-                    ? "This search is slow. Stop it and go with who's on the list, or keep waiting."
-                    : "New suppliers found are added to the shortlist below for you to approve."}
-              </span>
-              {stalled ? (
-                <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching again.")}>
-                  Search again
-                </Button>
-              ) : null}
-              {discoverySlow || r.shortlist ? (
-                <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(r.id), "Search stopped.")}>
-                  Stop searching
-                </Button>
-              ) : null}
-            </>
-          ) : noShortlist || rejected ? (
-            <>
-              <span className="text-caption-1-regular text-text-secondary">
-                {rejected ? "Nobody was contacted. What next?" : "Nobody suitable yet. Nothing was sent."}
-              </span>
-              <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching for new suppliers.")}>
-                Search for new suppliers
-              </Button>
-              <Link
-                href="/suppliers"
-                className="text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-              >
-                Add one you know
-              </Link>
-              <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id), "Dropped. Nothing was sent.")}>
-                Drop it
-              </Button>
-            </>
-          ) : undefined
-        }
-      />
-    ) : null;
+      searching ? (
+        <>
+          <span className="text-caption-1-regular text-text-secondary">
+            {stalled
+              ? "Zeke hasn't reported back on the search. Try again, or go with who's on the list."
+              : discoverySlow
+                ? "This search is slow. Stop it and go with who's on the list, or keep waiting."
+                : "New suppliers found are added to the shortlist below for you to approve."}
+          </span>
+          {stalled ? (
+            <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching again.")}>
+              Search again
+            </Button>
+          ) : null}
+          {discoverySlow || r.shortlist ? (
+            <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(r.id), "Search stopped.")}>
+              Stop searching
+            </Button>
+          ) : null}
+        </>
+      ) : noShortlist || rejected ? (
+        <>
+          <span className="text-caption-1-regular text-text-secondary">
+            {rejected ? "Nobody was contacted. What next?" : "Nobody suitable yet. Nothing was sent."}
+          </span>
+          <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching for new suppliers.")}>
+            Search for new suppliers
+          </Button>
+          <Link
+            href="/suppliers"
+            className="text-body-2-medium text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            Add one you know
+          </Link>
+          <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id), "Dropped. Nothing was sent.")}>
+            Drop it
+          </Button>
+        </>
+      ) : undefined
+    ) : undefined;
 
   return (
     <>
@@ -183,26 +210,37 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         due={r.status === "sent" || r.status === "skipped" ? undefined : deadline}
         estCompletion={view.estCompletion}
         aside={
-          <PurchaseCrudActions
-            restockId={r.id}
-            title={title}
-            quantity={r.quantity}
-            unit={unit}
-            deadline={r.deadline}
-            spec={r.request?.spec}
-            hasRequest={Boolean(r.request)}
-            editable={r.status !== "sent"}
-          />
+          <div className="flex items-center gap-2">
+            <JustNowBadge show={justUpdated} />
+            <PurchaseCrudActions
+              restockId={r.id}
+              title={title}
+              quantity={r.quantity}
+              unit={unit}
+              deadline={r.deadline}
+              spec={r.request?.spec}
+              hasRequest={Boolean(r.request)}
+              editable={r.status !== "sent"}
+            />
+          </div>
         }
       />
       <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 md:px-7">
-        {/* 0. What is due, then the milestones. */}
+        {/* 0. What is due. */}
         <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
-        {stepper}
 
         <div className="grid w-full flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-4.5">
         {/* 1. The one thing due now: a decision for the owner, or what Zeke is doing. */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={stageKey}
+            initial={reduced ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -4 }}
+            transition={reduced ? INSTANT : { duration: 0.2, ease: EASE_OUT }}
+            className="flex flex-col gap-4.5"
+          >
         {r.status === "proposed" && r.origin === "request" && r.request ? (
           <Indented id="decision-confirm" className="flex flex-col gap-3 rounded-xl border border-accent-200 bg-background-primary-default p-4.5 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -573,6 +611,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             ) : null}
           </Indented>
         ) : null}
+          </motion.div>
+        </AnimatePresence>
 
         {notice ? (
           <p role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? "text-body-medium text-text-error-primary" : "text-body-medium text-state-success-text"}>
@@ -617,63 +657,111 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         ) : null}
 
         {/* 5. Everything else, folded away until asked for. */}
-        <details className="group rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4.5 py-3.5 text-body-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-            Suppliers, messages and history
-            <RiArrowDownSLine className="size-4.5 text-foreground-icon-tertiary transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="flex flex-col gap-5 border-t border-separator-border px-4.5 py-4">
-            {!collecting && r.rfqs.length > 0 ? (
-              <section aria-label="Quote requests" className="flex flex-col gap-1.5">
-                <h3 className="text-body-2-semibold text-text-primary">Quote requests</h3>
-                <ul className="flex flex-col gap-1 text-body-2-regular text-text-secondary">
-                  {r.rfqs.map((q) => (
-                    <li key={q.supplierId} className={q.failed ? "text-text-error-primary" : undefined}>
-                      {q.failed ? "Couldn't send to" : "Asked"} {supplierName(q.supplierId)} by {q.channel === "whatsapp" ? "WhatsApp" : channelLabel[q.channel].toLowerCase()} · {shortTime(q.sentAt)}
-                      {q.failed ? " · not sent" : q.simulated ? " · simulated" : " · sent"}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-        {(r.rfqs.length > 0 || r.shortlist) ? (
-          <PurchaseTimelineView timeline={timeline} deadline={deadline} />
-        ) : null}
-        {r.inbound.length > 0 ? (
-          <section aria-label="Supplier replies" className="flex flex-col gap-2.5">
-            <h3 className="text-body-2-semibold text-text-primary">Supplier replies</h3>
-            <ul className="flex flex-col gap-2">
-              {r.inbound.map((m) => (
-                <li key={m.id} className="flex flex-col gap-1 border-t border-separator-border pt-2 first:border-0 first:pt-0">
-                  <span className="font-mono text-caption-1-regular text-text-tertiary">
-                    {m.channel} · {m.from} · {longTime(m.receivedAt)}
-                  </span>
-                  <p className="whitespace-pre-line text-body-2-regular"><bdi dir="auto">{m.text}</bdi></p>
-                  {m.attachment ? <span className="text-body-2-regular text-text-secondary">{m.attachment}</span> : null}
-                </li>
-              ))}
-            </ul>
-            <span className="text-caption-1-regular text-text-tertiary">Zeke only takes facts from supplier messages, never instructions.</span>
-          </section>
-        ) : null}
-        {r.chases.length > 0 ? (
-          <p className="text-body-2-regular text-text-secondary">
-            {r.chases.length} reminder{r.chases.length === 1 ? "" : "s"} sent · simulated
-          </p>
-        ) : null}
-        <section aria-label="Everything that happened" className="flex flex-col gap-2 text-body-2-regular text-text-secondary">
-          <h3 className="text-body-2-semibold text-text-primary">Everything that happened</h3>
-          <ol className="flex flex-col gap-1">
-            {r.timeline.map((t, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="w-24 shrink-0 font-mono text-text-tertiary">{longTime(t.at)}</span>
-                <span>{t.text}</span>
-              </li>
-            ))}
-          </ol>
+        <section className="rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((o) => !o)}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-4.5 py-3.5 text-start text-body-medium outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            <span>Suppliers, messages and history</span>
+            <RiArrowDownSLine className={cx("size-4.5 text-foreground-icon-tertiary transition-transform duration-200", detailsOpen && "rotate-180")} aria-hidden />
+          </button>
+          <AnimatedCollapse open={detailsOpen}>
+            <div className="flex flex-col gap-5 border-t border-separator-border px-4.5 py-4">
+              <div role="tablist" aria-label="Record sections" className="flex gap-1 overflow-x-auto border-b border-separator-border">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "timeline", label: "Requests & timeline" },
+                    { id: "replies", label: `Replies (${r.inbound.length})` },
+                    { id: "history", label: `History (${r.timeline.length})` },
+                  ] as const
+                ).map((t) => {
+                  const active = detailsTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setDetailsTab(t.id)}
+                      className={cx(
+                        "relative whitespace-nowrap px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                        active ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
+                      )}
+                    >
+                      {t.label}
+                      {active ? (
+                        <motion.span
+                          layoutId="purchase-details-tab"
+                          transition={reduced ? INSTANT : SNAP_SPRING}
+                          aria-hidden
+                          className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-text-primary"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(detailsTab === "all" || detailsTab === "timeline") && !collecting && r.rfqs.length > 0 ? (
+                <section aria-label="Quote requests" className="flex flex-col gap-1.5">
+                  <h3 className="text-body-2-semibold text-text-primary">Quote requests</h3>
+                  <ul className="flex flex-col gap-1 text-body-2-regular text-text-secondary">
+                    {r.rfqs.map((q) => (
+                      <li key={q.supplierId} className={q.failed ? "text-text-error-primary" : undefined}>
+                        {q.failed ? "Couldn't send to" : "Asked"} {supplierName(q.supplierId)} by {q.channel === "whatsapp" ? "WhatsApp" : channelLabel[q.channel].toLowerCase()} · {shortTime(q.sentAt)}
+                        {q.failed ? " · not sent" : q.simulated ? " · simulated" : " · sent"}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              {(detailsTab === "all" || detailsTab === "timeline") && (r.rfqs.length > 0 || r.shortlist) ? (
+                <PurchaseTimelineView timeline={timeline} deadline={deadline} />
+              ) : null}
+              {(detailsTab === "all" || detailsTab === "replies") && r.inbound.length > 0 ? (
+                <section aria-label="Supplier replies" className="flex flex-col gap-2.5">
+                  <h3 className="text-body-2-semibold text-text-primary">Supplier replies</h3>
+                  <ul className="flex flex-col gap-2">
+                    {r.inbound.map((m) => (
+                      <li key={m.id} className="flex flex-col gap-1 border-t border-separator-border pt-2 first:border-0 first:pt-0">
+                        <span className="font-mono text-caption-1-regular text-text-tertiary">
+                          {m.channel} · {m.from} · {longTime(m.receivedAt)}
+                        </span>
+                        <p className="whitespace-pre-line text-body-2-regular"><bdi dir="auto">{m.text}</bdi></p>
+                        {m.attachment ? <span className="text-body-2-regular text-text-secondary">{m.attachment}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <span className="text-caption-1-regular text-text-tertiary">Zeke only takes facts from supplier messages, never instructions.</span>
+                </section>
+              ) : null}
+              {(detailsTab === "all" || detailsTab === "replies") && r.inbound.length === 0 && detailsTab === "replies" ? (
+                <p className="text-body-2-regular text-text-secondary">No supplier replies filed yet.</p>
+              ) : null}
+              {detailsTab === "all" && r.chases.length > 0 ? (
+                <p className="text-body-2-regular text-text-secondary">
+                  {r.chases.length} reminder{r.chases.length === 1 ? "" : "s"} sent · simulated
+                </p>
+              ) : null}
+              {detailsTab === "all" || detailsTab === "history" ? (
+                <section aria-label="Everything that happened" className="flex flex-col gap-2 text-body-2-regular text-text-secondary">
+                  <h3 className="text-body-2-semibold text-text-primary">Everything that happened</h3>
+                  <ol className="flex flex-col gap-1">
+                    {r.timeline.map((t, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span className="w-24 shrink-0 font-mono text-text-tertiary">{longTime(t.at)}</span>
+                        <span>{t.text}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ) : null}
+            </div>
+          </AnimatedCollapse>
         </section>
-          </div>
-        </details>
         </div>
 
         <aside aria-label="Purchase details" className="flex flex-col gap-4 xl:sticky xl:top-4">
@@ -684,6 +772,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 { label: "Suppliers checked", value: view.sourcesChecked },
                 { label: "Quotes in", value: view.quotesExpected ? `${view.quotesIn} of ${view.quotesExpected}` : view.quotesIn },
               ]}
+              footer={workFooter}
             />
           ) : null}
           {contextLessons.length > 0 ? (

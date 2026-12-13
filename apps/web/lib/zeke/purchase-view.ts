@@ -81,6 +81,7 @@ export interface QuoteRow {
   channel: Channel;
   perUnit: string;
   total: string;
+  totalValue: number;
   /** "Mon, 14 Dec 2026", or the supplier's own words when no date was given. */
   delivery: string;
   meetsDeadline: boolean | null;
@@ -130,6 +131,8 @@ export interface PurchaseView {
   poAwaitingSend?: string;
   /** Suppliers checked plus quotes read: the "N sources checked" line under agent cards. */
   sourcesChecked: number;
+  currency: string;
+  orderLimit: number;
   nextSteps: { label: string; href: string }[];
   quotes: QuoteRow[];
   /** The code's pick (cheapest quote meeting every must-have), never the model's. */
@@ -316,6 +319,8 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     poAwaitingSend: r.status === "po-review" && r.po?.status === "approved" ? r.po.number : undefined,
     canCompareNow: r.status === "collecting" && counts.received > 0 && counts.received < quotesExpected && !r.quotes.some((q) => q.lowConfidence),
     sourcesChecked: (r.shortlist?.entries.length ?? r.supplierIds.length) + r.quotes.length + r.inbound.length,
+    currency: state.company.currency,
+    orderLimit: cap,
     nextSteps,
     ...quoteRows(state, r),
   };
@@ -331,12 +336,14 @@ function quoteRows(state: ZekeState, r: Restock): Pick<PurchaseView, "quotes" | 
     const a = cmp.assessed.find((x) => x.supplierId === q.supplierId);
     const due = q.deliveryDate ? endOfIsoDay(q.deliveryDate) : undefined;
     const src = q.source as { kind: string; from?: string; attachment?: string };
+    const totalValue = a?.totalInclVat ?? r.quantity * q.perUnit * (1 + state.company.vatRate);
     return {
       supplierId: q.supplierId,
       supplier: supplier?.name ?? q.supplierId,
       channel: q.channel,
       perUnit: money(q.perUnit),
-      total: money(a?.totalInclVat ?? r.quantity * q.perUnit * (1 + state.company.vatRate)),
+      total: money(totalValue),
+      totalValue,
       delivery: due !== undefined ? formatDay(due) : q.deliveryLabel,
       meetsDeadline: q.meetsDeadline,
       paymentTerms: q.paymentTerms,

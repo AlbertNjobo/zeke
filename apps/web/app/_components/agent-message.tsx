@@ -10,6 +10,7 @@ import type {
   EveToolPart,
 } from "eve/react";
 import { signInEnding } from "eve/events";
+import { usePathname } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import {
   RiBrainLine,
@@ -92,6 +93,47 @@ export function extractRestockIds(message: EveMessage): string[] {
   ];
 }
 
+function appEventLabel(rawText: string): string | null {
+  const text = rawText.trimStart();
+  if (!text.startsWith("[App]") && !text.startsWith("[Inbound ") && !text.startsWith("[Call transcript ")) {
+    return null;
+  }
+  const lower = text.toLowerCase();
+  if (lower.includes("confirmed purchase request")) return "You confirmed the request";
+  if (lower.includes("approved restock")) return "You approved the reorder";
+  if (lower.includes("shortlist") && lower.includes("approved")) return "You approved the shortlist";
+  if (lower.includes("rejected the shortlist")) return "You rejected the shortlist";
+  if (lower.includes("stopped the search")) return "You stopped the supplier search";
+  if (lower.includes("wants new suppliers")) return "Asked Zeke to search for new suppliers";
+  if (lower.includes("approved po") || lower.includes("policy approvals completed") || lower.includes("was sent to the supplier")) {
+    return "You approved and sent the PO";
+  }
+  if (lower.includes("held po")) return "You held the PO";
+  if (lower.includes("skipped restock")) return "You dropped this purchase";
+  if (lower.includes("created purchase request")) return "You created a purchase request";
+  if (lower.includes("confirmed") && lower.includes("quote")) return "You confirmed a supplier quote";
+  if (lower.includes("go with the quotes already in")) return "You chose to compare current quotes";
+  if (lower.includes("answered")) return "You answered a supplier question";
+  if (lower.includes("cut the amount")) return "You reduced the order quantity";
+  if (lower.includes("asked for more quotes")) return "You asked for more quotes";
+  if (lower.includes("retried the failed")) return "You retried failed quote requests";
+  if (lower.includes("carried on without")) return "You dropped failed sends";
+  if (lower.includes("replied to")) return "You replied to a supplier";
+  if (lower.includes("counter-offer")) return "You sent a counter-offer";
+  if (lower.includes("raised the spend cap")) return "You raised the spend cap";
+  if (lower.includes("stock check")) return "Ran a stock check";
+  if (
+    lower.includes("replies were filed") ||
+    lower.includes("supplier email from") ||
+    lower.includes("whatsapp message from") ||
+    lower.includes("phone call transcript") ||
+    lower.includes("text message from")
+  ) {
+    return "New supplier reply received";
+  }
+  return "Updated in Zeke";
+}
+
 export function AgentMessage({
   message,
   view,
@@ -106,6 +148,26 @@ export function AgentMessage({
   readonly sessionId?: string;
   readonly onSendText?: (text: string) => void | Promise<void>;
 }) {
+  const pathname = usePathname();
+  const viewingPurchaseId = pathname?.match(/^\/conversations\/([^/?#]+)/)?.[1];
+
+  if (message.role === "user") {
+    const rawUserText = message.parts
+      .filter((p): p is Extract<EveMessagePart, { type: "text" }> => p.type === "text")
+      .map((p) => p.text)
+      .join("\n");
+    const eventText = appEventLabel(rawUserText);
+    if (eventText) {
+      return (
+        <div className="my-1 flex items-center gap-2.5 text-caption-1-regular text-text-tertiary" role="status">
+          <span className="h-px flex-1 bg-separator-border" aria-hidden />
+          <span>{eventText}</span>
+          <span className="h-px flex-1 bg-separator-border" aria-hidden />
+        </div>
+      );
+    }
+  }
+
   const toolParts =
     message.role === "assistant"
       ? message.parts.filter((p): p is EveToolPart => p.type === "tool" && p.output !== undefined)
@@ -121,7 +183,7 @@ export function AgentMessage({
       p.type === "text" ? [...p.text.matchAll(/\b(?:Decision|ReviewCard)\(\s*"([^"]+)"/g)].map((m) => m[1]!) : [],
     ),
   );
-  const visibleRestockIds = restockIds.filter((id) => !shownInBlocks.has(id));
+  const visibleRestockIds = restockIds.filter((id) => !shownInBlocks.has(id) && id !== viewingPurchaseId);
 
   const interactiveCards = [
     ...toolParts.flatMap((p) => {

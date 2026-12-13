@@ -20,7 +20,7 @@ import { SearchField } from "@/components/base/search-field/search-field";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon } from "@/components/zeke/channel";
 import { ZekeFace } from "@/components/zeke/zeke-face";
-import { LivePurchaseCard } from "@/components/zeke/live-purchase-card";
+import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { shortTime, type ZekeIdentity } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -209,7 +209,6 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
   const onChatPage = pathname === "/s" || pathname.startsWith("/s/");
   const showPanel = open && hydrated && !onChatPage;
   const suggestions = suggestionsFor(pathname);
-  const purchaseId = pathname.match(/^\/conversations\/([^/?#]+)/)?.[1];
 
   return (
     <Ctx.Provider value={value}>
@@ -268,7 +267,6 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
             ) : (
               <>
                 <ZekeContacts />
-                {purchaseId ? <PinnedPurchase key={purchaseId} restockId={purchaseId} /> : null}
                 <div className="min-h-0 flex-1">
                   <AgentChat
                     key={chatKey}
@@ -367,37 +365,14 @@ function ZekeContacts() {
         </span>
         <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform", expanded && "rotate-180")} aria-hidden />
       </button>
-      {expanded ? (
+      <AnimatedCollapse open={expanded}>
         <div className="pb-2">
           <ZekeIdentityCard identity={identity} compact />
           <Link href="/settings/zeke" className="text-caption-1-medium text-accent-700 hover:underline">
             Manage in Settings
           </Link>
         </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** On a purchase page, that purchase's live card sits above the chat, collapsible. */
-function PinnedPurchase({ restockId }: { restockId: string }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <div className="shrink-0 border-b border-separator-border">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-      >
-        <span className="flex-1 text-caption-1-medium text-text-secondary">This purchase</span>
-        <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform", open && "rotate-180")} aria-hidden />
-      </button>
-      {open ? (
-        <div className="max-h-[45dvh] overflow-y-auto px-3 pb-3">
-          <LivePurchaseCard restockId={restockId} />
-        </div>
-      ) : null}
+      </AnimatedCollapse>
     </div>
   );
 }

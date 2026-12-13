@@ -1,6 +1,10 @@
+"use client";
+
 import { RiArrowDownLine, RiArrowLeftLine } from "@remixicon/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
@@ -210,6 +214,7 @@ export function RecordTabs({
   active: RecordSection;
   counts: Partial<Record<RecordSection, number>>;
 }) {
+  const reduced = useReducedMotion();
   return (
     <nav aria-label="Purchase sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-7">
       {RECORD_TABS.map((t) => {
@@ -222,8 +227,8 @@ export function RecordTabs({
             aria-current={on ? "page" : undefined}
             scroll={false}
             className={cx(
-              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-              on ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+              "relative flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+              on ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
             )}
           >
             {t.label}
@@ -236,6 +241,14 @@ export function RecordTabs({
               >
                 {count}
               </span>
+            ) : null}
+            {on ? (
+              <motion.span
+                layoutId={`record-tabs-${restockId}`}
+                transition={reduced ? INSTANT : SNAP_SPRING}
+                aria-hidden
+                className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-text-primary"
+              />
             ) : null}
           </Link>
         );

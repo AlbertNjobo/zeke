@@ -8,6 +8,7 @@ import { approvePo, approveRestock } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { LivePurchaseCard, usePurchase } from "@/components/zeke/live-purchase-card";
+import { SpendCapBar } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
@@ -70,6 +71,14 @@ export function QuoteCompare({ restockId }: { restockId: string }) {
     },
     { label: "Payment", cell: (q) => q.paymentTerms ?? "Not stated" },
     { label: "On time before", cell: (q) => onTimeText(q.onTime) },
+    ...(view.orderLimit > 0
+      ? [
+          {
+            label: "Spend cap",
+            cell: (q: QuoteRow) => <SpendCapBar compact amount={q.totalValue} cap={view.orderLimit} currency={view.currency} className="min-w-40" />,
+          },
+        ]
+      : []),
   ];
   return (
     <section aria-label={`Quotes for ${view.title}`} className={cx(card, "overflow-hidden")}>
@@ -163,6 +172,8 @@ export function Recommendation({ restockId }: { restockId: string }) {
 
 /** The one decision waiting on this purchase, with working buttons: the same card as the Zeke panel. */
 export function Decision({ restockId }: { restockId: string }) {
+  const pathname = usePathname();
+  if (pathname === `/conversations/${restockId}`) return null;
   return <LivePurchaseCard restockId={restockId} />;
 }
 
@@ -205,7 +216,7 @@ export function ReviewCard({ restockId }: { restockId: string }) {
   const panel = useOptionalZekePanel();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
-  if (missing) return null;
+  if (missing || pathname === `/conversations/${restockId}`) return null;
   if (!view) return <Loading label="Loading the purchase…" />;
   const d = view.decision;
 

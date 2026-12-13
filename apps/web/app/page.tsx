@@ -6,6 +6,7 @@ import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { SpendActivityCard, type ActivityDayBucket, type SupplierSpendItem } from "@/components/zeke/spend-activity-card";
 import { TaskList, type TaskRow } from "@/components/zeke/task-list";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
@@ -48,6 +49,25 @@ export default async function HomePage() {
   const lowNotOrdered = lowItems.filter((i) => !open.some((r) => r.itemId === i.id));
   const sentRestocks = state.restocks.filter((r) => r.po?.status === "sent");
   const spent = sentRestocks.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
+  const supplierSpendMap = new Map<string, SupplierSpendItem>();
+  for (const r of sentRestocks) {
+    const id = r.po!.supplierId;
+    const orderTotal = poTotals(r.po!, state.company.vatRate).total;
+    const prev = supplierSpendMap.get(id);
+    if (prev) {
+      prev.spent += orderTotal;
+      prev.orderCount += 1;
+    } else {
+      supplierSpendMap.set(id, {
+        id,
+        name: supplierById(state, id)?.name ?? id,
+        spent: orderTotal,
+        orderCount: 1,
+      });
+    }
+  }
+  const topSuppliers = [...supplierSpendMap.values()].sort((a, b) => b.spent - a.spent).slice(0, 5);
+  const activityDays = buildActivityDays(state, 14);
   const counts = purchaseCounts(state);
   const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
   const mood = appMood(state);
@@ -99,30 +119,16 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* One quiet line instead of stat cards: the task list below is where the work is. */}
-        <p aria-label="At a glance" className="-mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-body-2-regular text-text-secondary">
-          <GlanceLink href="/conversations">
-            <b className="font-semibold text-text-primary tabular-nums">{counts.open}</b> open purchase{counts.open === 1 ? "" : "s"}
-          </GlanceLink>
-          {risky ? (
-            <>
-              <Dot />
-              <GlanceLink href="/conversations">
-                <b className="font-semibold text-text-error-primary tabular-nums">{risky}</b> at risk
-              </GlanceLink>
-            </>
-          ) : null}
-          <Dot />
-          <GlanceLink href="/stock">
-            <b className="font-semibold text-text-primary tabular-nums">{lowItems.length}</b> low on stock
-          </GlanceLink>
-          <Dot />
-          <GlanceLink href="/insights">
-            <b className="font-semibold text-text-primary tabular-nums">AED {formatMoney(spent)}</b> spent via Zeke
-          </GlanceLink>
-          <Dot />
-          <span>AED {formatMoney(state.company.orderLimit)} cap per order</span>
-        </p>
+        <SpendActivityCard
+          currency={state.company.currency}
+          spent={spent}
+          orderLimit={state.company.orderLimit}
+          openCount={counts.open}
+          riskyCount={risky}
+          lowStockCount={lowItems.length}
+          days={activityDays}
+          suppliers={topSuppliers}
+        />
 
         <Section
           id="needs-you"
@@ -151,16 +157,34 @@ export default async function HomePage() {
   );
 }
 
-function GlanceLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link href={href} className="rounded-sm outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-      {children}
-    </Link>
-  );
-}
-
-function Dot() {
-  return <span className="text-text-placeholder" aria-hidden>·</span>;
+function buildActivityDays(state: ZekeState, count: number): ActivityDayBucket[] {
+  const fmtKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" });
+  const fmtLabel = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Dubai",
+  });
+  const countsByKey = new Map<string, number>();
+  const bump = (iso: string) => {
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return;
+    const key = fmtKey.format(new Date(ms));
+    countsByKey.set(key, (countsByKey.get(key) ?? 0) + 1);
+  };
+  for (const a of state.activity) bump(a.at);
+  for (const r of state.restocks) {
+    bump(r.createdAt);
+    for (const t of r.timeline) bump(t.at);
+  }
+  const now = Date.now();
+  const buckets: ActivityDayBucket[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(now - i * 86_400_000);
+    const key = fmtKey.format(d);
+    buckets.push({ day: fmtLabel.format(d), count: countsByKey.get(key) ?? 0 });
+  }
+  return buckets;
 }
 
 type DecisionRowData = TaskRow;
