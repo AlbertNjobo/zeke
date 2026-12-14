@@ -15,6 +15,7 @@ import { recordPlaybookLesson } from "@zeke/playbook";
 import { matchApprovalRule } from "@zeke/policies";
 import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
+import { ensureRfqTemplate } from "@zeke/whatsapp";
 import { readState, resetState, updateState } from "@zeke/store";
 import type { ApprovalRule, NotificationPrefs, RequestDraft, SavedView, StockItem } from "@zeke/types";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
@@ -1456,6 +1457,22 @@ export async function sendTestWhatsapp(
     const raw = error instanceof Error ? error.message : String(error);
     return { ok: false, error: failureText({ channel: "whatsapp", error: raw }) };
   }
+}
+
+/** Check or create Zeke's RFQ Utility template on the configured Meta WhatsApp Business Account. */
+export async function provisionWhatsappTemplate() {
+  const result = await ensureRfqTemplate();
+  if (result.ok) {
+    await updateState((s) => {
+      appendAudit(s, {
+        actor: "buyer",
+        action: result.created ? "Created WhatsApp template" : "Checked WhatsApp template",
+        detail: `${result.name ?? "zeke_rfq"} [${result.language ?? "en_US"}]: ${result.status ?? "UNKNOWN"}.`,
+      });
+    });
+    refresh();
+  }
+  return result;
 }
 
 /** Zeke's email, WhatsApp and phone, for the side panel (which is a client component). */

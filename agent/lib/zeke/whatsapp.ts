@@ -501,15 +501,37 @@ export async function sendWhatsapp(
     try {
       providerMessageId = await graph(`${waPhoneId()}/messages`, body, meta);
     } catch (firstError) {
+      let currentError: unknown = firstError;
       const msg = firstError instanceof Error ? firstError.message : "";
       const triedLang = meta.templateLanguage;
       if (!open && /\[code 132001(?:\/|\])/.test(msg) && (triedLang === "en" || triedLang === "en_US")) {
         const altLang = triedLang === "en" ? "en_US" : "en";
         const altBody = templateBody(to, message, ctx, altLang);
-        providerMessageId = await graph(`${waPhoneId()}/messages`, altBody, { ...meta, templateLanguage: altLang });
-      } else {
-        throw firstError;
+        try {
+          providerMessageId = await graph(`${waPhoneId()}/messages`, altBody, { ...meta, templateLanguage: altLang });
+          currentError = undefined;
+        } catch (retryError) {
+          currentError = retryError;
+        }
       }
+      if (currentError && !open && ctx?.content?.kind === "test") {
+        const latestMsg = currentError instanceof Error ? currentError.message : "";
+        if (/\[code 13200[01](?:\/|\])/.test(latestMsg)) {
+          const fallbackBody = {
+            messaging_product: "whatsapp",
+            to: waNumber(to),
+            type: "template",
+            template: { name: "hello_world", language: { code: "en_US" } },
+          };
+          providerMessageId = await graph(`${waPhoneId()}/messages`, fallbackBody, {
+            ...meta,
+            templateName: "hello_world",
+            templateLanguage: "en_US",
+          });
+          currentError = undefined;
+        }
+      }
+      if (currentError) throw currentError;
     }
     await updateState((state) => {
       if (state.whatsappSent?.[digest]) state.whatsappSent[digest].providerMessageId = providerMessageId;
@@ -560,4 +582,92 @@ export async function whatsappDisplayNumber(): Promise<string | undefined> {
     displayNumberCache = { value: undefined, at: Date.now() };
   }
   return displayNumberCache.value;
+}
+
+export interface ProvisionTemplateResult {
+  ok: boolean;
+  created?: boolean;
+  id?: string;
+  name?: string;
+  status?: string;
+  language?: string;
+  error?: string;
+}
+
+/** Check whether Zeke's configured RFQ template exists on Meta WABA and create it (Utility / en_US) if missing. */
+export async function ensureRfqTemplate(wabaIdHint?: string): Promise<ProvisionTemplateResult> {
+  const token = waToken();
+  const wabaId = validMetaId(wabaIdHint) ?? validMetaId(process.env.WHATSAPP_WABA_ID);
+  if (!token || !wabaId) {
+    return { ok: false, error: "Missing WHATSAPP_ACCESS_TOKEN or WHATSAPP_WABA_ID." };
+  }
+
+  const name = waRfqTemplate() || "zeke_rfq";
+  const bearer = `Bearer ${token}`;
+
+  const existing = await graphGet(
+    `${wabaId}/message_templates?name=${encodeURIComponent(name)}&fields=id,name,status,language,category`,
+    bearer,
+  );
+  if (existing.ok && Array.isArray(existing.body?.data)) {
+    const match = existing.body.data.find(
+      (item): item is { id?: string; name?: string; status?: string; language?: string } =>
+        Boolean(item && typeof item === "object" && (item as { name?: unknown }).name === name),
+    );
+    if (match) {
+      return {
+        ok: true,
+        created: false,
+        id: match.id,
+        name: match.name ?? name,
+        status: match.status,
+        language: match.language,
+      };
+    }
+  }
+
+  const response = await fetch(`${GRAPH}/${wabaId}/message_templates`, {
+    method: "POST",
+    headers: { authorization: bearer, "content-type": "application/json" },
+    body: JSON.stringify({
+      name,
+      language: "en_US",
+      category: "UTILITY",
+      parameter_format: "POSITIONAL",
+      components: [
+        {
+          type: "BODY",
+          text: "Hello, this is Zeke for {{1}}. {{2}} Please reply to this message with your quote or any questions.",
+          example: {
+            body_text: [
+              [
+                "Oasis Clinics",
+                "Could you quote 200 boxes of nitrile gloves, all delivered by Fri, 18 Dec 2026? Please include price per unit, delivery date and payment terms.",
+              ],
+            ],
+          },
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const json = (await response.json().catch(() => ({}))) as {
+    id?: string;
+    status?: string;
+    error?: { message?: string; error_user_msg?: string; error_data?: { details?: string } };
+  };
+  console.error("[zeke:whatsapp] ensureRfqTemplate result", {
+    wabaId,
+    name,
+    status: response.status,
+    ok: response.ok,
+    body: json,
+  });
+  if (!response.ok) {
+    return {
+      ok: false,
+      error: json.error?.error_user_msg ?? json.error?.error_data?.details ?? json.error?.message ?? `HTTP ${response.status}`,
+    };
+  }
+  return { ok: true, created: true, id: json.id, name, status: json.status ?? "PENDING", language: "en_US" };
 }

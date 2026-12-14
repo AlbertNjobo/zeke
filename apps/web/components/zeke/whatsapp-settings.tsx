@@ -1,8 +1,8 @@
 "use client";
 
-import { RiWhatsappLine } from "@remixicon/react";
+import { RiFileList3Line, RiWhatsappLine } from "@remixicon/react";
 import { useState, useTransition } from "react";
-import { sendTestWhatsapp } from "@/app/actions";
+import { provisionWhatsappTemplate, sendTestWhatsapp } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 
@@ -28,6 +28,23 @@ export function WhatsAppSettings({
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   const [pending, start] = useTransition();
 
+  const checkTemplate = () => {
+    setActiveId("template");
+    start(async () => {
+      setNotice(undefined);
+      const res = await provisionWhatsappTemplate();
+      setActiveId(undefined);
+      setNotice(
+        res.ok
+          ? {
+              ok: true,
+              text: `${res.created ? "Created" : "Template"} ${res.name ?? "zeke_rfq"} [${res.language ?? "en_US"}]: ${res.status ?? "OK"}.`,
+            }
+          : { ok: false, text: res.error ?? "Couldn't check or create the WhatsApp template." },
+      );
+    });
+  };
+
   const sendTest = (target: WhatsAppTestTarget) => {
     setActiveId(target.id);
     start(async () => {
@@ -49,11 +66,22 @@ export function WhatsAppSettings({
 
   return (
     <section id="whatsapp-test" className="flex scroll-mt-6 flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-headline-semibold text-text-primary">WhatsApp delivery check</h2>
-        <p className="text-body-2-regular text-text-secondary">
-          Send a live WhatsApp test message to a supplier number on file to confirm Meta Cloud API permissions and delivery.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="text-headline-semibold text-text-primary">WhatsApp delivery check</h2>
+          <p className="text-body-2-regular text-text-secondary">
+            Send a live WhatsApp test message to a supplier number on file to confirm Meta Cloud API permissions and delivery.
+          </p>
+        </div>
+        <Button
+          size="small"
+          variant="secondary"
+          leadingIcon={RiFileList3Line}
+          disabled={pending || !whatsappLive}
+          onClick={checkTemplate}
+        >
+          {pending && activeId === "template" ? "Checking..." : "Check / create zeke_rfq template"}
+        </Button>
       </div>
       <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card">
         <ul className="flex flex-col divide-y divide-separator-border">
