@@ -41,13 +41,25 @@ export const { bot, channel, send } = chatSdkChannel({
 });
 
 bot.onNewMention(async (thread: Thread, message: Message) => {
-  if (!isAllowedSender(message)) return;
+  const allowed = isAllowedSender(message);
+  console.info("[zeke:whatsapp-channel] inbound", {
+    event: "mention",
+    allowed,
+    hasText: Boolean(message.text),
+  });
+  if (!allowed) return;
   await thread.subscribe();
   await send(messageContentOf(message), { thread, idempotencyKey: message.id });
 });
 
 bot.onSubscribedMessage(async (thread: Thread, message: Message) => {
-  if (!isAllowedSender(message)) return;
+  const allowed = isAllowedSender(message);
+  console.info("[zeke:whatsapp-channel] inbound", {
+    event: "subscribed",
+    allowed,
+    hasText: Boolean(message.text),
+  });
+  if (!allowed) return;
   await send(messageContentOf(message), { thread, idempotencyKey: message.id });
 });
 
