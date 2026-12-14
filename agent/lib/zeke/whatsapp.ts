@@ -237,12 +237,15 @@ export async function diagnoseWhatsapp(opts?: { wabaId?: string; bizId?: string 
       }
     : undefined;
 
-  let phone = phoneId
-    ? await graphGet(
-        `${phoneId}?fields=id,display_phone_number,verified_name,status,account_mode,code_verification_status,quality_rating,platform_type,is_official_business_account,throughput`,
-        bearer,
-      )
-    : undefined;
+  let [phone, phoneHealth] = phoneId
+    ? await Promise.all([
+        graphGet(
+          `${phoneId}?fields=id,display_phone_number,verified_name,status,account_mode,code_verification_status,quality_rating,platform_type,is_official_business_account,throughput`,
+          bearer,
+        ),
+        graphGet(`${phoneId}?fields=health_status`, bearer),
+      ])
+    : [undefined, undefined];
   if (phone && !phone.ok && phoneId) {
     phone = await graphGet(
       `${phoneId}?fields=id,display_phone_number,verified_name,account_mode,quality_rating`,
@@ -314,8 +317,9 @@ export async function diagnoseWhatsapp(opts?: { wabaId?: string; bizId?: string 
   const wabas = await Promise.all(
     wabaIds.map(async (wabaId) => {
       const bizId = wabaBusiness.get(wabaId);
-      const [waba, phoneNumbers, templates, subscribedApps, assignedUsers] = await Promise.all([
+      const [waba, wabaHealth, phoneNumbers, templates, subscribedApps, assignedUsers] = await Promise.all([
         graphGet(`${wabaId}?fields=id,name,account_review_status`, bearer),
+        graphGet(`${wabaId}?fields=health_status`, bearer),
         graphGet(
           `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,status,account_mode,code_verification_status`,
           bearer,
@@ -324,7 +328,7 @@ export async function diagnoseWhatsapp(opts?: { wabaId?: string; bizId?: string 
         graphGet(`${wabaId}/subscribed_apps`, bearer),
         graphGet(`${wabaId}/assigned_users${bizId ? `?business=${encodeURIComponent(bizId)}` : ""}`, bearer),
       ]);
-      return { wabaId, bizId: bizId ?? null, waba, phoneNumbers, templates, subscribedApps, assignedUsers };
+      return { wabaId, bizId: bizId ?? null, waba, wabaHealth, phoneNumbers, templates, subscribedApps, assignedUsers };
     }),
   );
 
@@ -340,6 +344,7 @@ export async function diagnoseWhatsapp(opts?: { wabaId?: string; bizId?: string 
       error: debugRes.body?.error,
     },
     phone,
+    phoneHealth,
     assignedWabas,
     businesses: { raw: businesses, details: businessDetails },
     wabas,
