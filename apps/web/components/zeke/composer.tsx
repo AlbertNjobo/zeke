@@ -68,8 +68,8 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
     <div className="flex flex-col gap-1.5">
       <ZekeBorderBeam
         size="sm"
-        colorVariant="colorful"
-        strength={0.65}
+        colorVariant="sunset"
+        strength={0.35}
         active={focused || Boolean(value.trim()) || dragging || Boolean(uploadingName)}
         borderRadius={10}
       >
@@ -130,14 +130,15 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
                     disabled={Boolean(uploadingName)}
                     onClick={() => fileInputRef.current?.click()}
                   />
-                  <ZekeMetalCircle preset="chromatic" strength={0.85}>
+                  <ZekeMetalCircle preset="silver" strength={0.7}>
                     <Button
                       type="submit"
+                      variant="ghost"
                       iconOnly
                       leadingIcon={RiArrowUpLine}
                       aria-label="Send to Zeke"
                       disabled={Boolean(uploadingName)}
-                      className="rounded-full"
+                      className="rounded-full text-text-primary hover:bg-transparent active:bg-transparent"
                     />
                   </ZekeMetalCircle>
                 </div>

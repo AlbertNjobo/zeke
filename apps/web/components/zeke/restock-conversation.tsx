@@ -25,7 +25,6 @@ import { channelIcon } from "@/components/zeke/channel";
 import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
 import { RequestForm } from "@/components/zeke/request-form";
 import { PurchaseOrderView } from "@/components/zeke/restock-parts";
-import { ZekeWave } from "@/components/zeke/libraries-fx";
 import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
@@ -74,7 +73,6 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
   const [justUpdated, setJustUpdated] = useState(false);
   const [confirmWaveOpen, setConfirmWaveOpen] = useState(false);
-  const confirmBtnRef = useRef<HTMLButtonElement>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"all" | "timeline" | "replies" | "history">("all");
   const prevSigRef = useRef<string | undefined>(undefined);
@@ -246,114 +244,122 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           >
         {r.status === "proposed" && r.origin === "request" && r.request ? (
           <Indented id="decision-confirm">
-            <ZekeWave
-              revealed={confirmWaveOpen}
-              source={confirmBtnRef}
-              type="vertical"
-              palette="colorful"
-              className="overflow-hidden rounded-xl border border-accent-200 bg-background-primary-default shadow-card"
-              revealedContent={
-                <div className="flex h-full flex-col justify-center gap-2.5 bg-background-primary-default p-4.5 pb-18">
-                  <div className="flex items-center gap-2">
-                    <span className="flex size-6 items-center justify-center rounded-full bg-state-success-base text-state-success-mark">
-                      <RiCheckLine className="size-4" aria-hidden />
-                    </span>
-                    <span className="text-headline-medium text-text-primary">Request confirmed</span>
-                  </div>
-                  <p className="text-body-2-regular text-text-secondary">
-                    <bdi dir="auto">{r.request.need}</bdi> · {r.request.quantity} {r.request.unit} due {formatDeadline(r.request.deliverBy, r.createdAt)}.
-                  </p>
-                  <p className="text-caption-1-regular text-text-tertiary">
-                    Shortlisting your approved suppliers now{r.request.includeNewSuppliers ? " and starting a search for new ones" : ""}…
-                  </p>
-                </div>
-              }
-              overlay={
-                <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-2 border-t border-separator-border bg-background-primary-default/95 px-4.5 py-3 backdrop-blur-xs">
-                  <Button
-                    ref={confirmBtnRef}
-                    disabled={pending || confirmWaveOpen}
-                    onClick={() => {
-                      setConfirmWaveOpen(true);
-                      startTransition(async () => {
-                        try {
-                          const res = await approveRestock(r.id);
-                          if (!res.ok) {
-                            setConfirmWaveOpen(false);
-                            setNotice({ tone: "error", text: res.error ?? "Zeke didn't get that." });
-                          } else {
-                            setNotice({ tone: "ok", text: "Confirmed. Your shortlist is ready below." });
-                            router.refresh();
-                          }
-                        } catch (error) {
-                          setConfirmWaveOpen(false);
-                          setNotice({ tone: "error", text: error instanceof Error ? error.message : "That didn't work. Try again." });
-                        }
-                      });
-                    }}
+            <div className="overflow-hidden rounded-xl border border-accent-200 bg-background-primary-default shadow-card">
+              <AnimatePresence mode="wait" initial={false}>
+                {confirmWaveOpen ? (
+                  <motion.div
+                    key="request-confirmed"
+                    initial={reduced ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? undefined : { opacity: 0, y: -4 }}
+                    transition={reduced ? INSTANT : { duration: 0.18, ease: EASE_OUT }}
+                    className="flex flex-col justify-center gap-2.5 p-4.5"
                   >
-                    {confirmWaveOpen ? "Confirming…" : "Confirm request"}
-                  </Button>
-                  <DrawerTrigger>
-                    <Button variant="secondary" disabled={pending || confirmWaveOpen}>Edit spec</Button>
-                    <Drawer size="lg" aria-label="Edit the request">
-                      {({ close }) => (
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-state-success-base text-state-success-mark">
+                        <RiCheckLine className="size-4" aria-hidden />
+                      </span>
+                      <span className="text-headline-medium text-text-primary">Request confirmed</span>
+                    </div>
+                    <p className="text-body-2-regular text-text-secondary">
+                      <bdi dir="auto">{r.request.need}</bdi> · {r.request.quantity} {r.request.unit} due {formatDeadline(r.request.deliverBy, r.createdAt)}.
+                    </p>
+                    <p className="text-caption-1-regular text-text-tertiary">
+                      Shortlisting your approved suppliers now{r.request.includeNewSuppliers ? " and starting a search for new ones" : ""}…
+                    </p>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="request-review"
+                    initial={reduced ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? undefined : { opacity: 0, y: -4 }}
+                    transition={reduced ? INSTANT : { duration: 0.18, ease: EASE_OUT }}
+                    className="flex flex-col gap-3 p-4.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-headline-medium text-text-primary">Is this what you want Zeke to buy?</p>
+                      <span className="rounded-md bg-accent-50 px-2.5 py-0.5 text-caption-1-medium text-accent-700">Action required</span>
+                    </div>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body-2-regular">
+                      <dt className="text-text-secondary">What</dt>
+                      <dd><bdi dir="auto">{r.request.need}</bdi></dd>
+                      <dt className="text-text-secondary">How many</dt>
+                      <dd>{r.request.quantity} {r.request.unit}</dd>
+                      <dt className="text-text-secondary">Spec</dt>
+                      <dd><bdi dir="auto">{r.request.spec}</bdi></dd>
+                      <dt className="text-text-secondary">Deliver to</dt>
+                      <dd>{r.request.deliveryCity} by {formatDeadline(r.request.deliverBy, r.createdAt)}</dd>
+                      {r.request.budget ? (
                         <>
-                          <DrawerHeader title="Edit the request" description="Zeke works from this spec once you confirm it." />
-                          <DrawerBody>
-                            <RequestForm restockId={r.id} initial={r.request} currency={company.currency} onSaved={close} />
-                          </DrawerBody>
+                          <dt className="text-text-secondary">Budget</dt>
+                          <dd className="font-mono">{r.request.currency} {formatMoney(r.request.budget)}</dd>
                         </>
-                      )}
-                    </Drawer>
-                  </DrawerTrigger>
-                  <Button variant="secondary" disabled={pending || confirmWaveOpen} onClick={() => run(() => skipRestock(r.id))}>
-                    Drop it
-                  </Button>
-                </div>
-              }
-            >
-              <div className="flex flex-col gap-3 bg-background-primary-default p-4.5 pb-18">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-headline-medium text-text-primary">Is this what you want Zeke to buy?</p>
-                  <span className="rounded-md bg-accent-50 px-2.5 py-0.5 text-caption-1-medium text-accent-700">Action required</span>
-                </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body-2-regular">
-                  <dt className="text-text-secondary">What</dt>
-                  <dd><bdi dir="auto">{r.request.need}</bdi></dd>
-                  <dt className="text-text-secondary">How many</dt>
-                  <dd>{r.request.quantity} {r.request.unit}</dd>
-                  <dt className="text-text-secondary">Spec</dt>
-                  <dd><bdi dir="auto">{r.request.spec}</bdi></dd>
-                  <dt className="text-text-secondary">Deliver to</dt>
-                  <dd>{r.request.deliveryCity} by {formatDeadline(r.request.deliverBy, r.createdAt)}</dd>
-                  {r.request.budget ? (
-                    <>
-                      <dt className="text-text-secondary">Budget</dt>
-                      <dd className="font-mono">{r.request.currency} {formatMoney(r.request.budget)}</dd>
-                    </>
-                  ) : null}
-                  {r.request.mustHaves.length ? (
-                    <>
-                      <dt className="text-text-secondary">Must-haves</dt>
-                      <dd>{r.request.mustHaves.join(" · ")}</dd>
-                    </>
-                  ) : null}
-                  <dt className="text-text-secondary">Spend cap</dt>
-                  <dd>
-                    AED {formatMoney(company.orderLimit)} per order
-                    {r.request.budget && r.request.budget > company.orderLimit ? (
-                      <span className="text-text-error-primary"> · your budget is over the cap, so the PO will need an owner</span>
-                    ) : null}
-                  </dd>
-                  <dt className="text-text-secondary">Approver</dt>
-                  <dd>You approve who Zeke asks, then the purchase order</dd>
-                </dl>
-                <p className="text-body-regular text-text-secondary">
-                  Confirming shortlists your approved suppliers straight away{r.request.includeNewSuppliers ? " and starts a search for new ones" : ""}. Nobody is contacted until you approve the shortlist.
-                </p>
+                      ) : null}
+                      {r.request.mustHaves.length ? (
+                        <>
+                          <dt className="text-text-secondary">Must-haves</dt>
+                          <dd>{r.request.mustHaves.join(" · ")}</dd>
+                        </>
+                      ) : null}
+                      <dt className="text-text-secondary">Spend cap</dt>
+                      <dd>
+                        AED {formatMoney(company.orderLimit)} per order
+                        {r.request.budget && r.request.budget > company.orderLimit ? (
+                          <span className="text-text-error-primary"> · your budget is over the cap, so the PO will need an owner</span>
+                        ) : null}
+                      </dd>
+                      <dt className="text-text-secondary">Approver</dt>
+                      <dd>You approve who Zeke asks, then the purchase order</dd>
+                    </dl>
+                    <p className="text-body-regular text-text-secondary">
+                      Confirming shortlists your approved suppliers straight away{r.request.includeNewSuppliers ? " and starts a search for new ones" : ""}. Nobody is contacted until you approve the shortlist.
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <div className="flex flex-wrap items-center gap-2 border-t border-separator-border bg-background-primary-default px-4.5 py-3">
+                <Button
+                  disabled={pending || confirmWaveOpen}
+                  onClick={() => {
+                    setConfirmWaveOpen(true);
+                    startTransition(async () => {
+                      try {
+                        const res = await approveRestock(r.id);
+                        if (!res.ok) {
+                          setConfirmWaveOpen(false);
+                          setNotice({ tone: "error", text: res.error ?? "Zeke didn't get that." });
+                        } else {
+                          setNotice({ tone: "ok", text: "Confirmed. Your shortlist is ready below." });
+                          router.refresh();
+                        }
+                      } catch (error) {
+                        setConfirmWaveOpen(false);
+                        setNotice({ tone: "error", text: error instanceof Error ? error.message : "That didn't work. Try again." });
+                      }
+                    });
+                  }}
+                >
+                  {confirmWaveOpen ? "Confirming…" : "Confirm request"}
+                </Button>
+                <DrawerTrigger>
+                  <Button variant="secondary" disabled={pending || confirmWaveOpen}>Edit spec</Button>
+                  <Drawer size="lg" aria-label="Edit the request">
+                    {({ close }) => (
+                      <>
+                        <DrawerHeader title="Edit the request" description="Zeke works from this spec once you confirm it." />
+                        <DrawerBody>
+                          <RequestForm restockId={r.id} initial={r.request} currency={company.currency} onSaved={close} />
+                        </DrawerBody>
+                      </>
+                    )}
+                  </Drawer>
+                </DrawerTrigger>
+                <Button variant="secondary" disabled={pending || confirmWaveOpen} onClick={() => run(() => skipRestock(r.id))}>
+                  Drop it
+                </Button>
               </div>
-            </ZekeWave>
+            </div>
           </Indented>
         ) : null}
 

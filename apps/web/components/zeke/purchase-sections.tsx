@@ -98,7 +98,7 @@ export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; fin
   const current = view.steps.find((s) => s.state === "active" || s.state === "needs-you" || s.state === "blocked");
   const isWorking = view.steps.some((s) => s.state === "active");
   return (
-    <ZekeBorderBeam size="sm" colorVariant="sunset" strength={0.55} active={isWorking} borderRadius={12}>
+    <ZekeBorderBeam size="sm" colorVariant="sunset" strength={0.35} active={isWorking} borderRadius={12}>
       <section aria-label="What Zeke is doing" className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
       <header className="flex items-center gap-2 border-b border-separator-border px-4 py-3">
         <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
