@@ -1,6 +1,7 @@
 import { ownerEmails, zekeIdentity } from "@zeke/outbound";
-import { diagnoseWhatsapp } from "@zeke/whatsapp";
+import { diagnoseWhatsapp, isRealNumber, windowOpen } from "@zeke/whatsapp";
 import { EmailSettings } from "@/components/zeke/email-settings";
+import { WhatsAppSettings } from "@/components/zeke/whatsapp-settings";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { getState } from "@/lib/zeke/server";
@@ -14,8 +15,13 @@ export default async function ZekeSettingsPage({ searchParams }: { searchParams:
     const diag = await diagnoseWhatsapp({ wabaId: params.waba, bizId: params.biz });
     console.info("[zeke:whatsapp:diag]", JSON.stringify(diag));
   }
-  const { company } = await getState();
+  const state = await getState();
+  const { company } = state;
   const identity = await zekeIdentity(company);
+  const now = Date.now();
+  const whatsappTargets = state.suppliers
+    .filter((s) => isRealNumber(s.phone))
+    .map((s) => ({ id: s.id, name: s.name, phone: s.phone, windowOpen: windowOpen(s, now) }));
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
@@ -41,6 +47,7 @@ export default async function ZekeSettingsPage({ searchParams }: { searchParams:
         initialMode={company.emailMode ?? "owner-only"}
         emailLive={identity[0].live}
       />
+      <WhatsAppSettings targets={whatsappTargets} whatsappLive={identity[1].live} />
     </div>
   );
 }

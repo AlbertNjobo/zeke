@@ -1426,6 +1426,38 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; error?: 
   }
 }
 
+/** Send one real test WhatsApp message to a supplier on file to verify Meta Cloud API permissions and delivery. */
+export async function sendTestWhatsapp(
+  supplierId: string,
+): Promise<{ ok: boolean; error?: string; simulated?: boolean; reason?: string; messageId?: string }> {
+  const state = await readState();
+  const supplier = supplierById(state, supplierId);
+  if (!supplier || !supplier.phone) return { ok: false, error: "Supplier has no WhatsApp number on file." };
+  try {
+    const result = await sendFromZeke(
+      supplier,
+      "whatsapp",
+      `Hello ${supplier.name}, this is a test message from Zeke for ${state.company.name} confirming WhatsApp is connected.`,
+      state.company,
+      { kind: "test" },
+    );
+    await updateState((s) => {
+      appendAudit(s, {
+        actor: "buyer",
+        action: "Sent test WhatsApp",
+        supplierId: supplier.id,
+        detail: result.simulated
+          ? `Simulated: ${result.simulatedReason ?? "not sent"}.`
+          : `Delivered to WhatsApp (${result.providerMessageId ?? "accepted"}) for ${supplier.phone}.`,
+      });
+    });
+    return { ok: true, simulated: result.simulated, reason: result.simulatedReason, messageId: result.providerMessageId };
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: failureText({ channel: "whatsapp", error: raw }) };
+  }
+}
+
 /** Zeke's email, WhatsApp and phone, for the side panel (which is a client component). */
 export async function getZekeIdentity(): Promise<ZekeIdentity[]> {
   return zekeIdentity((await readState()).company);
