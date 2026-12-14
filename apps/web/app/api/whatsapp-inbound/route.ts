@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     return new Response("Bad request", { status: 400 });
   }
   const messages = (payload.entry ?? []).flatMap((e) => (e.changes ?? []).flatMap((c) => (c.field === "messages" ? c.value?.messages ?? [] : [])));
+  console.info("[zeke:whatsapp-inbound] verified webhook", { entries: payload.entry?.length ?? 0, messages: messages.length });
 
   for (const message of messages) {
     await fileOne(message);

@@ -457,6 +457,7 @@ async function graph(path: string, body: unknown, meta?: WhatsappSendMeta, attem
     const detail = detailPart ? `: ${detailPart}` : "";
     throw new Error(`WhatsApp send failed (${response.status})${codePart}: ${err?.message ?? "unknown error"}${detail}`);
   }
+  console.info("[zeke:whatsapp] Send succeeded", { path, meta, providerMessageId: json.messages?.[0]?.id ?? null });
   return json.messages?.[0]?.id;
 }
 
@@ -517,18 +518,31 @@ export async function sendWhatsapp(
       if (currentError && !open && ctx?.content?.kind === "test") {
         const latestMsg = currentError instanceof Error ? currentError.message : "";
         if (/\[code 13200[01](?:\/|\])/.test(latestMsg)) {
-          const fallbackBody = {
-            messaging_product: "whatsapp",
-            to: waNumber(to),
-            type: "template",
-            template: { name: "hello_world", language: { code: "en_US" } },
-          };
-          providerMessageId = await graph(`${waPhoneId()}/messages`, fallbackBody, {
-            ...meta,
-            templateName: "hello_world",
-            templateLanguage: "en_US",
-          });
-          currentError = undefined;
+          const fallbacks: { body: unknown; meta: WhatsappSendMeta }[] = [
+            {
+              body: { messaging_product: "whatsapp", to: waNumber(to), type: "text", text: { body: message, preview_url: false } },
+              meta: { kind: "text", windowOpen: true },
+            },
+            {
+              body: { messaging_product: "whatsapp", to: waNumber(to), type: "template", template: { name: "hello_world", language: { code: "en_US" } } },
+              meta: { ...meta, templateName: "hello_world", templateLanguage: "en_US" },
+            },
+            {
+              body: { messaging_product: "whatsapp", to: waNumber(to), type: "template", template: { name: "jaspers_market_plain_text_v1", language: { code: "en_US" } } },
+              meta: { ...meta, templateName: "jaspers_market_plain_text_v1", templateLanguage: "en_US" },
+            },
+          ];
+          for (const attempt of fallbacks) {
+            try {
+              providerMessageId = await graph(`${waPhoneId()}/messages`, attempt.body, attempt.meta);
+              currentError = undefined;
+              break;
+            } catch (fallbackError) {
+              const fbMsg = fallbackError instanceof Error ? fallbackError.message : "";
+              currentError = fallbackError;
+              if (!/\[code (?:131000|131047|13200[01])(?:\/|\])/.test(fbMsg)) break;
+            }
+          }
         }
       }
       if (currentError) throw currentError;
