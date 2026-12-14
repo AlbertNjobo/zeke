@@ -1,5 +1,5 @@
 import { ownerEmails, zekeIdentity } from "@zeke/outbound";
-import { diagnoseWhatsapp, isRealNumber, windowOpen } from "@zeke/whatsapp";
+import { diagnoseWhatsapp, isRealNumber, whatsappHealthSummary, windowOpen } from "@zeke/whatsapp";
 import { EmailSettings } from "@/components/zeke/email-settings";
 import { WhatsAppSettings } from "@/components/zeke/whatsapp-settings";
 import { ZekeFace } from "@/components/zeke/zeke-face";
@@ -18,6 +18,7 @@ export default async function ZekeSettingsPage({ searchParams }: { searchParams:
   const state = await getState();
   const { company } = state;
   const identity = await zekeIdentity(company);
+  const whatsappHealth = identity[1].live ? await whatsappHealthSummary(params.waba).catch(() => undefined) : undefined;
   const now = Date.now();
   const whatsappTargets = state.suppliers
     .filter((s) => isRealNumber(s.phone))
@@ -47,7 +48,7 @@ export default async function ZekeSettingsPage({ searchParams }: { searchParams:
         initialMode={company.emailMode ?? "owner-only"}
         emailLive={identity[0].live}
       />
-      <WhatsAppSettings targets={whatsappTargets} whatsappLive={identity[1].live} />
+      <WhatsAppSettings targets={whatsappTargets} whatsappLive={identity[1].live} health={whatsappHealth} />
     </div>
   );
 }

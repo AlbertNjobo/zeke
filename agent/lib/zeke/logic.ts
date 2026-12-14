@@ -89,6 +89,9 @@ export function failureText(q: Pick<RfqRecord, "channel" | "error">): string {
   if (/\[code 131047(?:\/|\])/i.test(error)) {
     return "WhatsApp's 24-hour reply window closed. Have the supplier message Zeke on WhatsApp to reopen it, or send by email.";
   }
+  if (/141006|payment method/i.test(error)) {
+    return "Meta has blocked WhatsApp business-initiated sending (error 141006: payment method missing or invalid on the WhatsApp Business Account). Add a valid payment method in Meta Billing Hub / WhatsApp Manager, then retry.";
+  }
   if (/24 hours|template/i.test(error)) return `${channel} only allows a template message here, because the supplier hasn't messaged Zeke in the last 24 hours. Send by email, or retry once they've messaged.`;
   if (/no record/i.test(error)) return `There's no record of this ${q.channel === "whatsapp" ? "WhatsApp" : q.channel === "phone" ? "phone" : "email"} request going out, so it most likely failed. Retry to send it.`;
   if (/placeholder/i.test(error)) return "The message still has template text like [YOUR ADDRESS]. Fill in Settings, then retry.";

@@ -1,5 +1,6 @@
 "use client";
 
+import type { WhatsappHealthSummary } from "@zeke/whatsapp";
 import { RiFileList3Line, RiWhatsappLine } from "@remixicon/react";
 import { useState, useTransition } from "react";
 import { provisionWhatsappTemplate, sendTestWhatsapp } from "@/app/actions";
@@ -20,9 +21,11 @@ export interface WhatsAppTestTarget {
 export function WhatsAppSettings({
   targets,
   whatsappLive,
+  health,
 }: {
   targets: WhatsAppTestTarget[];
   whatsappLive: boolean;
+  health?: WhatsappHealthSummary;
 }) {
   const [activeId, setActiveId] = useState<string>();
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
@@ -73,17 +76,48 @@ export function WhatsAppSettings({
             Send a live WhatsApp test message to a supplier number on file to confirm Meta Cloud API permissions and delivery.
           </p>
         </div>
-        <Button
-          size="small"
-          variant="secondary"
-          leadingIcon={RiFileList3Line}
-          disabled={pending || !whatsappLive}
-          onClick={checkTemplate}
-        >
-          {pending && activeId === "template" ? "Checking..." : "Check / create zeke_rfq template"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {health ? (
+            <ReviewBadge
+              tone={health.canSend === "BLOCKED" ? "error" : health.canSend === "AVAILABLE" ? "success" : "neutral"}
+            >
+              {health.canSend === "AVAILABLE"
+                ? "Meta health: Ready"
+                : health.canSend === "BLOCKED"
+                  ? "Meta health: Blocked"
+                  : health.canSend === "LIMITED"
+                    ? "Meta health: Limited"
+                    : "Meta health: Unknown"}
+            </ReviewBadge>
+          ) : null}
+          <Button
+            size="small"
+            variant="secondary"
+            leadingIcon={RiFileList3Line}
+            disabled={pending || !whatsappLive}
+            onClick={checkTemplate}
+          >
+            {pending && activeId === "template" ? "Checking..." : "Check / create zeke_rfq template"}
+          </Button>
+        </div>
       </div>
       <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card">
+        {health && health.blockers.length > 0 ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-1 rounded-lg border border-border-error-default bg-background-secondary-default p-3"
+          >
+            <span className="text-body-2-medium text-text-error-primary">
+              Meta blocked business-initiated WhatsApp sending
+            </span>
+            {health.blockers.map((b, idx) => (
+              <p key={`${b.entityType}-${b.entityId}-${idx}`} className="text-caption-1-regular text-text-secondary">
+                {b.entityType}
+                {b.code ? ` (error ${b.code})` : ""}: {b.solution ?? b.description}
+              </p>
+            ))}
+          </div>
+        ) : null}
         <ul className="flex flex-col divide-y divide-separator-border">
           {targets.map((target) => (
             <li key={target.id} className="flex flex-wrap items-center gap-2 py-2.5 first:pt-0 last:pb-0">

@@ -457,10 +457,19 @@ async function graph(path: string, body: unknown, meta?: WhatsappSendMeta, attem
       );
     }
     const err = json.error;
+    let healthDetail = "";
+    if (err?.code === 131000) {
+      const health = await whatsappHealthSummary().catch(() => undefined);
+      if (health?.blockers.length) {
+        const b = health.blockers[0];
+        console.error("[zeke:whatsapp] health blockers", JSON.stringify(health));
+        healthDetail = ` — Blocked on ${b.entityType}${b.code ? ` [health ${b.code}]` : ""}: ${b.solution ?? b.description}`;
+      }
+    }
     const codePart = err?.code !== undefined ? ` [code ${err.code}${err.error_subcode ? `/${err.error_subcode}` : ""}]` : "";
     const detailPart = err?.error_user_msg ?? err?.error_data?.details;
     const detail = detailPart ? `: ${detailPart}` : "";
-    throw new Error(`WhatsApp send failed (${response.status})${codePart}: ${err?.message ?? "unknown error"}${detail}`);
+    throw new Error(`WhatsApp send failed (${response.status})${codePart}: ${err?.message ?? "unknown error"}${detail}${healthDetail}`);
   }
   console.info("[zeke:whatsapp] Send succeeded", { path, meta, providerMessageId: json.messages?.[0]?.id ?? null });
   return json.messages?.[0]?.id;
@@ -601,6 +610,106 @@ export async function whatsappDisplayNumber(): Promise<string | undefined> {
     displayNumberCache = { value: undefined, at: Date.now() };
   }
   return displayNumberCache.value;
+}
+
+export interface WhatsappHealthBlocker {
+  entityType: string;
+  entityId: string;
+  canSend: string;
+  code?: number;
+  description: string;
+  solution?: string;
+}
+
+export interface WhatsappHealthSummary {
+  canSend: "AVAILABLE" | "LIMITED" | "BLOCKED" | "UNKNOWN";
+  blockers: WhatsappHealthBlocker[];
+  checkedAt: string;
+}
+
+// Meta emits these on phone/app entities for SIP voice calling even when messaging works normally.
+const IGNORED_SIP_HEALTH_CODES = new Set([138024, 138025]);
+
+/**
+ * Inspects Meta Cloud API `health_status` for Zeke's WABA and phone number so UI and error
+ * messages surface real account blockers (e.g. error 141006 missing payment method) instead of
+ * opaque #131000 send failures.
+ */
+export async function whatsappHealthSummary(wabaIdHint?: string): Promise<WhatsappHealthSummary | undefined> {
+  const token = waToken();
+  const phoneId = waPhoneId();
+  if (!token || !phoneId) return undefined;
+
+  const wabaId = validMetaId(wabaIdHint) ?? validMetaId(process.env.WHATSAPP_WABA_ID);
+  const bearer = `Bearer ${token}`;
+  const [phoneRes, wabaRes] = await Promise.all([
+    graphGet(`${phoneId}?fields=health_status`, bearer),
+    wabaId ? graphGet(`${wabaId}?fields=health_status`, bearer) : undefined,
+  ]);
+
+  type RawHealthError = { error_code?: unknown; error_description?: unknown; possible_solution?: unknown };
+  type RawHealthEntity = { entity_type?: unknown; id?: unknown; can_send_message?: unknown; errors?: unknown };
+  type RawHealthStatus = { can_send_message?: unknown; entities?: unknown };
+
+  const statuses: string[] = [];
+  const blockers: WhatsappHealthBlocker[] = [];
+  const seenEntities = new Set<string>();
+
+  for (const res of [wabaRes, phoneRes]) {
+    if (!res?.ok) continue;
+    const hs = res.body?.health_status as RawHealthStatus | undefined;
+    if (!hs || typeof hs !== "object") continue;
+    if (typeof hs.can_send_message === "string") statuses.push(hs.can_send_message);
+    if (!Array.isArray(hs.entities)) continue;
+    for (const raw of hs.entities as RawHealthEntity[]) {
+      if (!raw || typeof raw !== "object") continue;
+      const entityType = typeof raw.entity_type === "string" ? raw.entity_type : "UNKNOWN";
+      const entityId = typeof raw.id === "string" ? raw.id : "";
+      const key = `${entityType}:${entityId}`;
+      if (seenEntities.has(key)) continue;
+      seenEntities.add(key);
+
+      const entityCanSend = typeof raw.can_send_message === "string" ? raw.can_send_message : "UNKNOWN";
+      if (entityCanSend !== "BLOCKED") continue;
+
+      const rawErrors = Array.isArray(raw.errors) ? (raw.errors as RawHealthError[]) : [];
+      const relevant = rawErrors.filter((e) => {
+        const code = typeof e?.error_code === "number" ? e.error_code : undefined;
+        return code === undefined || !IGNORED_SIP_HEALTH_CODES.has(code);
+      });
+
+      if (relevant.length === 0) {
+        blockers.push({
+          entityType,
+          entityId,
+          canSend: entityCanSend,
+          description: `Messaging is blocked on ${entityType}.`,
+        });
+        continue;
+      }
+
+      for (const e of relevant) {
+        blockers.push({
+          entityType,
+          entityId,
+          canSend: entityCanSend,
+          code: typeof e.error_code === "number" ? e.error_code : undefined,
+          description:
+            typeof e.error_description === "string" && e.error_description
+              ? e.error_description
+              : `Messaging is blocked on ${entityType}.`,
+          solution: typeof e.possible_solution === "string" && e.possible_solution ? e.possible_solution : undefined,
+        });
+      }
+    }
+  }
+
+  let canSend: WhatsappHealthSummary["canSend"] = "UNKNOWN";
+  if (blockers.length > 0 || statuses.includes("BLOCKED")) canSend = "BLOCKED";
+  else if (statuses.includes("LIMITED")) canSend = "LIMITED";
+  else if (statuses.includes("AVAILABLE")) canSend = "AVAILABLE";
+
+  return { canSend, blockers, checkedAt: new Date().toISOString() };
 }
 
 export interface ProvisionTemplateResult {
