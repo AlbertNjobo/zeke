@@ -35,8 +35,8 @@ export function ProposalCard(p: ProposalCardProps) {
         } else {
           setDone(kind === "approve" ? "Approved — Zeke is preparing the shortlist." : "Skipped. Nothing was sent.");
         }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not save your decision. Try again.");
+      } catch {
+        setError("Could not save your decision. Try again.");
       } finally {
         setBusyAction(null);
       }
@@ -56,10 +56,10 @@ export function ProposalCard(p: ProposalCardProps) {
           <>
             <span className="text-caption-1-regular text-text-secondary">Asking costs nothing · PO waits for approval</span>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="small" disabled={pending} onClick={() => act("skip")}>
+              <Button variant="secondary" size="small" disabled={pending} isLoading={busyAction === "skip"} onClick={() => act("skip")}>
                 {busyAction === "skip" ? "Skipping…" : "Skip"}
               </Button>
-              <Button size="small" disabled={pending} onClick={() => act("approve")}>
+              <Button size="small" disabled={pending} isLoading={busyAction === "approve"} onClick={() => act("approve")}>
                 {busyAction === "approve" ? "Approving…" : "Ask for quotes"}
               </Button>
             </div>

@@ -26,11 +26,15 @@ export function HomeActions() {
     setBusyAction("reset");
     start(async () => {
       try {
-        await resetDemo();
+        const result = await resetDemo();
+        if (!result.ok) {
+          setNotice({ tone: "error", text: result.error ?? "Could not reset demo. Try again." });
+          return;
+        }
         setNotice({ tone: "ok", text: "Demo data reset." });
         router.refresh();
-      } catch (e) {
-        setNotice({ tone: "error", text: e instanceof Error ? e.message : "Could not reset demo. Try again." });
+      } catch {
+        setNotice({ tone: "error", text: "Could not reset demo. Try again." });
       } finally {
         setBusyAction(null);
       }
@@ -75,8 +79,8 @@ export function HomeActions() {
             ? { tone: "ok", text: "Stock check started." }
             : { tone: "error", text: result.error ?? "Stock check failed. Try again." },
         );
-      } catch (e) {
-        setNotice({ tone: "error", text: e instanceof Error ? e.message : "Stock check failed. Try again." });
+      } catch {
+        setNotice({ tone: "error", text: "Stock check failed. Try again." });
       } finally {
         setBusyAction(null);
       }
@@ -90,6 +94,10 @@ export function HomeActions() {
     start(async () => {
       try {
         const result = await clearTestRequests();
+        if (!result.ok) {
+          setNotice({ tone: "error", text: result.error });
+          return;
+        }
         setNotice({
           tone: "ok",
           text: result.removed
@@ -97,8 +105,8 @@ export function HomeActions() {
             : "No extra test requests found; demo details refreshed.",
         });
         router.refresh();
-      } catch (e) {
-        setNotice({ tone: "error", text: e instanceof Error ? e.message : "Could not clear test requests." });
+      } catch {
+        setNotice({ tone: "error", text: "Could not clear test requests." });
       } finally {
         setBusyAction(null);
       }
@@ -114,13 +122,13 @@ export function HomeActions() {
       <Popover placement="bottom end" className="w-72">
         <PopoverHeader title="Demo tools" description="For trying Zeke out with sample data." />
         <div className="flex flex-col gap-1.5">
-          <Button variant="secondary" size="small" leadingIcon={RiSearchEyeLine} disabled={pending} onClick={handleStockCheck}>
+          <Button variant="secondary" size="small" leadingIcon={RiSearchEyeLine} disabled={pending} isLoading={busyAction === "stock"} onClick={handleStockCheck}>
             {busyAction === "stock" ? "Checking…" : "Run stock check"}
           </Button>
-          <Button variant="secondary" size="small" leadingIcon={RiCalendarCheckLine} disabled={pending} onClick={handleRefreshDates}>
+          <Button variant="secondary" size="small" leadingIcon={RiCalendarCheckLine} disabled={pending} isLoading={busyAction === "dates"} onClick={handleRefreshDates}>
             {busyAction === "dates" ? "Refreshing…" : confirmDates ? "Confirm refresh?" : "Refresh demo dates"}
           </Button>
-          <Button variant="secondary" size="small" leadingIcon={RiDeleteBin6Line} disabled={pending} onClick={handleClearTests}>
+          <Button variant="secondary" size="small" leadingIcon={RiDeleteBin6Line} disabled={pending} isLoading={busyAction === "tidy"} onClick={handleClearTests}>
             {busyAction === "tidy" ? "Clearing…" : "Clear test requests"}
           </Button>
           <Button
@@ -128,6 +136,7 @@ export function HomeActions() {
             size="small"
             leadingIcon={RiRefreshLine}
             disabled={pending}
+            isLoading={busyAction === "reset"}
             onClick={handleResetClick}
             onBlur={() => setConfirmReset(false)}
           >

@@ -5,6 +5,7 @@ import type {
   ReactNode,
   Ref,
 } from "react";
+import { SpinnerGlyph, type SpinnerSize } from "@/components/base/spinner/spinner";
 import { cx, sortCx } from "@/utils/cx";
 import { directionalIconClass } from "@/utils/directional-icon";
 
@@ -40,6 +41,10 @@ import { directionalIconClass } from "@/utils/directional-icon";
  * For icon-only buttons:
  *   <Button iconOnly leadingIcon={RiAddLine} aria-label="Add" />
  *
+ * `isLoading` swaps the leading icon (or the only icon) for a Spinner of the
+ * same box, so the width never jumps, and marks the button busy and disabled.
+ * Change the label alongside it ("Approve" → "Approving…") to say what runs.
+ *
  * The HTML `type` prop is preserved; Figma's "Type" enum is renamed to
  * `variant` to avoid the clash.
  */
@@ -59,6 +64,8 @@ export interface ButtonProps
   iconOnly?: boolean;
   leadingIcon?: IconComponent;
   trailingIcon?: IconComponent;
+  /** Show a spinner in place of the leading icon; sets aria-busy and disables the button. */
+  isLoading?: boolean;
   children?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 }
@@ -142,15 +149,20 @@ const styles = sortCx({
   },
 });
 
+/** Spinner sizes matching each icon box, so a loading button keeps its width. */
+const SPINNER_SIZE: Record<ButtonSize, SpinnerSize> = { medium: "md", small: "sm", xs: "xs" };
+
 export function Button({
   variant = "primary",
   size = "medium",
   iconOnly = false,
   leadingIcon: Leading,
   trailingIcon: Trailing,
+  isLoading = false,
   children,
   className,
   type = "button",
+  disabled,
   ref,
   ...props
 }: ButtonProps) {
@@ -158,16 +170,25 @@ export function Button({
     <button
       ref={ref}
       type={type}
+      disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       className={cx(
         styles.base,
         styles.size[size],
         styles.variant[variant],
         iconOnly && styles.iconOnlySize[size],
+        isLoading && "disabled:cursor-progress",
         className,
       )}
       {...props}
     >
-      {Leading ? <Leading className={cx(styles.icon[size], directionalIconClass(Leading))} aria-hidden /> : null}
+      {isLoading ? (
+        <span className={cx(styles.icon[size], "inline-flex items-center justify-center")} aria-hidden>
+          <SpinnerGlyph size={SPINNER_SIZE[size]} track={false} className="text-current" />
+        </span>
+      ) : Leading ? (
+        <Leading className={cx(styles.icon[size], directionalIconClass(Leading))} aria-hidden />
+      ) : null}
       {!iconOnly && children !== undefined && children !== null && (
         <span className={styles.label[size]}>{children}</span>
       )}

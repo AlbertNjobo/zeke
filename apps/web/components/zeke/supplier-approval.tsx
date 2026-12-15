@@ -14,18 +14,20 @@ export function SupplierApproval({ supplierId, name, compact = false }: { suppli
         size="small"
         aria-label={`Approve ${name}`}
         disabled={pending}
+        isLoading={pending}
         onClick={() =>
           startTransition(async () => {
             setError(undefined);
             try {
-              await approveSupplier(supplierId);
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "That didn't work.");
+              const result = await approveSupplier(supplierId);
+              if (!result.ok) setError(result.error ?? "That didn't work.");
+            } catch {
+              setError("That didn't work. Try again.");
             }
           })
         }
       >
-        {compact ? "Approve" : `Approve ${name}`}
+        {pending ? "Approving…" : compact ? "Approve" : `Approve ${name}`}
       </Button>
       {error ? <span role="alert" className="text-body-2-regular text-text-error-primary">{error}</span> : null}
     </div>
