@@ -51,6 +51,8 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
   const [deleteTarget, setDeleteTarget] = useState<PurchaseRowItem | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savingView, setSavingView] = useState(false);
+  const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
 
   const counts = useMemo(
     () => ({
@@ -133,20 +135,44 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
 
   async function handleSaveView(event: React.FormEvent) {
     event.preventDefault();
-    const res = await saveView({
-      scope: "purchases",
-      name: viewName,
-      filter,
-      query: query.trim() || undefined,
-    });
-    if (!res.ok) {
-      setError(res.error ?? "Could not save view.");
-      return;
+    if (savingView) return;
+    setSavingView(true);
+    setError(null);
+    try {
+      const res = await saveView({
+        scope: "purchases",
+        name: viewName,
+        filter,
+        query: query.trim() || undefined,
+      });
+      if (!res.ok) {
+        setError(res.error ?? "Could not save view.");
+        return;
+      }
+      setViewName("");
+      setSavingViewOpen(false);
+      setActiveViewId(res.view?.id ?? null);
+      router.refresh();
+    } catch {
+      setError("Could not save view. Try again.");
+    } finally {
+      setSavingView(false);
     }
-    setViewName("");
-    setSavingViewOpen(false);
-    setActiveViewId(res.view?.id ?? null);
-    router.refresh();
+  }
+
+  async function handleDeleteView(id: string) {
+    if (deletingViewId) return;
+    setDeletingViewId(id);
+    setError(null);
+    try {
+      await deleteSavedView(id);
+      if (activeViewId === id) setActiveViewId(null);
+      router.refresh();
+    } catch {
+      setError("Could not delete the view. Try again.");
+    } finally {
+      setDeletingViewId(null);
+    }
   }
 
   function applySavedView(v: SavedView) {
@@ -256,8 +282,8 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
             className="min-w-56 flex-1"
             isRequired
           />
-          <Button type="submit" size="small">
-            Save
+          <Button type="submit" size="small" isLoading={savingView}>
+            {savingView ? "Saving…" : "Save"}
           </Button>
           <Button type="button" size="small" variant="secondary" onClick={() => setSavingViewOpen(false)}>
             Cancel
@@ -288,18 +314,20 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                     className="absolute inset-0 rounded-full bg-accent-50"
                   />
                 ) : null}
-                <button type="button" onClick={() => applySavedView(v)} className="relative z-10 outline-none">
+                <button
+                  type="button"
+                  onClick={() => applySavedView(v)}
+                  className="relative z-10 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                >
                   {v.name}
                 </button>
                 <button
                   type="button"
                   aria-label={`Delete view ${v.name}`}
-                  onClick={async () => {
-                    await deleteSavedView(v.id);
-                    if (activeViewId === v.id) setActiveViewId(null);
-                    router.refresh();
-                  }}
-                  className="relative z-10 flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary hover:text-text-error-primary"
+                  disabled={deletingViewId !== null}
+                  aria-busy={deletingViewId === v.id || undefined}
+                  onClick={() => void handleDeleteView(v.id)}
+                  className="relative z-10 flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
                 >
                   <RiCloseLine className="size-3" aria-hidden />
                 </button>

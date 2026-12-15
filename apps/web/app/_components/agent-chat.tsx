@@ -13,6 +13,7 @@ import {
 import { useEveAgent } from "eve/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiStopFill } from "@remixicon/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,7 +22,7 @@ import {
   ConversationScrollButton,
   ConversationTopFade,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputButton,
@@ -34,15 +35,40 @@ import { Button } from "@/components/base/buttons/button";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
+import { EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
+import { OpenUIMessageText } from "@/components/zeke/openui-message";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
-import { AgentMessage, extractRestockIds } from "./agent-message";
+import { AgentMessage, extractRestockIds, WORKING_LINES } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
 const DEFAULT_AGENT_NAME = "Zeke";
 const AGENT_NAME = WEB_CHAT_AGENT ?? DEFAULT_AGENT_NAME;
 
-export function AgentChat({
+type AgentChatProps = Omit<Parameters<typeof AgentChatSession>[0], "onNewChat">;
+
+/**
+ * The chat, plus "New chat". A new chat on /s rewrites the address bar to /s/<id> without the
+ * router seeing it, so pushing /s would keep this chat mounted; there it starts afresh in place.
+ * Anywhere else it is an ordinary client navigation to /s.
+ */
+export function AgentChat(props: AgentChatProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [chatKey, setChatKey] = useState(0);
+  const startNewChat = () => {
+    if (pathname === "/s" && props.sessionId === undefined && !props.initialPrompt?.trim()) {
+      History.prototype.replaceState.call(window.history, window.history.state, "", "/s");
+      setChatKey((key) => key + 1);
+      router.refresh();
+      return;
+    }
+    router.push("/s");
+  };
+  return <AgentChatSession key={chatKey} {...props} onNewChat={startNewChat} />;
+}
+
+function AgentChatSession({
   sessionId,
   sessionless = false,
   initialPrompt,
@@ -54,6 +80,7 @@ export function AgentChat({
   initialLinkedRestockIds,
   backHref,
   backLabel,
+  onNewChat,
 }: {
   readonly sessionId?: string;
   readonly sessionless?: boolean;
@@ -73,8 +100,12 @@ export function AgentChat({
   /** Where the header's back link goes, e.g. the chat archive. */
   readonly backHref?: string;
   readonly backLabel?: string;
+  readonly onNewChat?: () => void;
 }) {
   const router = useRouter();
+  const reduced = useReducedMotion();
+  // A saved chat paints its text first; the live replay then fades in over it.
+  const hadHistory = useRef((history?.length ?? 0) > 0).current;
   const pathname = usePathname();
   const panel = useOptionalZekePanel();
   const [cancellationError, setCancellationError] = useState<string>();
@@ -278,7 +309,7 @@ export function AgentChat({
       )}
     >
       {showConversationLayout && !embedded ? (
-        <ChatHeader canStartNewChat={activeSessionId !== undefined} backHref={backHref} backLabel={backLabel} />
+        <ChatHeader canStartNewChat={activeSessionId !== undefined} onNewChat={onNewChat} backHref={backHref} backLabel={backLabel} />
       ) : null}
 
       {showConversationLayout && !embedded && linkedRestockIds.length > 0 ? (
@@ -307,15 +338,36 @@ export function AgentChat({
         >
           <ConversationTopFade className="top-0" />
           <ConversationContent className={embedded ? "w-full gap-5 px-4 pt-4 pb-6" : "mx-auto w-full max-w-3xl gap-6 px-4 pt-6 pb-8 sm:px-6"}>
-            {showHistory
-              ? history!.map((message, i) => (
-                  <Message key={`history-${i}`} from={message.role}>
-                    <MessageContent>
-                      {message.role === "assistant" ? <MessageResponse>{message.text}</MessageResponse> : <p className="whitespace-pre-wrap">{message.text}</p>}
-                    </MessageContent>
-                  </Message>
-                ))
-              : null}
+            {/* The saved text and the live replay render the same way; when the replay arrives the
+                saved copy pops out of flow and fades over it, so nothing remounts with a jump. */}
+            <AnimatePresence initial={false} mode="popLayout">
+              {showHistory ? (
+                <motion.div
+                  key="history"
+                  exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.15, ease: EASE_OUT } }}
+                  className="flex flex-col [gap:inherit]"
+                >
+                  {history!.map((message, i) => (
+                    <Message key={`history-${i}`} from={message.role}>
+                      <MessageContent>
+                        {message.role === "assistant" ? (
+                          <OpenUIMessageText text={message.text} isStreaming={false} />
+                        ) : (
+                          <p className="whitespace-pre-wrap">{message.text}</p>
+                        )}
+                      </MessageContent>
+                    </Message>
+                  ))}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+            {!isEmpty ? (
+              <motion.div
+                initial={hadHistory && !reduced ? { opacity: 0 } : false}
+                animate={{ opacity: 1 }}
+                transition={reduced ? INSTANT : { duration: 0.15, ease: EASE_OUT }}
+                className="flex flex-col [gap:inherit]"
+              >
             {agent.messages.map((message) =>
               showPendingThinking &&
               isPendingAssistantShell &&
@@ -340,6 +392,8 @@ export function AgentChat({
                 />
               ),
             )}
+              </motion.div>
+            ) : null}
             {showPendingThinking ? <PendingActivity activity={now} /> : null}
             {errorMessage ? <ErrorMessage message={errorMessage} /> : null}
           </ConversationContent>
@@ -425,7 +479,17 @@ function ErrorMessage({ message }: { readonly message: string }) {
   );
 }
 
-function ChatHeader({ canStartNewChat, backHref, backLabel }: { readonly canStartNewChat: boolean; readonly backHref?: string; readonly backLabel?: string }) {
+function ChatHeader({
+  canStartNewChat,
+  onNewChat,
+  backHref,
+  backLabel,
+}: {
+  readonly canStartNewChat: boolean;
+  readonly onNewChat?: () => void;
+  readonly backHref?: string;
+  readonly backLabel?: string;
+}) {
   return (
     <header className="relative z-20 h-14 shrink-0">
       <div className="relative mx-auto flex h-full w-full max-w-3xl items-center justify-center bg-background-full px-24">
@@ -445,7 +509,7 @@ function ChatHeader({ canStartNewChat, backHref, backLabel }: { readonly canStar
             aria-label="Start a new chat"
             className="absolute end-4 top-1/2 -translate-y-1/2 pe-4 sm:end-6"
             leadingIcon={RiAddLine}
-            onClick={() => window.location.assign("/s")}
+            onClick={onNewChat}
             size="small"
             type="button"
             variant="ghost"
@@ -486,14 +550,19 @@ function PendingActivity({ activity }: { readonly activity: Activity }) {
 function activityLabel(activity: Activity): string {
   switch (activity.kind) {
     case "calling":
-      return activity.names.join(", ");
+      // The buyer's words for what is running, never the raw tool ids.
+      return friendlyLine(activity.names) ?? "Working…";
     case "waiting-on-tasks":
-      return `Waiting on ${activity.tasks.map((task) => task.name).join(", ")}`;
+      return friendlyLine(activity.tasks.map((task) => task.name)) ?? "Waiting on a helper…";
     case "compacting":
       return "Compacting the conversation";
     default:
-      return "Thinking";
+      return "Thinking…";
   }
+}
+
+function friendlyLine(names: readonly string[]): string | undefined {
+  return names.map((name) => WORKING_LINES[name]).find((line) => line !== undefined);
 }
 
 function toErrorMessage(error: unknown): string {

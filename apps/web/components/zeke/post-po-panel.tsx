@@ -111,7 +111,7 @@ export function PostPoPanel({
 
         {delivery ? (
           <div className="flex flex-col gap-2 text-body-2-regular text-text-secondary">
-            <p className="flex items-center gap-1.5 font-medium text-text-primary">
+            <p className="flex items-center gap-1.5 text-body-2-medium text-text-primary">
               <RiCheckLine className="size-4 shrink-0 text-state-success-mark" aria-hidden />
               Received {delivery.quantityReceived} {unit} on {longTime(delivery.receivedAt)}
             </p>
@@ -163,8 +163,8 @@ export function PostPoPanel({
               </p>
             ) : null}
             <div>
-              <Button type="submit" size="small" disabled={deliveryPending}>
-                {deliveryPending ? "Recording…" : "Mark received & restock"}
+              <Button type="submit" size="small" disabled={deliveryPending} isLoading={deliveryPending}>
+                {deliveryPending ? "Recording…" : "Mark received"}
               </Button>
             </div>
           </form>
@@ -192,7 +192,7 @@ export function PostPoPanel({
 
         {invoice && !recheckInvoice ? (
           <div className="flex flex-col gap-2.5 text-body-2-regular text-text-secondary">
-            <p className="flex items-center gap-1.5 font-medium text-text-primary">
+            <p className="flex items-center gap-1.5 text-body-2-medium text-text-primary">
               {invoice.status === "matched" ? (
                 <RiCheckLine className="size-4 shrink-0 text-state-success-mark" aria-hidden />
               ) : (
@@ -203,7 +203,7 @@ export function PostPoPanel({
             <p className="text-caption-1-regular tabular-nums">
               PO {po.number} total: {currency} {formatMoney(invoice.expectedInclVat)} incl. VAT
               {invoice.status === "variance" ? (
-                <span className="ms-1.5 font-medium text-text-error-primary">
+                <span className="ms-1.5 text-caption-1-medium text-text-error-primary">
                   ({invoice.varianceAmount > 0 ? "+" : ""}
                   {currency} {formatMoney(invoice.varianceAmount)} variance)
                 </span>
@@ -255,7 +255,7 @@ export function PostPoPanel({
               </p>
             ) : null}
             <div className="flex items-center gap-2">
-              <Button type="submit" size="small" variant="secondary" disabled={invoicePending}>
+              <Button type="submit" size="small" variant="secondary" disabled={invoicePending} isLoading={invoicePending}>
                 {invoicePending ? "Checking…" : "Verify against PO"}
               </Button>
               {recheckInvoice ? (

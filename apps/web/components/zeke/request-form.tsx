@@ -597,7 +597,7 @@ export function RequestForm({
                 <button
                   type="button"
                   onClick={() => loadDraft(d)}
-                  className="max-w-48 truncate outline-none hover:underline"
+                  className="max-w-48 truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
                   {d.need}
                 </button>
@@ -605,7 +605,7 @@ export function RequestForm({
                   type="button"
                   aria-label={`Delete draft ${d.need}`}
                   onClick={() => void handleDeleteDraft(d.id)}
-                  className="flex size-5 items-center justify-center rounded text-foreground-icon-tertiary hover:text-text-error-primary"
+                  className="flex size-5 items-center justify-center rounded text-foreground-icon-tertiary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
                   <RiDeleteBinLine className="size-3" aria-hidden />
                 </button>

@@ -11,8 +11,9 @@ import type {
 } from "eve/react";
 import { signInEnding } from "eve/events";
 import { usePathname } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import {
+  RiArrowRightSLine,
   RiBrainLine,
   RiCheckboxCircleLine,
   RiCheckLine,
@@ -58,6 +59,7 @@ import {
 import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
 import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { LivePurchaseCard, PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
+import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
 import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
 
@@ -363,9 +365,10 @@ function Steps({
       : [],
   );
 
-  // Hide finished internal tool traces ("Structure the purchase request >") once Zeke is done.
+  // Once Zeke is done, the steps fold to one line rather than vanishing, so the reply below
+  // stays where it is; the buyer can still open them.
   if (!working && !waiting && !endedInFailure && approvals.length === 0) {
-    return null;
+    return <StepsSummary count={steps.length} took={duration(steps, view)} lines={lines} />;
   }
 
   const activeStep = steps.find((step, i) => states[i] === "working");
@@ -413,6 +416,34 @@ function Steps({
   );
 }
 
+/** A finished run of steps as one line ("Worked through 3 steps"), opening to the full list. */
+function StepsSummary({ count, took, lines }: { readonly count: number; readonly took?: string; readonly lines: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex w-full min-w-0 flex-col">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="group/steps-summary flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      >
+        <TraceLine>
+          <TraceTitle>
+            Worked through {count} step{count === 1 ? "" : "s"}
+          </TraceTitle>
+          {took ? <TraceDescription>{took.trim()}</TraceDescription> : null}
+        </TraceLine>
+        <TraceIcon className="text-text-secondary transition-transform group-aria-expanded/steps-summary:rotate-90 motion-reduce:transition-none rtl:-scale-x-100">
+          <RiArrowRightSLine />
+        </TraceIcon>
+      </button>
+      <AnimatedCollapse open={open}>
+        <div className="mt-2 mb-1 ms-[calc(--spacing(2)-1px)] min-w-0 border-s border-separator-border pe-1 ps-4">{lines}</div>
+      </AnimatedCollapse>
+    </div>
+  );
+}
+
 function stepState(step: Step, view: SessionView): "working" | "waiting" | "failed" | "done" {
   if (step.type === "reasoning") return step.state === "streaming" ? "working" : "done";
   const state = callState(view, step.callId);
@@ -435,7 +466,7 @@ function duration(steps: readonly Step[], view: SessionView): string | undefined
 }
 
 /** What Zeke is doing, in the buyer's words, while each tool runs (Omnea's named progress lines). */
-const WORKING_LINES: Record<string, string> = {
+export const WORKING_LINES: Record<string, string> = {
   check_stock: "Checking your stock…",
   manage_stock: "Updating your stock…",
   propose_restock: "Working out what to reorder…",
