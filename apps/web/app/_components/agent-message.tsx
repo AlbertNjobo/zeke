@@ -58,6 +58,7 @@ import {
 import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
 import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { LivePurchaseCard, PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
+import { WebSearchCard } from "@/components/zeke/web-search-card";
 import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
 
@@ -77,6 +78,9 @@ interface Asks {
 
 type EveFilePart = Extract<EveMessagePart, { type: "file" }>;
 type Step = Extract<EveMessagePart, { type: "reasoning" | "tool" }>;
+
+/** Zeke's picture-and-pages web search, shown as a live card. */
+const SEARCH_TOOL = "search_products";
 
 export function extractRestockIds(message: EveMessage): string[] {
   if (message.role !== "assistant") return [];
@@ -255,9 +259,10 @@ function blocksOf(parts: readonly EveMessagePart[], asks: Asks): (EveMessagePart
   const blocks: (EveMessagePart | Step[])[] = [];
   for (const part of parts) {
     if (part.type === "tool" && part.kind === "control") continue;
+    // A web search gets its own live card in the reply instead of folding into the steps list.
     const isStep =
       part.type === "reasoning" ||
-      (part.type === "tool" && asks.questionsFor(part.callId).length === 0);
+      (part.type === "tool" && part.name !== SEARCH_TOOL && asks.questionsFor(part.callId).length === 0);
     const last = blocks.at(-1);
     if (!isStep) blocks.push(part);
     else if (Array.isArray(last)) last.push(part as Step);
@@ -298,6 +303,9 @@ function AgentMessagePart({
     case "interaction":
       return <InteractionPrompt asks={asks} part={part} />;
     case "tool":
+      if (part.name === SEARCH_TOOL) {
+        return <WebSearchCard input={part.input} output={part.output} error={part.error?.message} onSendText={onSendText} />;
+      }
       return (
         <div className="space-y-4">
           {asks.questionsFor(part.callId).map((question) => {
@@ -444,6 +452,7 @@ const WORKING_LINES: Record<string, string> = {
   discover_new_suppliers: "Searching for new suppliers…",
   discover_suppliers: "Searching for new suppliers…",
   web_search: "Searching the web…",
+  search_products: "Searching the web…",
   propose_shortlist: "Picking suppliers to ask…",
   add_supplier: "Adding the supplier…",
   send_rfqs: "Sending quote requests…",
