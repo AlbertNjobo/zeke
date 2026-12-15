@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { databaseEnabled, readWithVersion, resetDatabase, writeIfVersion } from "./db";
+import { databaseEnabled, readVersion, readWithVersion, resetDatabase, writeIfVersion } from "./db";
 import { seedState } from "./seed";
 import type { ZekeState } from "./types";
 
@@ -35,9 +35,13 @@ async function write(state: ZekeState) {
   await rename(tmp, file);
 }
 
+/** Newest-first logs are trimmed on every save so the single state row cannot grow without bound. */
+const MAX_ACTIVITY = 100;
+
 /** Older state is still valid; fill in fields added after it was written. */
 function normalize(state: ZekeState): ZekeState {
   if (!Array.isArray(state.auditLog)) state.auditLog = [];
+  if (Array.isArray(state.activity) && state.activity.length > MAX_ACTIVITY) state.activity.length = MAX_ACTIVITY;
   if (!state.character) state.character = { state: "idle", expression: "attentif", at: new Date().toISOString() };
   if (!state.emailThreads) state.emailThreads = {};
   if (typeof state.company.maxChases !== "number") state.company.maxChases = 1;
@@ -93,6 +97,20 @@ export async function readState(): Promise<ZekeState> {
   }
 }
 
+/**
+ * A cheap token that changes whenever the state does, for clients polling for updates:
+ * the row's version in the database, or the state file's modification time locally.
+ */
+export async function readStateVersion(): Promise<string> {
+  if (databaseEnabled()) return String(await readVersion());
+  try {
+    return String((await stat(stateFile())).mtimeMs);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return "0";
+  }
+}
+
 /** Read, change and save in one step. Throw inside `change` to abort without saving. */
 export async function updateState<T>(change: (state: ZekeState) => T): Promise<T> {
   if (databaseEnabled()) {
@@ -108,7 +126,7 @@ export async function updateState<T>(change: (state: ZekeState) => T): Promise<T
   const run = fileQueue.then(async () => {
     const state = await readState();
     const result = change(state);
-    await write(state);
+    await write(normalize(state));
     return result;
   });
   fileQueue = run.catch(() => undefined);
