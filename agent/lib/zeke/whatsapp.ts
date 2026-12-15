@@ -26,6 +26,14 @@ export function waNumber(phone: string) {
   return phone.replace(/[^\d]/g, "");
 }
 
+/**
+ * A click-to-chat link (wa.me) that opens WhatsApp to Zeke's number with `text` typed in. The supplier
+ * presses send, which opens the 24-hour window, so Zeke can reply without a paid template.
+ */
+export function whatsappChatLink(zekeNumber: string, text: string) {
+  return `https://wa.me/${waNumber(zekeNumber)}?text=${encodeURIComponent(text)}`;
+}
+
 /** A usable WhatsApp number, not a demo placeholder or "not provided". */
 export function isRealNumber(phone: string) {
   const digits = waNumber(phone);
