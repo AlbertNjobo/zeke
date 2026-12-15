@@ -15,13 +15,12 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
 
   return (
     <AppShell>
-      <PageHeader actions={<NewRequestButton />}>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Chat archive</h1>
+      <PageHeader title="Chat archive" actions={<NewRequestButton />}>
         <ReviewBadge tone="neutral">{archives.length} saved</ReviewBadge>
         <span className="text-body-2-regular text-text-secondary">Search past chats with Zeke</span>
       </PageHeader>
 
-      <div className="flex w-full max-w-270 flex-col gap-5 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-5 px-5 py-6 md:px-8">
         <ArchiveSearch initialQuery={q ?? ""} />
 
         <p role="status" className="text-body-2-regular text-text-secondary">
@@ -32,7 +31,9 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
         {archives.length === 0 ? (
           <TrayCard>
             <p className="text-body-regular text-text-secondary">
-              No saved chats yet. Ask Zeke something on Overview and it will appear here.
+              {query
+                ? `No chats match “${q?.trim()}”. Try a shorter word, or clear the search.`
+                : "No saved chats yet. Ask Zeke something on Overview and it will appear here."}
             </p>
           </TrayCard>
         ) : (
@@ -46,7 +47,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
                   >
                     <span className="truncate text-body-medium text-text-primary">{chat.title}</span>
                     <span className="shrink-0 text-caption-1-regular tabular-nums text-text-tertiary">
-                      {fullTime(chat.at)} · {chat.messageCount} msgs
+                      {fullTime(chat.at)} · {chat.messageCount} {chat.messageCount === 1 ? "message" : "messages"}
                     </span>
                   </Link>
                 </li>

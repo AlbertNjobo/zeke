@@ -60,7 +60,7 @@ export default async function HomePage() {
     } else {
       supplierSpendMap.set(id, {
         id,
-        name: supplierById(state, id)?.name ?? id,
+        name: supplierById(state, id)?.name ?? "Unknown supplier",
         spent: orderTotal,
         orderCount: 1,
       });
@@ -75,10 +75,10 @@ export default async function HomePage() {
   return (
     <AppShell>
       <PageHeader
+        title="Overview"
         // One starting point: the "What do you need?" box below. Header actions are demo tools only.
         actions={<HomeActions />}
       >
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Overview</h1>
         <ReviewBadge tone="neutral">Demo · {state.company.name}</ReviewBadge>
       </PageHeader>
 
@@ -211,7 +211,7 @@ function workingRow(state: ZekeState, r: Restock): TaskRow {
     group: searching ? "Finding suppliers" : counts.expected && counts.received < counts.expected ? "Waiting on quotes" : "Comparing and drafting",
     chip: risk.atRisk ? "At risk" : counts.expected ? `${counts.received}/${counts.expected} quotes` : "Searching",
     chipTone: risk.atRisk ? "attention" : "neutral",
-    title: r.request?.need ?? item?.name ?? r.itemId,
+    title: r.request?.need ?? item?.name ?? "Item",
     line: step?.label ?? "With Zeke",
     amount: r.estimate > 0 ? `~AED ${formatMoney(r.estimate)}` : undefined,
     due: formatDeadline(r.deadline, r.createdAt),
@@ -228,8 +228,8 @@ function doneRow(state: ZekeState, r: Restock): TaskRow {
     group: sent ? "Orders sent" : "Dropped",
     chip: sent ? "PO sent" : "Dropped",
     chipTone: sent ? "success" : "neutral",
-    title: r.request?.need ?? item?.name ?? r.itemId,
-    line: sent ? `${r.po!.number} to ${supplierById(state, r.po!.supplierId)?.name ?? r.po!.supplierId}${r.po!.simulated ? " · simulated" : ""}` : "Nothing was sent",
+    title: r.request?.need ?? item?.name ?? "Item",
+    line: sent ? `${r.po!.number} to ${supplierById(state, r.po!.supplierId)?.name ?? "Unknown supplier"}${r.po!.simulated ? " · simulated" : ""}` : "Nothing was sent",
     amount: sent ? `AED ${formatMoney(poTotals(r.po!, state.company.vatRate).total)}` : undefined,
     action: sent ? "View" : "Open",
   };
@@ -241,7 +241,7 @@ function doneRow(state: ZekeState, r: Restock): TaskRow {
  */
 function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
   const item = itemById(state, r.itemId);
-  const name = r.request?.need ?? item?.name ?? r.itemId;
+  const name = r.request?.need ?? item?.name ?? "Item";
   const unit = r.request?.unit ?? item?.unit ?? "units";
   const due = formatDeadline(r.deadline, r.createdAt);
   const href = `/conversations/${r.id}`;
@@ -265,16 +265,16 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
               action: "Review",
             };
       case "shortlist": {
-        const names = r.shortlist?.entries.map((e) => supplierById(state, e.supplierId)?.name ?? e.supplierId) ?? [];
+        const names = r.shortlist?.entries.map((e) => supplierById(state, e.supplierId)?.name ?? "Unknown supplier") ?? [];
         return { key: `${r.id}-shortlist`, href, group, chip: "Shortlist", title: name, line: `Ask ${names.join(", ")} for quotes?`, due, action: "Approve" };
       }
       case "retry": {
         const failed = failedRfqs(r);
-        const names = failed.map((q) => supplierById(state, q.supplierId)?.name ?? q.supplierId).join(", ");
+        const names = failed.map((q) => supplierById(state, q.supplierId)?.name ?? "Unknown supplier").join(", ");
         return { key: `${r.id}-retry`, href: `${href}#decision-retry`, group, chip: "Send failed", title: name, line: `Not sent to ${names}. ${failureText(failed[0])}`, due, action: "Retry" };
       }
       case "po": {
-        const winner = r.po ? (supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId) : "";
+        const winner = r.po ? (supplierById(state, r.po.supplierId)?.name ?? "Unknown supplier") : "";
         return {
           key: `${r.id}-po`,
           href,

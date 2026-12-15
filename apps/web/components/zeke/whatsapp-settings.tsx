@@ -18,6 +18,24 @@ export interface WhatsAppTestTarget {
  * Live WhatsApp delivery test for suppliers with a configured phone number, showing whether each
  * supplier's 24-hour customer-service window is currently open or needs an approved template.
  */
+/** Meta's health-status entity types, in the words a business owner uses. */
+const ENTITY_LABEL: Record<string, string> = {
+  PHONE_NUMBER: "Phone number",
+  WABA: "WhatsApp account",
+  BUSINESS: "Business",
+  APP: "App",
+};
+
+function entityLabel(type: string): string {
+  return ENTITY_LABEL[type.toUpperCase()] ?? "WhatsApp";
+}
+
+/** Meta's suggested fix, else its description; the generic fallback names the raw entity type, so drop it. */
+function blockerText(b: { entityType: string; solution?: string; description: string }): string {
+  if (b.solution) return b.solution;
+  return b.description.startsWith("Messaging is blocked on") ? "Messaging is blocked." : b.description;
+}
+
 export function WhatsAppSettings({
   targets,
   whatsappLive,
@@ -112,8 +130,7 @@ export function WhatsAppSettings({
             </span>
             {health.blockers.map((b, idx) => (
               <p key={`${b.entityType}-${b.entityId}-${idx}`} className="text-caption-1-regular text-text-secondary">
-                {b.entityType}
-                {b.code ? ` (error ${b.code})` : ""}: {b.solution ?? b.description}
+                {entityLabel(b.entityType)}: {blockerText(b)}
               </p>
             ))}
           </div>

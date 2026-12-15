@@ -19,12 +19,12 @@ export default async function CalendarPage() {
 
   for (const r of state.restocks) {
     if (r.status === "skipped") continue;
-    const title = r.request?.need ?? itemById(state, r.itemId)?.name ?? r.itemId;
+    const title = r.request?.need ?? itemById(state, r.itemId)?.name ?? "Item";
     const dueMs = resolveDeadline(r.deadline, r.createdAt);
     if (dueMs !== undefined) {
       const date = toDubaiIso(dueMs);
       if (r.po) {
-        const sup = supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId;
+        const sup = supplierById(state, r.po.supplierId)?.name ?? "Unknown supplier";
         events.push({
           id: `po-${r.id}`,
           date,
@@ -69,13 +69,12 @@ export default async function CalendarPage() {
 
   return (
     <AppShell>
-      <PageHeader actions={<NewRequestButton />}>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Calendar</h1>
+      <PageHeader title="Calendar" actions={<NewRequestButton />}>
         <span className="text-body-2-regular text-text-secondary">
           PO deliveries, quote deadlines, and projected stock reorders
         </span>
       </PageHeader>
-      <div className="flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
         <ProcurementCalendar events={events} todayIso={todayIso} />
       </div>
     </AppShell>

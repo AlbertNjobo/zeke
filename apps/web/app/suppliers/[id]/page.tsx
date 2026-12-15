@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { AppShell } from "@/components/zeke/app-shell";
+import { AppShell, DetailHeader } from "@/components/zeke/app-shell";
 import { channelIcon } from "@/components/zeke/channel";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
 import { DeleteSupplierButton, SupplierEditor } from "@/components/zeke/supplier-editor";
@@ -38,7 +38,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
     .filter(isOpen)
     .flatMap((r) => {
       const lane = supplierLanes(state, r).find((l) => l.supplierId === supplier.id);
-      return lane ? [{ restockId: r.id, item: itemById(state, r.itemId)?.name ?? r.itemId, lane }] : [];
+      return lane ? [{ restockId: r.id, item: itemById(state, r.itemId)?.name ?? "Item", lane }] : [];
     });
 
   const contacts = [
@@ -55,77 +55,73 @@ export default async function SupplierPage({ params, searchParams }: { params: P
 
   return (
     <AppShell>
-      <div className="flex flex-col gap-5.5 px-5 py-6 md:px-9">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-body-medium text-text-secondary">
-          <Link href="/suppliers" className="hover:text-text-primary">
-            Suppliers
-          </Link>
-          <span className="text-text-tertiary" aria-hidden>
-            /
+      <DetailHeader
+        crumbs={[{ label: "Suppliers", href: "/suppliers" }]}
+        title={supplier.name}
+        badge={<ReviewBadge tone={supplier.approved ? "success" : "attention"}>{supplier.approved ? "Approved" : "New"}</ReviewBadge>}
+        subtitle={`${supplier.contact} · ${supplier.categories}`}
+        leading={
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-text-primary text-body-2-semibold text-background-primary-default" aria-hidden>
+            {supplier.initials}
           </span>
-          <span className="text-text-primary">{supplier.name}</span>
-        </nav>
+        }
+        actions={
+          <>
+            <SupplierEditor supplier={supplier} />
+            <DeleteSupplierButton supplierId={supplier.id} name={supplier.name} redirectToList />
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-4.5">
-          <span className="flex size-16 items-center justify-center rounded-[20px] bg-text-primary text-title-2-semibold text-background-primary-default">{supplier.initials}</span>
-          <div className="flex flex-col gap-1">
-            <h1 className="flex flex-wrap items-center gap-2.5 text-display-4-semibold tracking-tight">
-              {supplier.name}
-              <ReviewBadge tone={supplier.approved ? "success" : "attention"}>{supplier.approved ? "Approved" : "New"}</ReviewBadge>
-            </h1>
-            <span className="text-body-regular text-text-secondary">
-              {supplier.contact} · {supplier.categories}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 md:ms-auto">
-            <ul className="flex flex-wrap gap-2">
+      <nav aria-label="Supplier sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-8">
+        {TABS.map((t) => (
+          <Link
+            key={t.id}
+            href={t.id === "overview" ? `/suppliers/${supplier.id}` : `/suppliers/${supplier.id}?tab=${t.id}`}
+            aria-current={t.id === tab ? "page" : undefined}
+            scroll={false}
+            className={cx(
+              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+              t.id === tab ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+            )}
+          >
+            {t.label}
+            {t.id === "purchases" && purchases.length ? (
+              <span className="rounded-full bg-background-tertiary-default px-1.5 text-caption-2-medium tabular-nums text-text-secondary">{purchases.length}</span>
+            ) : null}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mx-auto flex w-full max-w-240 flex-col gap-5 px-5 py-6 md:px-8">
+        {tab === "overview" ? (
+          <>
+            <ul aria-label="Contact" className="flex flex-wrap gap-2">
               {contacts.map(({ icon: Icon, label, key }) => (
-                <li key={key} className="flex h-8.5 items-center gap-1.5 rounded-full border border-border-button-default bg-background-primary-default px-3 text-body-2-regular">
+                <li key={key} className="flex h-8 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-3 text-body-2-regular">
                   <Icon className="size-3.5 text-foreground-icon-primary" aria-hidden />
                   <bdi dir="ltr">{label}</bdi>
                 </li>
               ))}
             </ul>
-            <SupplierEditor supplier={supplier} />
-            <DeleteSupplierButton supplierId={supplier.id} name={supplier.name} redirectToList />
-          </div>
-        </div>
 
-        <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-          {[
-            ["Orders this year", String(supplier.ordersThisYear)],
-            ["On time", supplier.onTime],
-            ["Replies in", supplier.repliesIn],
-            ["Spent via Zeke", spend ? `AED ${formatMoney(spend)}` : "—"],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-primary-default p-3.5 shadow-card">
-              <dt className="text-caption-1-regular text-text-secondary">{label}</dt>
-              <dd className="text-title-3-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
+            <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+              {[
+                ["Orders this year", String(supplier.ordersThisYear)],
+                ["On time", supplier.onTime],
+                ["Replies in", supplier.repliesIn],
+                ["Spent via Zeke", spend ? `AED ${formatMoney(spend)}` : "—"],
+              ].map(([label, value]) => (
+                <div key={label} className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-primary-default p-3.5 shadow-card">
+                  <dt className="text-caption-1-regular text-text-secondary">{label}</dt>
+                  <dd className="text-title-3-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
 
-        <SupplierIntelligenceGrid supplier={supplier} />
-
-        <nav aria-label="Supplier sections" className="-mx-5 flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:-mx-9 md:px-9">
-          {TABS.map((t) => (
-            <Link
-              key={t.id}
-              href={t.id === "overview" ? `/suppliers/${supplier.id}` : `/suppliers/${supplier.id}?tab=${t.id}`}
-              aria-current={t.id === tab ? "page" : undefined}
-              scroll={false}
-              className={cx(
-                "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-body-2-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                t.id === tab ? "border-text-primary text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
-              )}
-            >
-              {t.label}
-              {t.id === "purchases" && purchases.length ? (
-                <span className="rounded-full bg-background-tertiary-default px-1.5 text-caption-2-medium tabular-nums text-text-secondary">{purchases.length}</span>
-              ) : null}
-            </Link>
-          ))}
-        </nav>
+            <SupplierIntelligenceGrid supplier={supplier} />
+          </>
+        ) : null}
 
         {tab === "overview" && onOpen.length > 0 ? (
           <section aria-label="On open purchases" className="flex flex-col gap-2">
@@ -212,7 +208,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                   <li key={r.id}>
                     <Link href={`/conversations/${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring">
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-body-2-medium text-text-primary">{r.request?.need ?? itemById(state, r.itemId)?.name ?? r.itemId}</span>
+                        <span className="truncate text-body-2-medium text-text-primary">{r.request?.need ?? itemById(state, r.itemId)?.name ?? "Item"}</span>
                         <span className="text-caption-1-regular text-text-secondary">
                           {r.quantity} · {formatDeadline(r.deadline, r.createdAt)}
                           {quote ? ` · quoted AED ${quote.perUnit.toFixed(2)}` : r.rfqs.some((q) => q.supplierId === supplier.id) ? " · asked, no quote yet" : " · on the list"}

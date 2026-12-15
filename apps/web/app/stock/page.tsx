@@ -29,8 +29,7 @@ export default async function StockPage() {
 
   return (
     <AppShell>
-      <PageHeader actions={<NewRequestButton />}>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Stock</h1>
+      <PageHeader title="Stock" actions={<NewRequestButton />}>
         {low > 0 ? (
           <ReviewBadge>{low} below reorder</ReviewBadge>
         ) : (
@@ -39,7 +38,7 @@ export default async function StockPage() {
         <span className="text-body-2-regular text-text-secondary">Checked daily at 06:00 Dubai time</span>
       </PageHeader>
 
-      <div className="flex w-full max-w-320 flex-col gap-5 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-5 px-5 py-6 md:px-8">
         <StockManager items={stock} reorder={reorder} />
       </div>
     </AppShell>

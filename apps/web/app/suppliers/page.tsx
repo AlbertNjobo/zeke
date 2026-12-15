@@ -62,6 +62,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   return (
     <AppShell>
       <PageHeader
+        title="Suppliers"
         actions={
           <>
             <AddSupplierButton />
@@ -69,7 +70,6 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           </>
         }
       >
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Suppliers</h1>
         <span className="text-body-2-regular text-text-secondary">Zeke reaches them by email, WhatsApp and phone. No supplier login needed.</span>
       </PageHeader>
       <nav aria-label="Supplier views" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-8">
@@ -96,7 +96,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         ))}
       </nav>
 
-      <div className="flex w-full max-w-320 flex-col gap-4 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-4 px-5 py-6 md:px-8">
         {tab === "review" ? (
           pending.length === 0 ? (
             <p className="py-8 text-center text-body-2-regular text-text-secondary">Nobody waiting. Suppliers Zeke finds show up here and on the purchase they were found for.</p>

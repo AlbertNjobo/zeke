@@ -1,6 +1,6 @@
 import { RiArrowLeftLine } from "@remixicon/react";
 import Link from "next/link";
-import { AppShell, PageHeader } from "@/components/zeke/app-shell";
+import { AppShell, PAGE_TITLE_CLASS, PageHeader } from "@/components/zeke/app-shell";
 import { agentSettings } from "@zeke/agents";
 import { RequestForm } from "@/components/zeke/request-form";
 import { getState } from "@/lib/zeke/server";
@@ -23,10 +23,10 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           Purchases
         </Link>
         <span className="text-text-tertiary" aria-hidden>/</span>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">New request</h1>
+        <h1 className={PAGE_TITLE_CLASS}>New request</h1>
       </PageHeader>
 
-      <div className="flex w-full max-w-300 flex-col gap-5 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-240 flex-col gap-5 px-5 py-6 md:px-8">
         <RequestForm
           currency={company.currency}
           orderLimit={company.orderLimit}
