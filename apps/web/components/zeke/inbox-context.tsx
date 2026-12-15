@@ -1,9 +1,12 @@
+"use client";
+
 import { RiArrowRightLine } from "@remixicon/react";
 import Link from "next/link";
+import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { Fact } from "@/components/zeke/conversation-parts";
+import { ReviewBadge } from "@/components/zeke/orchestra";
 import { formatDeadline, type Restock, type Supplier } from "@/lib/zeke/views";
-import { windowOpen } from "@zeke/timeline";
 
 /**
  * The record a thread belongs to, beside the conversation (Front, Missive, HubSpot): who the
@@ -14,16 +17,20 @@ export function InboxContext({
   restock,
   itemName,
   step,
+  waOpen = false,
 }: {
   supplier?: Supplier;
   restock?: Restock;
   itemName?: string;
   step?: string;
+  /** Whether the supplier's WhatsApp service window is open, worked out on the server against one clock. */
+  waOpen?: boolean;
 }) {
   const Icon = supplier ? channelIcon[supplier.preferredChannel] : null;
-  const waOpen = supplier ? windowOpen(supplier) : false;
+  const fade = useScrollFade();
   return (
-    <aside aria-label="About this conversation" className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-s border-separator-border p-5 xl:flex">
+    <aside aria-label="About this conversation" className="relative hidden w-80 shrink-0 border-s border-separator-border xl:flex">
+      <div onScroll={fade.onScroll} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
       {supplier ? (
         <section className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4">
           <div className="flex items-start justify-between gap-2">
@@ -31,9 +38,7 @@ export function InboxContext({
               <span className="truncate text-headline-medium">{supplier.name}</span>
               <span className="truncate text-body-2-regular text-text-secondary">{supplier.contact}</span>
             </div>
-            <span className={supplier.approved ? "rounded-full bg-state-success-base px-2 py-0.5 text-caption-2-medium text-state-success-text" : "rounded-full bg-accent-50 px-2 py-0.5 text-caption-2-medium text-accent-700"}>
-              {supplier.approved ? "Approved" : "New"}
-            </span>
+            <ReviewBadge tone={supplier.approved ? "success" : "attention"}>{supplier.approved ? "Approved" : "New"}</ReviewBadge>
           </div>
           <dl className="grid grid-cols-2 gap-3">
             <Fact label="Prefers">
@@ -55,7 +60,7 @@ export function InboxContext({
       {restock ? (
         <section className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4">
           <span className="text-caption-1-regular text-text-tertiary">Purchase</span>
-          <span className="text-headline-medium"><bdi dir="auto">{itemName ?? restock.itemId}</bdi></span>
+          <span className="text-headline-medium"><bdi dir="auto">{itemName ?? "Item"}</bdi></span>
           <dl className="grid grid-cols-2 gap-3">
             <Fact label="Quantity">{restock.quantity}</Fact>
             <Fact label="Due">{formatDeadline(restock.deadline, restock.createdAt)}</Fact>
@@ -67,6 +72,8 @@ export function InboxContext({
           </Link>
         </section>
       ) : null}
+      </div>
+      <ScrollFade progress={fade.progress} surfaceClassName="from-background-full" />
     </aside>
   );
 }

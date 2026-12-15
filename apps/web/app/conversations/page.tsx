@@ -36,7 +36,7 @@ export default async function ConversationsPage() {
     const activeIdx = steps.findIndex((s) => s.state !== "done");
     const stepPos = activeIdx >= 0 ? activeIdx + 1 : steps.length;
     const stepLabel = activeIdx >= 0 ? steps[activeIdx]?.label : "Completed";
-    const title = r.request?.need ?? item?.name ?? r.itemId;
+    const title = r.request?.need ?? item?.name ?? "Item";
     const unit = r.request?.unit ?? item?.unit ?? "units";
     const channels: Channel[] =
       r.rfqs.length > 0
@@ -73,8 +73,7 @@ export default async function ConversationsPage() {
 
   return (
     <AppShell>
-      <PageHeader actions={<NewRequestButton />}>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Purchases</h1>
+      <PageHeader title="Purchases" actions={<NewRequestButton />}>
         {counts.needsYou ? (
           <ReviewBadge tone="attention">
             {counts.needsYou} need{counts.needsYou === 1 ? "s" : ""} you
@@ -85,7 +84,7 @@ export default async function ConversationsPage() {
         </span>
       </PageHeader>
 
-      <div className="flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
         <PurchasesWorkspace
           rows={rows}
           savedViews={(state.savedViews ?? []).filter((v) => v.scope === "purchases")}

@@ -1,12 +1,18 @@
 "use client";
 
-import { RiArrowUpLine, RiAttachment2, RiLoader4Line } from "@remixicon/react";
+import { RiArrowUpLine, RiAttachment2 } from "@remixicon/react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { InputBase, TextField } from "@/components/base/input/input";
+import { SpinnerGlyph } from "@/components/base/spinner/spinner";
 import { ZekeBorderBeam, ZekeMetalCircle } from "@/components/zeke/libraries-fx";
 import { cx } from "@/utils/cx";
+
+/** The send button's icon while Zeke's page is opening. */
+function SendingIcon({ className }: { className?: string }) {
+  return <SpinnerGlyph size="sm" className={cx("text-text-primary", className)} />;
+}
 
 interface ComposerProps {
   id?: string;
@@ -27,12 +33,18 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
   const [dragging, setDragging] = useState(false);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Navigation to /s can take a moment: keep the text on screen and show the wait until it lands.
+  const [navigating, startNavigation] = useTransition();
+  const busy = navigating || Boolean(uploadingName);
+
+  function open(href: string) {
+    startNavigation(() => router.push(href));
+  }
 
   function send() {
-    if (uploadingName) return;
+    if (busy) return;
     const text = value.trim();
-    setValue("");
-    router.push(text ? `/s?q=${encodeURIComponent(text)}` : "/s");
+    open(text ? `/s?q=${encodeURIComponent(text)}` : "/s");
   }
 
   async function processFile(file: File) {
@@ -48,8 +60,7 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
         return;
       }
       const combined = value.trim() ? `${value.trim()}\n\n${data.prompt}` : data.prompt;
-      setValue("");
-      router.push(`/s?q=${encodeURIComponent(combined)}`);
+      open(`/s?q=${encodeURIComponent(combined)}`);
     } catch {
       setUploadError("Upload failed. Check the file size (< 10 MB) and try again.");
     } finally {
@@ -70,10 +81,11 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
         size="sm"
         colorVariant="sunset"
         strength={0.35}
-        active={focused || Boolean(value.trim()) || dragging || Boolean(uploadingName)}
+        active={focused || Boolean(value.trim()) || dragging || busy}
         borderRadius={10}
       >
         <form
+          aria-busy={navigating || undefined}
           onFocus={() => setFocused(true)}
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
@@ -106,7 +118,7 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
               if (file) void processFile(file);
             }}
           />
-          <TextField aria-label="Message Zeke" value={value} onChange={setValue} className="flex-1">
+          <TextField aria-label="Message Zeke" value={value} onChange={setValue} isReadOnly={navigating} className="flex-1">
             <InputBase
               id={id}
               placeholder={
@@ -124,10 +136,10 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
                     type="button"
                     variant="ghost"
                     iconOnly
-                    leadingIcon={uploadingName ? RiLoader4Line : RiAttachment2}
+                    leadingIcon={uploadingName ? SendingIcon : RiAttachment2}
                     aria-label="Attach quote, invoice, or photo"
                     title="Drop or attach quote PDF, invoice, or photo"
-                    disabled={Boolean(uploadingName)}
+                    disabled={busy}
                     onClick={() => fileInputRef.current?.click()}
                   />
                   <ZekeMetalCircle preset="silver" strength={0.7}>
@@ -135,9 +147,9 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
                       type="submit"
                       variant="ghost"
                       iconOnly
-                      leadingIcon={RiArrowUpLine}
-                      aria-label="Send to Zeke"
-                      disabled={Boolean(uploadingName)}
+                      leadingIcon={navigating ? SendingIcon : RiArrowUpLine}
+                      aria-label={navigating ? "Opening Zeke" : "Send to Zeke"}
+                      disabled={busy}
                       className="rounded-full text-text-primary hover:bg-transparent active:bg-transparent"
                     />
                   </ZekeMetalCircle>

@@ -15,10 +15,11 @@ import {
 } from "@remixicon/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Button } from "@/components/base/buttons/button";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from "@/components/base/drawer/drawer";
+import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
@@ -62,9 +63,94 @@ export interface AppRailProps {
   lowStockCount: number;
   companyName: string;
   orderLimitLabel: string;
+  /** Collapsed state read from the `zeke-rail` cookie on the server, so the first paint is right. */
+  defaultCollapsed?: boolean;
 }
 
-export function AppRail({
+/** Cookie that remembers the desktop rail's width. app-shell.tsx reads the same name on the server. */
+const RAIL_COOKIE = "zeke-rail";
+
+/*
+ * Every page renders its own AppShell, so the rail remounts on navigation. Two bits of module
+ * state (client only, per tab) carry it across: the user's latest collapse choice, and the last
+ * props the rail drew with, which the loading fallback reuses so the rail never blinks out.
+ */
+let collapsedChoice: boolean | null = null;
+let lastRailProps: AppRailProps | null = null;
+const railListeners = new Set<() => void>();
+
+function subscribeRail(listener: () => void) {
+  railListeners.add(listener);
+  return () => railListeners.delete(listener);
+}
+
+function rememberRail(props: AppRailProps) {
+  // Only a real change notifies: the fallback re-renders the rail, which remembers again.
+  const prev = lastRailProps;
+  if (prev && (Object.keys(props) as (keyof AppRailProps)[]).every((k) => prev[k] === props[k])) return;
+  lastRailProps = props;
+  for (const listener of railListeners) listener();
+}
+
+function persistCollapsed(value: boolean) {
+  collapsedChoice = value;
+  document.cookie = `${RAIL_COOKIE}=${value ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
+}
+
+/**
+ * The rail while a page loads: the last rail drawn in this tab when there is one (so it stays put
+ * during client navigation), otherwise a skeleton of the same width.
+ */
+export function AppRailFallback({ defaultCollapsed = false }: { defaultCollapsed?: boolean }) {
+  const last = useSyncExternalStore(
+    subscribeRail,
+    () => lastRailProps,
+    () => null,
+  );
+  if (last) return <AppRail {...last} defaultCollapsed={collapsedChoice ?? last.defaultCollapsed} />;
+  return <AppRailSkeleton collapsed={defaultCollapsed} />;
+}
+
+function AppRailSkeleton({ collapsed }: { collapsed: boolean }) {
+  return (
+    <aside
+      aria-hidden
+      className={cx(
+        "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-e",
+        collapsed ? "lg:w-18" : "lg:w-61",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 px-3 py-2 lg:hidden">
+        <span className="flex items-center gap-2 px-1.5 py-1">
+          <Skeleton shape="circle" className="size-7.5" />
+          <Skeleton shape="text" className="h-3.5 w-12" />
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Skeleton className="size-9" />
+          <Skeleton className="size-9" />
+          <Skeleton className="size-9" />
+        </span>
+      </div>
+      <div className="hidden flex-1 flex-col lg:flex">
+        <div className={cx("flex items-center gap-2.5 px-3.5 py-4", collapsed && "justify-center")}>
+          <Skeleton shape="circle" className="size-8" />
+          {!collapsed ? <Skeleton shape="text" className="h-4 w-14" /> : null}
+        </div>
+        <div className="flex flex-col gap-0.5 px-2.5 py-1">
+          {Array.from({ length: PRIMARY_NAV.length }, (_, i) => (
+            <span key={i} className={cx("flex items-center gap-2.5 px-2.5 py-2", collapsed && "justify-center px-0")}>
+              <Skeleton className="size-4.5 rounded-md" />
+              {!collapsed ? <Skeleton shape="text" className="h-3.5 w-24" /> : null}
+            </span>
+          ))}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export function AppRail(props: AppRailProps) {
+  const {
   zekeState,
   expression,
   needsYouCount,
@@ -72,9 +158,22 @@ export function AppRail({
   lowStockCount,
   companyName,
   orderLimitLabel,
-}: AppRailProps) {
+  defaultCollapsed = false,
+  } = props;
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  // The cookie gives the server's answer; a choice made in this tab since then wins.
+  const [collapsed, setCollapsedState] = useState(() => collapsedChoice ?? defaultCollapsed);
+
+  // Hand the latest props to the loading fallback (after commit, never during render).
+  useEffect(() => {
+    rememberRail(props);
+  });
+
+  function setCollapsed(value: boolean) {
+    setCollapsedState(value);
+    persistCollapsed(value);
+    if (lastRailProps) lastRailProps = { ...lastRailProps, defaultCollapsed: value };
+  }
 
   function countFor(href: string): number {
     if (href === "/conversations") return needsYouCount;
@@ -87,8 +186,8 @@ export function AppRail({
     <aside
       aria-label="Primary navigation"
       className={cx(
-        "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-e",
-        collapsed ? "lg:w-[72px]" : "lg:w-[244px]",
+        "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-e",
+        collapsed ? "lg:w-18" : "lg:w-61",
       )}
     >
       {/* Phones: a slim top bar with the menu, and a bottom tab bar for the five main places. */}
@@ -336,7 +435,7 @@ function MenuList({
               aria-current={active ? "page" : undefined}
               className={cx(
                 "flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-body-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                active ? "bg-background-secondary-default font-medium text-text-primary" : "text-text-primary hover:bg-background-secondary-hover",
+                active ? "bg-background-secondary-default text-text-primary" : "text-text-primary hover:bg-background-secondary-hover",
               )}
             >
               <Icon className="size-5 shrink-0" aria-hidden />

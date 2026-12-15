@@ -9,6 +9,32 @@ export const SNAP_SPRING = { type: "spring" as const, stiffness: 460, damping: 3
 export const SOFT_SPRING = { type: "spring" as const, stiffness: 360, damping: 32, mass: 0.85 };
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 export const INSTANT = { duration: 0 } as const;
+/** Bars grow over 300ms on EASE_OUT: quick to read, no spring overshoot past the real value. */
+export const BAR_TRANSITION = { duration: 0.3, ease: EASE_OUT } as const;
+
+/**
+ * The fill of a horizontal bar, grown with `scaleX` from the inline start (left in LTR, right in
+ * RTL) so it animates on the compositor instead of re-laying out the track every frame. Place it
+ * inside a `relative` track; it clips itself to the track's rounded shape.
+ *
+ * `pct` is the fill's length and `from` where it starts, both as percentages of the track.
+ */
+export function BarFill({ pct, from = 0, className }: { pct: number; from?: number; className?: string }) {
+  const reduced = useReducedMotion();
+  const room = Math.max(0, 100 - from);
+  const scale = room > 0 ? Math.min(1, Math.max(0, pct / room)) : 0;
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+      <motion.span
+        initial={reduced ? false : { scaleX: 0 }}
+        animate={{ scaleX: scale }}
+        transition={reduced ? INSTANT : BAR_TRANSITION}
+        className={cx("absolute inset-y-0 origin-left rtl:origin-right", className)}
+        style={{ insetInlineStart: `${from}%`, width: `${room}%` }}
+      />
+    </span>
+  );
+}
 
 /** Subtle live update pill shown briefly when polling detects a new stage, quote, or reply. */
 export function JustNowBadge({
@@ -116,12 +142,7 @@ export function SpendCapBar({
         aria-valuemax={cap}
         aria-valuenow={Math.round(amount)}
       >
-        <motion.span
-          initial={reduced ? false : { width: 0 }}
-          animate={{ width: `${amountPos}%` }}
-          transition={reduced ? INSTANT : SOFT_SPRING}
-          className={cx("absolute inset-y-0 start-0 rounded-full", fillTone)}
-        />
+        <BarFill pct={amountPos} className={fillTone} />
         <span
           className="absolute -inset-y-1 w-0.5 rounded-full bg-text-primary"
           style={{ insetInlineStart: `${capPos}%` }}

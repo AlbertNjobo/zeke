@@ -15,7 +15,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
-import { AnimatedCollapse, INSTANT, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse, BarFill, INSTANT, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
@@ -51,7 +51,7 @@ export function DueBanner({ view, href }: { view: PurchaseView; href?: string })
         )}
       </span>
       <span className="min-w-0 flex-1 text-body-2-regular text-text-secondary">
-        <b className={cx("font-semibold", tone === "attention" ? "text-accent-700" : tone === "error" ? "text-text-error-primary" : "text-text-primary")}>{lead}</b>{" "}
+        <b className={cx("text-body-2-semibold", tone === "attention" ? "text-accent-700" : tone === "error" ? "text-text-error-primary" : "text-text-primary")}>{lead}</b>{" "}
         {text}
       </span>
     </>
@@ -209,14 +209,9 @@ export function PriceBar({ row, currency }: { row: QuoteRow; currency: string })
         role="img"
         aria-label={`This quote ${currency} ${p.perUnit.toFixed(2)} a unit${p.usual !== undefined ? `, usual ${currency} ${p.usual.toFixed(2)}` : ""}. ${v.label}.`}
       >
-        <motion.span
-          initial={reduced ? false : { width: 0 }}
-          animate={{ width: `${pos(p.perUnit)}%` }}
-          transition={reduced ? INSTANT : SOFT_SPRING}
-          className={cx(
-            "absolute inset-y-0 start-0 rounded-full",
-            v.tone === "high" ? "bg-text-error-primary/70" : v.tone === "good" ? "bg-state-success-mark/70" : "bg-foreground-icon-quaternary",
-          )}
+        <BarFill
+          pct={pos(p.perUnit)}
+          className={v.tone === "high" ? "bg-text-error-primary/70" : v.tone === "good" ? "bg-state-success-mark/70" : "bg-foreground-icon-quaternary"}
         />
         {p.usual !== undefined ? (
           <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-text-primary" style={{ insetInlineStart: `${pos(p.usual)}%` }} title={`Usual ${currency} ${p.usual.toFixed(2)}`} />
@@ -230,7 +225,7 @@ export function PriceBar({ row, currency }: { row: QuoteRow; currency: string })
         />
       </div>
       <div className="flex items-center justify-between gap-2 text-caption-1-regular">
-        <span className={cx("font-medium", v.tone === "high" ? "text-text-error-primary" : v.tone === "good" ? "text-state-success-text" : "text-text-secondary")}>{v.label}</span>
+        <span className={cx("text-caption-1-medium", v.tone === "high" ? "text-text-error-primary" : v.tone === "good" ? "text-state-success-text" : "text-text-secondary")}>{v.label}</span>
         {p.usual !== undefined ? <span className="text-text-tertiary">Usual {currency} {p.usual.toFixed(2)}</span> : null}
       </div>
     </div>
