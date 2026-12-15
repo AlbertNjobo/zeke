@@ -1,6 +1,6 @@
 import { effectiveNotificationPrefs } from "@zeke/policies";
 import { isLow, itemById, pendingDecisions, supplierById } from "@zeke/logic";
-import { readState } from "@zeke/store";
+import { getState } from "@/lib/zeke/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +14,10 @@ export interface NotificationItem {
   unread: boolean;
 }
 
-export async function GET() {
-  const state = await readState();
+/** `?count=1` returns only the unread count (the bell's badge); the full list is fetched when it opens. */
+export async function GET(request: Request) {
+  const countOnly = new URL(request.url).searchParams.has("count");
+  const state = await getState();
   const prefs = effectiveNotificationPrefs(state.company);
   const readAtMs = state.notificationsReadAt ? Date.parse(state.notificationsReadAt) : 0;
   const items: NotificationItem[] = [];
@@ -85,5 +87,6 @@ export async function GET() {
 
   items.sort((a, b) => b.at.localeCompare(a.at));
   const unreadCount = items.filter((i) => i.unread).length;
+  if (countOnly) return Response.json({ unreadCount });
   return Response.json({ items: items.slice(0, 12), unreadCount, prefs });
 }

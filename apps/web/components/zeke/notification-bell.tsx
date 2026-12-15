@@ -30,31 +30,64 @@ function kindIcon(kind: NotificationItem["kind"]) {
   }
 }
 
+/**
+ * The badge count outlives remounts (each navigation renders a fresh AppShell), so the bell paints
+ * the last known count at once and only asks the server again when that count is stale.
+ */
+const COUNT_TTL_MS = 30_000;
+let lastCount: { value: number; at: number } | undefined;
+
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // Undefined until known. The badge is absolutely positioned, so showing it never moves siblings.
+  const [unreadCount, setUnreadCountState] = useState<number | undefined>(() => lastCount?.value);
   const [pending, startTransition] = useTransition();
   const fade = useScrollFade();
 
-  async function load() {
-    try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { items?: NotificationItem[]; unreadCount?: number };
-      setItems(data.items ?? []);
-      setUnreadCount(data.unreadCount ?? 0);
-    } catch {
-      // Non-critical bell fetch
-    }
+  function setUnreadCount(value: number) {
+    lastCount = { value, at: Date.now() };
+    setUnreadCountState(value);
   }
 
+  // Badge only: a count-only request, skipped while the last answer is fresh.
   useEffect(() => {
-    void load();
+    if (lastCount && Date.now() - lastCount.at < COUNT_TTL_MS) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/notifications?count=1", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { unreadCount?: number };
+        if (!cancelled) setUnreadCount(data.unreadCount ?? 0);
+      } catch {
+        // Non-critical badge fetch
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  // The list itself is fetched only when the popover opens.
   useEffect(() => {
-    if (open) void load();
+    if (!open) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/notifications", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: NotificationItem[]; unreadCount?: number };
+        if (cancelled) return;
+        setItems(data.items ?? []);
+        setUnreadCount(data.unreadCount ?? 0);
+      } catch {
+        // Non-critical bell fetch
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   function handleMarkRead() {
@@ -72,10 +105,10 @@ export function NotificationBell() {
         size="small"
         iconOnly
         leadingIcon={RiNotification3Line}
-        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+        aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"}
         className="relative"
       >
-        {unreadCount > 0 ? (
+        {unreadCount ? (
           <span
             aria-hidden
             className="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold leading-4 tabular-nums text-text-white"
@@ -91,7 +124,7 @@ export function NotificationBell() {
             <div className="flex items-center justify-between gap-2 border-b border-separator-border px-4 py-3">
               <span className="text-body-2-semibold text-text-primary">Notifications</span>
               <div className="flex items-center gap-2">
-                {unreadCount > 0 ? (
+                {unreadCount ? (
                   <button
                     type="button"
                     disabled={pending}
