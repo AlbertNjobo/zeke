@@ -20,6 +20,7 @@ import { cx } from "@/utils/cx";
 import { FailedSends } from "@/components/zeke/failed-sends";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
+import { SupplierHunt } from "@/components/zeke/supplier-hunt";
 import type { PurchaseView } from "@/lib/zeke/purchase-view";
 import { channelIcon } from "@/components/zeke/channel";
 import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
@@ -345,6 +346,12 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 {running === "skip" ? "Skipping…" : "Skip this time"}
               </Button>
             </div>
+          </Indented>
+        ) : null}
+
+        {view.discovery && (view.discovery.status === "running" || view.decision?.kind === "shortlist") ? (
+          <Indented id="supplier-search">
+            <SupplierHunt discovery={view.discovery} />
           </Indented>
         ) : null}
 

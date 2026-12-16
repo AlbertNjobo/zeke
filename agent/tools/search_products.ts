@@ -1,24 +1,9 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { firecrawlConfigured, firecrawlSearch, type ImageResult, type WebResult } from "../lib/zeke/firecrawl";
 
-const FIRECRAWL_SEARCH = "https://api.firecrawl.dev/v2/search";
-
-export interface ProductSearchResult {
-  title: string;
-  url: string;
-  domain: string;
-  snippet?: string;
-}
-
-export interface ProductSearchImage {
-  title?: string;
-  imageUrl: string;
-  /** The page the picture is on. */
-  pageUrl?: string;
-  domain?: string;
-  width?: number;
-  height?: number;
-}
+export type ProductSearchResult = WebResult;
+export type ProductSearchImage = ImageResult;
 
 export interface ProductSearchOutput {
   query: string;
@@ -27,31 +12,6 @@ export interface ProductSearchOutput {
   results: ProductSearchResult[];
   images: ProductSearchImage[];
   note?: string;
-}
-
-function domainOf(url?: string) {
-  try {
-    return url ? new URL(url).hostname.replace(/^www\./, "") : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Web pages can put anything in a title; keep it to one short line of plain text. */
-function clean(text: unknown, max: number) {
-  if (typeof text !== "string") return undefined;
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat ? (flat.length > max ? `${flat.slice(0, max - 1)}…` : flat) : undefined;
-}
-
-function httpsUrl(value: unknown) {
-  if (typeof value !== "string") return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 export default defineTool({
@@ -67,8 +27,7 @@ export default defineTool({
   }),
   label: { start: ({ query }) => `Search the web for ${query}` },
   async execute({ query, country }): Promise<ProductSearchOutput> {
-    const key = process.env.FIRECRAWL_API_KEY?.trim();
-    if (!key) {
+    if (!firecrawlConfigured()) {
       return {
         query,
         configured: false,
@@ -77,52 +36,7 @@ export default defineTool({
         note: "Picture search isn't connected on this server (FIRECRAWL_API_KEY). Use web_search for text results.",
       };
     }
-    const response = await fetch(FIRECRAWL_SEARCH, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        query,
-        limit: 6,
-        sources: [{ type: "web" }, { type: "images" }],
-        country: (country ?? process.env.ZEKE_SEARCH_COUNTRY ?? "AE").toUpperCase(),
-        timeout: 20_000,
-      }),
-      signal: AbortSignal.timeout(25_000),
-    });
-    const json = (await response.json().catch(() => ({}))) as {
-      success?: boolean;
-      error?: string;
-      data?: {
-        web?: { url?: string; title?: string; description?: string }[];
-        images?: { url?: string; title?: string; imageUrl?: string; imageWidth?: number; imageHeight?: number }[];
-      };
-    };
-    if (!response.ok || json.success === false) {
-      throw new Error(`Web search failed (${response.status}): ${clean(json.error, 200) ?? "no details"}`);
-    }
-
-    const results: ProductSearchResult[] = [];
-    for (const r of json.data?.web ?? []) {
-      const url = httpsUrl(r.url);
-      const domain = domainOf(url);
-      if (!url || !domain) continue;
-      results.push({ url, domain, title: clean(r.title, 120) ?? domain, snippet: clean(r.description, 240) });
-    }
-    const images: ProductSearchImage[] = [];
-    for (const img of json.data?.images ?? []) {
-      const imageUrl = httpsUrl(img.imageUrl);
-      if (!imageUrl) continue;
-      const pageUrl = httpsUrl(img.url);
-      images.push({
-        imageUrl,
-        pageUrl,
-        domain: domainOf(pageUrl ?? imageUrl),
-        title: clean(img.title, 100),
-        width: typeof img.imageWidth === "number" ? img.imageWidth : undefined,
-        height: typeof img.imageHeight === "number" ? img.imageHeight : undefined,
-      });
-      if (images.length >= 8) break;
-    }
+    const { results, images } = await firecrawlSearch(query, { country, limit: 6, images: true });
     return { query, configured: true, results, images };
   },
 });

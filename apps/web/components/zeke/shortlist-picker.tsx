@@ -8,6 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { Rating, SupplierAvatar } from "@/components/zeke/supplier-hunt";
 import type { ShortlistRow } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
 
@@ -100,7 +101,10 @@ export function ShortlistPicker({
                   onChange={(value) => toggle(row.supplierId, value)}
                   aria-label={`Ask ${row.name}`}
                 >
-                  <span className="text-body-2-semibold text-text-primary">{row.name}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <SupplierAvatar name={row.name} initials={row.initials} imageUrl={row.imageUrl} size="sm" />
+                    <span className="text-body-2-semibold text-text-primary">{row.name}</span>
+                  </span>
                 </Checkbox>
                 {!row.approved ? <ReviewBadge tone="attention">Not approved yet</ReviewBadge> : row.isNew ? <ReviewBadge tone="neutral">New</ReviewBadge> : null}
                 {row.fit === "general" ? <ReviewBadge tone="neutral">May not stock it</ReviewBadge> : null}
@@ -110,6 +114,7 @@ export function ShortlistPicker({
                 </span>
               </div>
               <div className="flex flex-col gap-1 ps-6">
+                <SupplierFacts row={row} />
                 {!compact || !row.approved ? <p className="text-caption-1-regular text-text-secondary">{row.vettingNote}</p> : null}
                 <p className="flex flex-wrap items-center gap-x-1.5 text-caption-1-regular text-text-secondary">
                   To <bdi dir="ltr" className="break-all font-mono text-text-primary">{row.to || "no address on file"}</bdi>
@@ -201,5 +206,41 @@ export function ShortlistPicker({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function hostOf(url?: string) {
+  try {
+    const u = url ? new URL(url) : undefined;
+    return u && u.protocol === "https:" ? { href: u.toString(), host: u.hostname.replace(/^www\./, "") } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What the search learned about a supplier: area, rating, its website and where Zeke checked it. */
+function SupplierFacts({ row }: { row: ShortlistRow }) {
+  const site = hostOf(row.website);
+  const source = hostOf(row.sourceUrl);
+  if (!row.area && typeof row.rating !== "number" && !site && !source) return null;
+  const link = "rounded-sm text-accent-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring";
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption-1-regular text-text-secondary">
+      {typeof row.rating === "number" ? <Rating value={row.rating} /> : null}
+      {row.area ? <span>{row.area}</span> : null}
+      {site ? (
+        <a href={site.href} target="_blank" rel="noopener noreferrer nofollow" className={link}>
+          <bdi dir="ltr">{site.host}</bdi>
+        </a>
+      ) : null}
+      {source && source.host !== site?.host ? (
+        <span>
+          verified on{" "}
+          <a href={source.href} target="_blank" rel="noopener noreferrer nofollow" className={link}>
+            <bdi dir="ltr">{source.host}</bdi>
+          </a>
+        </span>
+      ) : null}
+    </p>
   );
 }

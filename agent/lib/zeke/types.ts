@@ -122,6 +122,11 @@ export interface Supplier {
   source?: "known" | "new";
   sourceUrl?: string;
   vettingNote?: string;
+  /** From the search that found a new supplier: its website's picture, area, rating and site. */
+  imageUrl?: string;
+  area?: string;
+  rating?: number;
+  website?: string;
   /** Last time this supplier messaged Zeke on WhatsApp; opens the 24-hour free-form window. */
   lastWhatsappInboundAt?: string;
   /** Preferred vendor badge (Omnea-style supplier intelligence). */
@@ -163,6 +168,31 @@ export interface Discovery {
   finishedAt?: string;
   /** How many new candidates it added to the shortlist. */
   added?: number;
+  /** What the search did, step by step, so the buyer can watch it live. Newest last, capped. */
+  log?: DiscoveryEvent[];
+}
+
+/**
+ * One step of a supplier search. Written by code from what a search or site check returned, never
+ * from the model's own words, so pictures and links only ever come from a real result.
+ */
+export interface DiscoveryEvent {
+  at: string;
+  /** search: a query ran; found: a business turned up; checked: its website was read;
+   *  picked: it joined the shortlist; passed: it was left out. */
+  kind: "search" | "found" | "checked" | "picked" | "passed";
+  /** The query for a search; the business name for the rest. */
+  text: string;
+  source?: "places" | "web" | "site";
+  /** How many results a search returned. */
+  count?: number;
+  area?: string;
+  rating?: number;
+  website?: string;
+  imageUrl?: string;
+  mapsUrl?: string;
+  /** One plain line: what the check found, or why it was left out. */
+  note?: string;
 }
 
 export interface ChaseRecord {

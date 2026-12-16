@@ -29,6 +29,7 @@ import { FailedSends } from "@/components/zeke/failed-sends";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
+import { SupplierHunt } from "@/components/zeke/supplier-hunt";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
@@ -208,6 +209,8 @@ export function LivePurchaseCard({
         </div>
 
         <StepDots steps={view.steps} />
+
+        {view.discovery && (view.discovery.status === "running" || d?.kind === "shortlist") ? <SupplierHunt compact discovery={view.discovery} /> : null}
 
         {/* The old stage pops out of flow and fades over the new one, so the card never sits empty. */}
         <AnimatePresence mode="popLayout" initial={false}>
