@@ -8,7 +8,7 @@ import { discoveryIsSlow, purchaseProgress, type ProgressStep } from "@zeke/prog
 import { formatDay, formatDeadline, humanizeDates, purchaseRisk } from "@zeke/timeline";
 import { endOfIsoDay } from "@zeke/dates";
 import { priceCheck, type PriceCheck } from "@zeke/price-check";
-import type { Channel, Restock, ZekeState } from "@zeke/types";
+import type { Channel, DiscoveryEvent, Restock, ZekeState } from "@zeke/types";
 
 /**
  * One purchase, described for the screens that act on it: the live agent card in chat and the Zeke
@@ -40,6 +40,21 @@ export interface ShortlistRow {
   approved: boolean;
   /** Only the test-mode allowlist keeps this send simulated; the owner can allow the address in place. */
   notAllowlisted?: boolean;
+  /** What the search saw: the website's picture, area, rating and site, plus where Zeke verified them. */
+  initials: string;
+  imageUrl?: string;
+  area?: string;
+  rating?: number;
+  website?: string;
+  sourceUrl?: string;
+}
+
+/** The supplier search as the buyer watches it: running or finished, and each step it took. */
+export interface DiscoveryView {
+  status: "running" | "done" | "failed" | "stopped";
+  startedAt: string;
+  added: number;
+  events: DiscoveryEvent[];
 }
 
 export interface RfqRow {
@@ -115,6 +130,8 @@ export interface PurchaseView {
   estCompletion: string;
   steps: OwnedStep[];
   decision?: DecisionView;
+  /** The supplier search, while it runs and after, when it logged anything. */
+  discovery?: DiscoveryView;
   /** More decisions waiting after this one (e.g. a question as well as the PO). */
   moreDecisions: number;
   rfqs: RfqRow[];
@@ -204,6 +221,12 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
         from: plan?.from ?? "",
         live: plan?.live ?? false,
         note: plan?.note,
+        initials: supplier?.initials ?? name(e.supplierId).slice(0, 2).toUpperCase(),
+        imageUrl: supplier?.imageUrl,
+        area: supplier?.area,
+        rating: supplier?.rating,
+        website: supplier?.website,
+        sourceUrl: supplier?.sourceUrl,
       };
     });
     decision = { kind: "shortlist", rows, searching, slow: discoveryIsSlow(r, now), allSimulated: rows.every((x) => !x.live) };
@@ -309,6 +332,9 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     estCompletion: r.po ? formatDeadline(r.po.deliverBy, r.po.draftedAt, now) : due,
     steps,
     decision,
+    discovery: r.discovery && (r.discovery.status === "running" || r.discovery.log?.length)
+      ? { status: r.discovery.status, startedAt: r.discovery.startedAt, added: r.discovery.added ?? 0, events: r.discovery.log ?? [] }
+      : undefined,
     moreDecisions: Math.max(0, decisions.length - 1),
     rfqs: rfqRows(state, r),
     quotesIn: counts.received,
