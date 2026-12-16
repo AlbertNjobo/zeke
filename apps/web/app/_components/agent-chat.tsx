@@ -11,7 +11,7 @@ import {
   type Activity,
 } from "eve/events";
 import { useEveAgent } from "eve/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiStopFill } from "@remixicon/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -31,6 +31,7 @@ import {
   usePromptInputAttachments,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/base/buttons/button";
+import { Spinner } from "@/components/base/spinner/spinner";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
@@ -77,6 +78,9 @@ export function AgentChat({
   const router = useRouter();
   const pathname = usePathname();
   const panel = useOptionalZekePanel();
+  // The purchase this chat is handing off to, while its page loads.
+  const [openingId, setOpeningId] = useState<string>();
+  const [isOpening, startOpening] = useTransition();
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
   const hasSubmittedMessage = useRef(false);
@@ -228,9 +232,11 @@ export function AgentChat({
   }, [initialLinkedRestockIds, agent.messages]);
 
   // Smooth Omnea-style handoff: when a live turn creates a single new purchase/proposal, open its
-  // record in the main view and keep the active chat docked beside it in the Zeke panel.
+  // record in the main view and keep the active chat docked beside it in the Zeke panel. This runs
+  // as soon as the save comes back, not when Zeke finishes the reply: the turn keeps running on the
+  // server and the docked chat picks it up, so the buyer isn't left watching the chat for seconds.
   useEffect(() => {
-    if (!hasSubmittedMessage.current || isBusy || lastMessage?.role !== "assistant") return;
+    if (!hasSubmittedMessage.current || lastMessage?.role !== "assistant") return;
     const created: string[] = [];
     for (const p of lastMessage.parts) {
       if (p.type !== "tool" || p.output === undefined) continue;
@@ -250,8 +256,10 @@ export function AgentChat({
     const targetHref = `/conversations/${targetId}`;
     if (pathname === targetHref) return;
     if (!embedded && activeSessionId) panel?.dockSession(activeSessionId);
-    router.push(targetHref);
-  }, [isBusy, lastMessage, activeSessionId, embedded, pathname, panel, router]);
+    setOpeningId(targetId);
+    // In a transition, so this page stays put (with "Opening…") until the purchase page is ready.
+    startOpening(() => router.push(targetHref));
+  }, [lastMessage, activeSessionId, embedded, pathname, panel, router]);
 
   const composer = (
     <PromptInput onSubmit={handleSubmit}>
@@ -281,7 +289,14 @@ export function AgentChat({
         <ChatHeader canStartNewChat={activeSessionId !== undefined} backHref={backHref} backLabel={backLabel} />
       ) : null}
 
-      {showConversationLayout && !embedded && linkedRestockIds.length > 0 ? (
+      {showConversationLayout && !embedded && isOpening && openingId ? (
+        <div className="shrink-0 border-b border-separator-border bg-background-primary-default" role="status">
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-2 sm:px-6">
+            <Spinner size="xs" aria-hidden className="text-foreground-icon-tertiary" />
+            <span className="text-caption-1-medium text-text-secondary">Request saved. Opening the purchase…</span>
+          </div>
+        </div>
+      ) : showConversationLayout && !embedded && linkedRestockIds.length > 0 ? (
         <div className="shrink-0 border-b border-separator-border bg-background-primary-default">
           <div className="mx-auto flex w-full max-w-3xl items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6">
             <span className="shrink-0 text-caption-1-medium text-text-tertiary">
