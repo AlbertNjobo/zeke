@@ -11,7 +11,7 @@ export function senderAddress(company: Company) {
   return process.env.ZEKE_FROM_EMAIL?.trim().replace(/^.*<([^>]+)>.*$/, "$1") || company.zekeEmail;
 }
 import { sendSms, twilioConfigured } from "./sms";
-import { isRealNumber, sendWhatsapp, whatsappConfigured, whatsappDisplayNumber } from "./whatsapp";
+import { isRealNumber, sendWhatsapp, whatsappChatLink, whatsappConfigured, whatsappDisplayNumber } from "./whatsapp";
 
 export interface OutboundResult {
   channel: Channel;
@@ -186,7 +186,7 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   const resend = new Resend(process.env.RESEND_API_KEY);
   const digest = createHash("sha256").update(`${channel}:${to}:${message}`).digest("hex").slice(0, 32);
   const { renderEmail } = await import("./emails/render");
-  const rendered = await renderEmail(email ?? { kind: "message" }, message, company.name);
+  const rendered = await renderEmail(await withWhatsappLink(email), message, company.name);
   // "Zeke for Oasis Clinics <zeke@…>": a person's business in the From line, not a bare bot name.
   const address = process.env.ZEKE_FROM_EMAIL!.trim().replace(/^.*<([^>]+)>.*$/, "$1");
   const from = `Zeke for ${company.name.replace(/["<>]/g, "")} <${address}>`;
@@ -200,6 +200,20 @@ export async function sendFromZeke(supplier: Supplier, channel: Channel, message
   if (error) throw new Error(`Resend could not send to ${to}: ${error.message}`);
   if (!data?.id) throw new Error(`Resend returned no message id for ${to}.`);
   return { channel, to, message, simulated: false, providerMessageId: data.id };
+}
+
+/**
+ * Quote requests by email carry a "Reply on WhatsApp" link when WhatsApp is live. The supplier's own
+ * first message opens the 24-hour window, so Zeke's replies need no paid template.
+ */
+async function withWhatsappLink(email: EmailContent | undefined): Promise<EmailContent> {
+  if (!email) return { kind: "message" };
+  if (email.kind !== "quote-request" || email.whatsappLink || !whatsappConfigured()) return email;
+  const zekeNumber = process.env.ZEKE_WHATSAPP_NUMBER?.trim() || (await whatsappDisplayNumber());
+  if (!zekeNumber || !isRealNumber(zekeNumber)) return email;
+  const ref = email.reference ? ` [Ref ${email.reference}]` : "";
+  const text = `Hi Zeke, about your quote request for ${email.quantity} ${email.unit} of ${email.item}${ref}.`;
+  return { ...email, whatsappLink: whatsappChatLink(zekeNumber, text) };
 }
 
 /** Words that mark a contact as a desk or role, not a person ("WhatsApp desk", "Sales team"). */

@@ -1,4 +1,4 @@
-import { Text } from "react-email";
+import { Button, Section, Text } from "react-email";
 import { Facts, MessageBody, ZekeLayout } from "./layout";
 
 export interface QuoteRequestEmailProps {
@@ -14,10 +14,12 @@ export interface QuoteRequestEmailProps {
   reference?: string;
   /** A follow-up to an earlier request rather than the first ask. */
   reminder?: boolean;
+  /** wa.me link to Zeke's WhatsApp, set only when WhatsApp is live, so the supplier can answer there. */
+  whatsappLink?: string;
 }
 
 export default function QuoteRequestEmail(props: QuoteRequestEmailProps) {
-  const { companyName, message, item, quantity, unit, deliverBy, deliverTo, reference, reminder } = props;
+  const { companyName, message, item, quantity, unit, deliverBy, deliverTo, reference, reminder, whatsappLink } = props;
   const what = `${quantity} ${unit} of ${item}`;
   return (
     <ZekeLayout
@@ -28,7 +30,11 @@ export default function QuoteRequestEmail(props: QuoteRequestEmailProps) {
       reference={reference}
       address={deliverTo}
       approved={!reminder}
-      footerNote="Reply to this email with your quote. A PDF or a photo of your quotation is fine."
+      footerNote={
+        whatsappLink
+          ? "Reply to this email or on WhatsApp with your quote. A PDF or a photo of your quotation is fine."
+          : "Reply to this email with your quote. A PDF or a photo of your quotation is fine."
+      }
     >
       <MessageBody message={message} />
       <Facts
@@ -45,6 +51,14 @@ export default function QuoteRequestEmail(props: QuoteRequestEmailProps) {
         <br />· The date all {quantity} {unit} can arrive
         <br />· Payment terms and how long the price is valid
       </Text>
+      {whatsappLink ? (
+        <Section className="mt-6">
+          <Button href={whatsappLink} className="rounded-[8px] bg-ink px-5 py-3 text-[14px] font-semibold leading-[20px] text-white">
+            Reply on WhatsApp
+          </Button>
+          <Text className="mb-0 mt-2 text-[13px] leading-[20px] text-muted">Opens a chat with Zeke with the reference filled in. Send it, then add your quote.</Text>
+        </Section>
+      ) : null}
     </ZekeLayout>
   );
 }
