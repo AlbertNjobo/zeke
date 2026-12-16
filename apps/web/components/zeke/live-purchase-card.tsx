@@ -3,7 +3,7 @@
 import { RiArrowRightLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   answerQuestion,
@@ -145,16 +145,27 @@ export function LivePurchaseCard({
   restockId,
   sessionId,
   className,
+  onlyWhenDecision = false,
+  lead,
 }: {
   restockId: string;
   sessionId?: string;
   className?: string;
+  /** Render nothing until the purchase waits on the buyer; once shown, stay until this card unmounts. */
+  onlyWhenDecision?: boolean;
+  /** A short line above the card, e.g. why it surfaced in chat. */
+  lead?: string;
 }) {
   const { view, missing, reload, justUpdated } = usePurchase(restockId);
   const reduced = useReducedMotion();
   const router = useRouter();
-  const pathname = usePathname();
   const panel = useOptionalZekePanel();
+  // A card that surfaced for a decision stays put after the buyer acts, so its outcome stays readable.
+  const [surfaced, setSurfaced] = useState(false);
+  const needsBuyer = Boolean(view?.decision || view?.poAwaitingSend);
+  useEffect(() => {
+    if (onlyWhenDecision && needsBuyer) setSurfaced(true);
+  }, [onlyWhenDecision, needsBuyer]);
   // The card reloads its own view, so the page isn't refreshed on every decision.
   const { pending, running, run: runAction, notice, dismiss } = useActionRunner({ refreshOnSuccess: false });
 
@@ -174,11 +185,12 @@ export function LivePurchaseCard({
   }
 
   if (missing) return null;
+  if (onlyWhenDecision && !(needsBuyer || surfaced)) return null;
   if (!view) return <LivePurchaseCardSkeleton className={className} />;
 
   const d = view.decision;
   const stageKey = `${view.status}:${d?.kind ?? (view.rfqs.length ? "rfqs" : "idle")}`;
-  return (
+  const card = (
     <motion.section
       aria-label={`${view.title}: ${view.headline}`}
       initial={reduced ? false : { opacity: 0, y: 6 }}
@@ -265,14 +277,8 @@ export function LivePurchaseCard({
                     "approve",
                     () => approveRestock(view.id),
                     d.origin === "request" ? "Confirmed. Shortlist below." : "Approved. Zeke is asking suppliers.",
-                    () => {
-                      router.refresh();
-                      const href = `/conversations/${view.id}`;
-                      if (pathname !== href) {
-                        panel?.dockCurrentChatSession(sessionId);
-                        router.push(href);
-                      }
-                    },
+                    // Stays where the buyer is: the card itself moves on to the shortlist.
+                    () => router.refresh(),
                   );
                 }}
               >
@@ -470,6 +476,16 @@ export function LivePurchaseCard({
         </span>
       </footer>
     </motion.section>
+  );
+  if (!lead || !needsBuyer) return card;
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="flex items-center gap-1.5 text-caption-1-medium text-text-secondary">
+        <span className="size-1.5 rounded-full bg-accent-500" aria-hidden />
+        {lead}
+      </span>
+      {card}
+    </div>
   );
 }
 
