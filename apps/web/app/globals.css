@@ -162,3 +162,13 @@
 .dark .bg-button-primary {
   color: var(--color-neutral-950);
 }
+
+/*
+ * metal-fx hides its wrapper (and the control inside) until its WebGL ring reports ready, which
+ * can fail to happen after a client-side navigation. Controls that must always be usable opt out
+ * of that hiding; the ring simply draws in once it's ready.
+ */
+.metal-fx-root.mfx-keep-visible {
+  visibility: visible !important;
+  opacity: 1 !important;
+}

@@ -31,6 +31,7 @@ import { useDirection } from "@/components/foundations/direction/direction";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon } from "@/components/zeke/channel";
 import { AnimatedCollapse, EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
+import { ZekeMetalButton } from "@/components/zeke/libraries-fx";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { shortTime, type ZekeIdentity } from "@/lib/zeke/views";
@@ -387,46 +388,17 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
   );
 }
 
-type MetalButton = (typeof import("@/components/zeke/libraries-fx"))["ZekeMetalButton"];
-
 /**
- * The liquid-metal ring (WebGL) around Ask Zeke. The plain button paints first; the effect's code loads
- * once the browser is idle and wraps the button only when ready, so there's no empty frame. Under
- * reduced motion the effect never loads.
- *
- * A plain import() rather than next/dynamic: dynamic's fallback can't render children, so the button
- * would vanish for a frame while the lazy component resolved.
+ * The liquid-metal ring (WebGL) around Ask Zeke. ZekeMetalButton renders the plain button until the page
+ * has hydrated, so first paint never waits on WebGL. Under reduced motion it stays plain.
  */
 function LazyMetalFrame({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
-  const [Metal, setMetal] = useState<MetalButton | null>(null);
-
-  useEffect(() => {
-    if (reduced) return;
-    let active = true;
-    const load = () => {
-      void import("@/components/zeke/libraries-fx")
-        .then((m) => {
-          if (active) setMetal(() => m.ZekeMetalButton);
-        })
-        .catch(() => {
-          // Keep the plain button.
-        });
-    };
-    const idle = typeof window.requestIdleCallback === "function";
-    const handle = idle ? window.requestIdleCallback(load, { timeout: 2000 }) : window.setTimeout(load, 300);
-    return () => {
-      active = false;
-      if (idle) window.cancelIdleCallback(handle);
-      else window.clearTimeout(handle);
-    };
-  }, [reduced]);
-
-  if (reduced || !Metal) return children;
+  if (reduced) return children;
   return (
-    <Metal preset="chromatic" strength={0.6} className="rounded-md">
+    <ZekeMetalButton preset="chromatic" strength={0.6} className="mfx-keep-visible rounded-md">
       {children}
-    </Metal>
+    </ZekeMetalButton>
   );
 }
 
