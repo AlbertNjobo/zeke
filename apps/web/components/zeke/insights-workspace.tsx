@@ -15,9 +15,13 @@ import { zekeOpenUiDarkTheme, zekeOpenUiLightTheme } from "@/lib/openui-theme";
 interface InsightTurn {
   id: string;
   prompt: string;
+  /** What was sent to the model, kept so a failed view can be retried. */
+  source: string;
   response: string;
   error?: string;
 }
+
+const DROPPED_MESSAGE = "The connection dropped while Zeke was building this view.";
 
 const STARTER_PROMPTS = [
   {
@@ -69,6 +73,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
     const nextTurn: InsightTurn = {
       id: turnId,
       prompt: displayLabel ?? clean,
+      source: clean,
       response: "",
     };
     setTurns((prev) => [...prev, nextTurn]);
@@ -79,60 +84,65 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
     abortRef.current = controller;
 
     try {
-      const res = await fetch("/api/insights", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: [...history, { role: "user", content: clean }],
-        }),
-        signal: controller.signal,
-      });
-
-      if (!res.ok) {
-        let message = `Request failed (${res.status}).`;
+      // Long generations (a minute or more) occasionally drop before anything arrives: retry once quietly.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let received = false;
         try {
-          const data = (await res.json()) as { error?: string };
-          if (data.error) message = data.error;
-        } catch {
-          // keep fallback
+          const res = await fetch("/api/insights", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              messages: [...history, { role: "user", content: clean }],
+            }),
+            signal: controller.signal,
+          });
+
+          if (!res.ok) {
+            let message = `Request failed (${res.status}).`;
+            try {
+              const data = (await res.json()) as { error?: string };
+              if (data.error) message = data.error;
+            } catch {
+              // keep fallback
+            }
+            setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: message } : t)));
+            break;
+          }
+
+          const reader = res.body?.getReader();
+          if (!reader) throw new Error("Empty response stream.");
+
+          const decoder = new TextDecoder();
+          let acc = "";
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            acc += decoder.decode(value, { stream: true });
+            if (acc) received = true;
+            const snapshot = acc;
+            setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, response: snapshot } : t)));
+          }
+          acc += decoder.decode();
+          if (!acc.trim()) throw new Error("Empty response stream.");
+          setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, response: acc } : t)));
+          break;
+        } catch (err) {
+          if ((err as Error)?.name === "AbortError") break;
+          if (!received && attempt === 0) continue;
+          setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: DROPPED_MESSAGE } : t)));
+          break;
         }
-        setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: message } : t)));
-        return;
-      }
-
-      const reader = res.body?.getReader();
-      if (!reader) {
-        setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: "Empty response stream." } : t)));
-        return;
-      }
-
-      const decoder = new TextDecoder();
-      let acc = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        acc += decoder.decode(value, { stream: true });
-        const snapshot = acc;
-        setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, response: snapshot } : t)));
-      }
-      acc += decoder.decode();
-      if (acc) {
-        setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, response: acc } : t)));
-      }
-    } catch (err) {
-      if ((err as Error)?.name !== "AbortError") {
-        setTurns((prev) =>
-          prev.map((t) =>
-            t.id === turnId
-              ? { ...t, error: "Couldn't build this view. Check your connection and try again." }
-              : t,
-          ),
-        );
       }
     } finally {
       setStreamingId(null);
       abortRef.current = null;
     }
+  }
+
+  function retry(turn: InsightTurn) {
+    if (streamingId) return;
+    setTurns((prev) => prev.filter((t) => t.id !== turn.id));
+    void runPrompt(turn.source, turn.prompt === turn.source ? undefined : turn.prompt);
   }
 
   function handleAction(event: ActionEvent) {
@@ -258,9 +268,18 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
                     </div>
 
                     {turn.error ? (
-                      <p role="alert" className="text-body-2-regular text-text-error-primary">
-                        {turn.error}
-                      </p>
+                      <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-body-2-regular text-text-error-primary">{turn.error}</p>
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          leadingIcon={RiRefreshLine}
+                          disabled={Boolean(streamingId)}
+                          onClick={() => retry(turn)}
+                        >
+                          Try again
+                        </Button>
+                      </div>
                     ) : (
                       <Renderer
                         response={turn.response}

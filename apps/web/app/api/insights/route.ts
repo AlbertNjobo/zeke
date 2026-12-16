@@ -6,6 +6,8 @@ import { promptOptions } from "@/lib/openui-prompt-options";
 import librarySpec from "@/lib/openui.spec.json";
 
 export const dynamic = "force-dynamic";
+// Insight views can take a minute or more to stream from the model.
+export const maxDuration = 300;
 
 const OPENUI_GATEWAY_URL = "https://api.thesys.dev/v1";
 const OPENUI_MODEL = process.env.OPENUI_MODEL ?? "google/gemini-4-neon-free";
