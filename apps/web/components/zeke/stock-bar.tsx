@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { INSTANT, SOFT_SPRING } from "@/components/zeke/motion-primitives";
+import { BarFill, INSTANT, SOFT_SPRING } from "@/components/zeke/motion-primitives";
 import type { StockItem } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -21,7 +21,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3 text-body-medium">
-        {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder at</span> : <span className={low ? "font-medium" : undefined}>{item.name}</span>}
+        {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder at</span> : <span>{item.name}</span>}
         <span className={cx("tabular-nums", low ? "text-accent-700" : "text-text-secondary")}>
           {item.onHand} / {item.reorderPoint}
         </span>
@@ -34,22 +34,8 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
         aria-valuemax={safeCap}
         aria-valuenow={item.onHand}
       >
-        {incoming > 0 ? (
-          <motion.span
-            initial={reduced ? false : { width: 0 }}
-            animate={{ width: `${incoming}%` }}
-            transition={reduced ? INSTANT : SOFT_SPRING}
-            className="absolute inset-y-0 rounded-e-full bg-accent-200"
-            style={{ insetInlineStart: `${fill}%` }}
-            aria-hidden
-          />
-        ) : null}
-        <motion.span
-          initial={reduced ? false : { width: 0 }}
-          animate={{ width: `${fill}%` }}
-          transition={reduced ? INSTANT : SOFT_SPRING}
-          className={cx("absolute inset-y-0 start-0 rounded-full", low ? "bg-accent-500" : "bg-state-success-mark")}
-        />
+        {incoming > 0 ? <BarFill pct={incoming} from={fill} className="bg-accent-200" /> : null}
+        <BarFill pct={fill} className={low ? "bg-accent-500" : "bg-state-success-mark"} />
         <span
           className="absolute -inset-y-1 w-0.5 rounded-full bg-text-primary"
           style={{ insetInlineStart: `${mark}%` }}

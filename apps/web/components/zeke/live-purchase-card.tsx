@@ -1,10 +1,10 @@
 "use client";
 
-import { RiArrowRightLine, RiCheckLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
+import { RiArrowRightLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   answerQuestion,
   approvePo,
@@ -22,6 +22,8 @@ import {
   stopDiscovery,
 } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
+import { Skeleton } from "@/components/base/skeleton/skeleton";
+import { ActionNotice, useActionRunner } from "@/components/zeke/action-runner";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { FailedSends } from "@/components/zeke/failed-sends";
 import { ReviewBadge } from "@/components/zeke/orchestra";
@@ -153,42 +155,35 @@ export function LivePurchaseCard({
   const router = useRouter();
   const pathname = usePathname();
   const panel = useOptionalZekePanel();
-  const [pending, start] = useTransition();
-  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
-  const mounted = useRef(true);
-  useEffect(() => () => void (mounted.current = false), []);
+  // The card reloads its own view, so the page isn't refreshed on every decision.
+  const { pending, running, run: runAction, notice, dismiss } = useActionRunner({ refreshOnSuccess: false });
 
-  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string, onSuccess?: () => void) {
-    setNotice(undefined);
-    start(async () => {
-      try {
-        const res = await action();
-        // A failed message to Zeke still means the decision was saved; say so rather than "failed".
-        if (mounted.current) setNotice(res.ok ? { ok: true, text: okText } : { ok: false, text: res.error ?? "That didn't go through." });
-        if (res.ok) onSuccess?.();
-      } catch (error) {
-        if (mounted.current) setNotice({ ok: false, text: error instanceof Error ? error.message : "That didn't go through." });
-      } finally {
-        await reload();
-      }
-    });
+  function run(key: string, action: () => Promise<{ ok: boolean; error?: string }>, okText: string, onSuccess?: () => void) {
+    runAction(
+      key,
+      async () => {
+        try {
+          return await action();
+        } finally {
+          await reload();
+        }
+      },
+      okText,
+      { ok: onSuccess },
+    );
   }
 
   if (missing) return null;
-  if (!view) {
-    return (
-      <div className={cx("flex items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default px-4 py-3 text-body-2-regular text-text-secondary shadow-card", className)}>
-        <RiLoader4Line className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-        Loading the purchase…
-      </div>
-    );
-  }
+  if (!view) return <LivePurchaseCardSkeleton className={className} />;
 
   const d = view.decision;
   const stageKey = `${view.status}:${d?.kind ?? (view.rfqs.length ? "rfqs" : "idle")}`;
   return (
-    <section
+    <motion.section
       aria-label={`${view.title}: ${view.headline}`}
+      initial={reduced ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reduced ? INSTANT : { duration: 0.2, ease: EASE_OUT }}
       className={cx(
         "flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card transition-shadow",
         justUpdated && "border-accent-300 ring-1 ring-accent-200",
@@ -203,7 +198,7 @@ export function LivePurchaseCard({
         <ReviewBadge tone={view.statusChip.tone}>{view.statusChip.label}</ReviewBadge>
       </header>
 
-      <div className="flex flex-col gap-3 px-4 py-3.5">
+      <div className="relative flex flex-col gap-3 px-4 py-3.5">
         <div className="flex flex-col gap-0.5">
           <span className="text-caption-1-regular text-text-tertiary">
             {view.title} · due {view.due}
@@ -214,12 +209,13 @@ export function LivePurchaseCard({
 
         <StepDots steps={view.steps} />
 
-        <AnimatePresence mode="wait" initial={false}>
+        {/* The old stage pops out of flow and fades over the new one, so the card never sits empty. */}
+        <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={stageKey}
             initial={reduced ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? undefined : { opacity: 0, y: -4 }}
+            exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
             transition={reduced ? INSTANT : { duration: 0.18, ease: EASE_OUT }}
             className="flex flex-col gap-3"
           >
@@ -263,8 +259,10 @@ export function LivePurchaseCard({
               <Button
                 size="small"
                 disabled={pending}
+                isLoading={running === "approve"}
                 onClick={() => {
                   run(
+                    "approve",
                     () => approveRestock(view.id),
                     d.origin === "request" ? "Confirmed. Shortlist below." : "Approved. Zeke is asking suppliers.",
                     () => {
@@ -278,10 +276,10 @@ export function LivePurchaseCard({
                   );
                 }}
               >
-                {d.origin === "request" ? "Confirm request" : "Ask for quotes"}
+                {running === "approve" ? (d.origin === "request" ? "Confirming…" : "Asking…") : d.origin === "request" ? "Confirm request" : "Ask for quotes"}
               </Button>
-              <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(view.id), "Dropped. Nothing was sent.")}>
-                {d.origin === "request" ? "Drop it" : "Skip this time"}
+              <Button size="small" variant="secondary" disabled={pending} isLoading={running === "skip"} onClick={() => run("skip", () => skipRestock(view.id), "Dropped. Nothing was sent.")}>
+                {running === "skip" ? (d.origin === "request" ? "Dropping…" : "Skipping…") : d.origin === "request" ? "Drop it" : "Skip this time"}
               </Button>
             </div>
           </div>
@@ -293,14 +291,14 @@ export function LivePurchaseCard({
             rows={d.rows}
             searching={d.searching}
             pending={pending}
-            onApprove={(ids) => run(() => approveShortlist(view.id, ids), `Approved. Sending to ${ids.length}.`)}
-            onStopSearch={() => run(() => stopDiscovery(view.id), "Search stopped.")}
-            onReject={() => run(() => rejectShortlist(view.id), "Rejected. Nobody was contacted.")}
+            onApprove={(ids) => run("shortlist", () => approveShortlist(view.id, ids), `Approved. Sending to ${ids.length}.`)}
+            onStopSearch={() => run("stop-search", () => stopDiscovery(view.id), "Search stopped.")}
+            onReject={() => run("reject-shortlist", () => rejectShortlist(view.id), "Rejected. Nobody was contacted.")}
           />
         ) : null}
 
         {d?.kind === "retry" ? (
-          <FailedSends compact failed={d.failed} sentCount={d.sentCount} pending={pending} onRetry={() => run(() => retryFailedRfqs(view.id), "Sent.")} onDrop={() => run(() => dropFailedRfqs(view.id), "Carrying on with the others.")} />
+          <FailedSends compact failed={d.failed} sentCount={d.sentCount} pending={pending} onRetry={() => run("retry-rfqs", () => retryFailedRfqs(view.id), "Sent.")} onDrop={() => run("drop-rfqs", () => dropFailedRfqs(view.id), "Carrying on with the others.")} />
         ) : null}
 
         {d?.kind === "po" ? (
@@ -320,13 +318,14 @@ export function LivePurchaseCard({
               <Button
                 size="small"
                 disabled={pending || d.blockers.length > 0}
-                onClick={() => run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}
+                isLoading={running === "approve-po"}
+                onClick={() => run("approve-po", () => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}
               >
-                Approve and send
+                {running === "approve-po" ? "Approving…" : "Approve and send"}
               </Button>
               {!d.held ? (
-                <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => holdPo(view.id), "Held. Nothing was sent.")}>
-                  Don&apos;t send
+                <Button size="small" variant="secondary" disabled={pending} isLoading={running === "hold-po"} onClick={() => run("hold-po", () => holdPo(view.id), "Held. Nothing was sent.")}>
+                  {running === "hold-po" ? "Holding…" : <>Don&apos;t send</>}
                 </Button>
               ) : null}
             </div>
@@ -356,7 +355,8 @@ export function LivePurchaseCard({
                   key={c.label}
                   type="button"
                   disabled={pending}
-                  onClick={() => c.choice && run(() => resolveBlock(view.id, c.choice!), c.choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")}
+                  aria-busy={running === `block:${c.choice}` || undefined}
+                  onClick={() => c.choice && run(`block:${c.choice}`, () => resolveBlock(view.id, c.choice!), c.choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")}
                   className={rowClass}
                 >
                   {body}
@@ -371,7 +371,7 @@ export function LivePurchaseCard({
             <p className="text-body-2-medium text-text-primary">{d.text}</p>
             <div className="flex flex-wrap gap-2">
               {d.options.map((o) => (
-                <Button key={o} size="small" variant="secondary" disabled={pending} onClick={() => run(() => answerQuestion(view.id, d.id, o), "Answer sent to Zeke.")}>
+                <Button key={o} size="small" variant="secondary" disabled={pending} isLoading={running === `answer:${o}`} onClick={() => run(`answer:${o}`, () => answerQuestion(view.id, d.id, o), "Answer sent to Zeke.")}>
                   {o}
                 </Button>
               ))}
@@ -401,9 +401,10 @@ export function LivePurchaseCard({
                   size="small"
                   variant="secondary"
                   disabled={pending}
-                  onClick={() => run(() => compareNow(view.id), "Compared. The PO is drafted.")}
+                  isLoading={running === "compare"}
+                  onClick={() => run("compare", () => compareNow(view.id), "Compared. The PO is drafted.")}
                 >
-                  Go with the {view.quotesIn} quote{view.quotesIn === 1 ? "" : "s"} in
+                  {running === "compare" ? "Comparing…" : `Go with the ${view.quotesIn} quote${view.quotesIn === 1 ? "" : "s"} in`}
                 </Button>
               </div>
             ) : null}
@@ -419,9 +420,10 @@ export function LivePurchaseCard({
               variant="secondary"
               leadingIcon={RiInboxArchiveLine}
               disabled={pending || !view.demoReplies.available}
-              onClick={() => run(() => deliverDemoReplies(view.id), "Demo replies delivered.")}
+              isLoading={running === "demo-replies"}
+              onClick={() => run("demo-replies", () => deliverDemoReplies(view.id), "Demo replies delivered.")}
             >
-              Deliver demo replies
+              {running === "demo-replies" ? "Delivering…" : "Deliver demo replies"}
             </Button>
             <span className="flex-1 text-caption-1-regular text-text-tertiary">
               {view.demoReplies.available ? "Test mode: stands in for supplier replies." : view.demoReplies.reason}
@@ -435,9 +437,10 @@ export function LivePurchaseCard({
             <Button
               size="small"
               disabled={pending}
-              onClick={() => run(() => sendApprovedPo(view.id), `${view.poAwaitingSend} sent.`)}
+              isLoading={running === "send-po"}
+              onClick={() => run("send-po", () => sendApprovedPo(view.id), `${view.poAwaitingSend} sent.`)}
             >
-              Send now
+              {running === "send-po" ? "Sending…" : "Send now"}
             </Button>
           </div>
         ) : null}
@@ -448,12 +451,7 @@ export function LivePurchaseCard({
           </p>
         ) : null}
 
-        {notice ? (
-          <p role={notice.ok ? "status" : "alert"} className={cx("flex items-center gap-1.5 text-caption-1-medium", notice.ok ? "text-state-success-text" : "text-text-error-primary")}>
-            {notice.ok ? <RiCheckLine className="size-3.5" aria-hidden /> : null}
-            {notice.text}
-          </p>
-        ) : null}
+        <ActionNotice notice={notice} onDismiss={dismiss} />
       </div>
 
       <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-separator-border px-4 py-2.5">
@@ -471,6 +469,42 @@ export function LivePurchaseCard({
           ))}
         </span>
       </footer>
+    </motion.section>
+  );
+}
+
+/** Stands in for the card while its first view loads, at the card's own size, so chat doesn't jump. */
+function LivePurchaseCardSkeleton({ className }: { className?: string }) {
+  return (
+    <section
+      aria-busy
+      aria-label="Loading the purchase"
+      className={cx("flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card", className)}
+    >
+      <div className="flex items-center gap-2 border-b border-separator-border bg-background-secondary-default px-3.5 py-2">
+        <Skeleton shape="circle" className="size-4.5" />
+        <Skeleton shape="text" className="h-3.5 w-10" />
+        <Skeleton shape="text" className="ms-auto h-3.5 w-16" />
+        <Skeleton shape="text" className="h-5 w-20" />
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-3.5">
+        <div className="flex flex-col gap-1.5">
+          <Skeleton shape="text" className="h-3 w-40" />
+          <Skeleton shape="text" className="h-4 w-3/4" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Skeleton shape="text" className="h-1.5 w-full" />
+          <Skeleton shape="text" className="h-3 w-48" />
+        </div>
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <div className="flex gap-2">
+          <Skeleton shape="text" className="h-8 w-28 rounded-lg" />
+          <Skeleton shape="text" className="h-8 w-24 rounded-lg" />
+        </div>
+      </div>
+      <div className="flex justify-end border-t border-separator-border px-4 py-2.5">
+        <Skeleton shape="text" className="h-3.5 w-32" />
+      </div>
     </section>
   );
 }

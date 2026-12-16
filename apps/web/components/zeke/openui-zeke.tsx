@@ -228,7 +228,8 @@ export function ReviewCard({ restockId }: { restockId: string }) {
         setNotice(res.ok ? { ok: true, text: okText } : { ok: false, text: res.error ?? "That didn't go through." });
         if (res.ok) onSuccess?.();
       } catch (error) {
-        setNotice({ ok: false, text: error instanceof Error ? error.message : "That didn't go through." });
+        console.error("[zeke] review action failed", error);
+        setNotice({ ok: false, text: "That didn't go through. Try again." });
       } finally {
         await reload();
       }
@@ -259,6 +260,7 @@ export function ReviewCard({ restockId }: { restockId: string }) {
           <Button
             size="small"
             disabled={pending}
+            isLoading={pending}
             onClick={() =>
               run(
                 () => approveRestock(view.id),
@@ -274,11 +276,11 @@ export function ReviewCard({ restockId }: { restockId: string }) {
               )
             }
           >
-            {d.origin === "request" ? "Create purchase" : "Approve reorder"}
+            {pending ? (d.origin === "request" ? "Creating…" : "Approving…") : d.origin === "request" ? "Create purchase" : "Approve reorder"}
           </Button>
         ) : d?.kind === "po" ? (
-          <Button size="small" disabled={pending || d.blockers.length > 0 || d.held} onClick={() => run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}>
-            Approve {d.number}
+          <Button size="small" disabled={pending || d.blockers.length > 0 || d.held} isLoading={pending} onClick={() => run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}>
+            {pending ? "Approving…" : `Approve ${d.number}`}
           </Button>
         ) : null}
         <Link
@@ -289,7 +291,6 @@ export function ReviewCard({ restockId }: { restockId: string }) {
           {d && d.kind !== "confirm" && d.kind !== "po" ? "Decide on the purchase" : "Open the purchase"}
           <RiArrowRightLine className="size-3.5" aria-hidden />
         </Link>
-        {pending ? <RiLoader4Line className="size-4 animate-spin text-foreground-icon-tertiary motion-reduce:animate-none" aria-hidden /> : null}
       </div>
       {notice ? (
         <p role="status" className={cx("flex items-center gap-1.5 text-body-2-regular", notice.ok ? "text-text-secondary" : "text-text-error-primary")}>

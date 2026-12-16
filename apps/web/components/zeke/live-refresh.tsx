@@ -1,26 +1,58 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef, useTransition } from "react";
 
 /**
- * Re-reads the page's server data every few seconds, so what Zeke does in the background
- * (filing a quote, drafting a PO) appears without a reload. Client state, like an open panel, stays.
+ * Polls the state's version every few seconds while the tab is visible and re-reads the page's
+ * server data only when it changed, so what Zeke does in the background (filing a quote, drafting
+ * a PO) appears without a reload. Client state, like an open panel, stays.
  */
-export function LiveRefresh({ everyMs = 2000 }: { everyMs?: number }) {
+export function LiveRefresh({ everyMs = 4000 }: { everyMs?: number }) {
   const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const refreshingRef = useRef(refreshing);
   useEffect(() => {
-    const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") router.refresh();
+    refreshingRef.current = refreshing;
+  }, [refreshing]);
+
+  useEffect(() => {
+    let lastSeen: string | undefined;
+    let inFlight = false;
+    let cancelled = false;
+
+    const poll = async () => {
+      if (document.visibilityState !== "visible" || inFlight || refreshingRef.current) return;
+      inFlight = true;
+      try {
+        const res = await fetch("/api/version", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const { version } = (await res.json()) as { version?: string };
+        if (version === undefined || cancelled) return;
+        // The first answer is the baseline: the page was just rendered from this state.
+        const changed = lastSeen !== undefined && version !== lastSeen;
+        lastSeen = version;
+        if (changed) startTransition(() => router.refresh());
+      } catch {
+        // Offline or mid-deploy: try again on the next tick.
+      } finally {
+        inFlight = false;
+      }
     };
-    const id = window.setInterval(refreshIfVisible, everyMs);
-    window.addEventListener("focus", refreshIfVisible);
-    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void poll();
+    };
+
+    void poll();
+    const id = window.setInterval(poll, everyMs);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      cancelled = true;
       window.clearInterval(id);
-      window.removeEventListener("focus", refreshIfVisible);
-      document.removeEventListener("visibilitychange", refreshIfVisible);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [router, everyMs]);
+
   return null;
 }

@@ -17,7 +17,7 @@ export default async function SessionPage({
     linkedRestocksForSession(sessionId),
   ]);
   return (
-    <AppShell>
+    <AppShell live={false}>
       <AgentChat
         sessionId={sessionId}
         history={history}

@@ -31,12 +31,11 @@ const DOCK_CHANNELS = [
 export default function ScreenPage() {
   return (
     <AppShell zekeState="working">
-      <PageHeader>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Appearance</h1>
+      <PageHeader title="Appearance">
         <ReviewBadge tone="neutral">Call Preview &amp; Character</ReviewBadge>
       </PageHeader>
 
-      <div className="flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
         <CharacterSettings />
 
         <section className="flex flex-col gap-2.5" aria-label="Supplier call preview">
@@ -117,7 +116,7 @@ export default function ScreenPage() {
               </div>
             </section>
 
-            <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-2.5 rounded-lg bg-background-primary-default/70 px-3 py-2" aria-hidden>
+            <div className="absolute inset-x-0 bottom-5 mx-auto flex w-fit gap-2.5 rounded-lg bg-background-primary-default/70 px-3 py-2" aria-hidden>
               {DOCK_CHANNELS.map(({ id, Icon, active }) => (
                 <span
                   key={id}

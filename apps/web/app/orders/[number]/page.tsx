@@ -1,10 +1,9 @@
-import { RiArrowLeftLine, RiCheckLine } from "@remixicon/react";
+import { RiCheckLine } from "@remixicon/react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/zeke/app-shell";
+import { AppShell, DetailHeader } from "@/components/zeke/app-shell";
 import { Fact } from "@/components/zeke/conversation-parts";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { AskZekeButton } from "@/components/zeke/zeke-panel";
 import { getState } from "@/lib/zeke/server";
 import { formatDeadline, formatMoney, itemById, longTime, poTotals, supplierById } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -42,6 +41,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const status = STATUS[po.status] ?? { label: po.status, tone: "neutral" as const };
   const item = itemById(state, r.itemId);
   const unit = r.request?.unit ?? item?.unit ?? "units";
+  const purchaseTitle = r.request?.need ?? item?.name ?? "Item";
   const stages = [
     { label: "Drafted by Zeke", at: po.draftedAt, done: true },
     { label: "Approved by you", at: po.approvedAt, done: Boolean(po.approvedAt) || po.status === "sent" },
@@ -52,34 +52,31 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <AppShell>
-      <header className="flex flex-col gap-2 px-5 pt-4 pb-3 md:px-8">
-        <Link href={`/conversations/${r.id}`} className="inline-flex w-fit items-center gap-1 rounded-md text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-          <RiArrowLeftLine className="size-4 rtl:-scale-x-100" aria-hidden />
-          {r.request?.need ?? item?.name ?? r.itemId}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-text-primary text-body-2-semibold text-background-primary-default" aria-hidden>
+      <DetailHeader
+        crumbs={[
+          { label: "Purchases", href: "/conversations" },
+          { label: purchaseTitle, href: `/conversations/${r.id}` },
+        ]}
+        title={po.number}
+        titleClassName="font-mono"
+        badge={<ReviewBadge tone={status.tone}>{status.label}</ReviewBadge>}
+        subtitle={`${supplier?.name ?? "Unknown supplier"} · ${po.description}`}
+        leading={
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-text-primary text-body-2-semibold text-background-primary-default" aria-hidden>
             {supplier?.initials ?? "PO"}
           </span>
-          <div className="flex min-w-0 flex-col">
-            <h1 className="flex flex-wrap items-center gap-2.5 font-mono text-title-2-semibold tracking-tight text-text-primary">
-              {po.number}
-              <ReviewBadge tone={status.tone}>{status.label}</ReviewBadge>
-            </h1>
-            <span className="text-body-2-regular text-text-secondary">
-              {supplier?.name ?? po.supplierId} · {po.description}
-            </span>
-          </div>
-          <div className="ms-auto flex items-center gap-2">
-            {po.status !== "sent" ? (
-              <Link href={`/conversations/${r.id}?tab=tasks`} className="inline-flex h-8 items-center rounded-md border border-border-button-default px-3 text-body-2-medium text-text-primary hover:bg-background-secondary-hover">
-                {po.status === "approved" ? "Send from the purchase" : "Review and approve"}
-              </Link>
-            ) : null}
-            <AskZekeButton />
-          </div>
-        </div>
-      </header>
+        }
+        actions={
+          po.status !== "sent" ? (
+            <Link
+              href={`/conversations/${r.id}?tab=tasks`}
+              className="inline-flex h-9 items-center rounded-2lg border border-border-button-default bg-background-primary-default px-3 text-body-medium text-text-primary shadow-xs outline-none hover:border-border-button-hover hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+            >
+              {po.status === "approved" ? "Send from the purchase" : "Review and approve"}
+            </Link>
+          ) : null
+        }
+      />
 
       <nav aria-label="Purchase order sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-8">
         {TABS.map((t) => (
@@ -98,7 +95,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         ))}
       </nav>
 
-      <div className="flex w-full max-w-240 flex-col gap-5 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-240 flex-col gap-5 px-5 py-6 md:px-8">
         {tab === "overview" ? (
           <>
             <section aria-label="PO state" className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card">
@@ -144,7 +141,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       {supplier.name}
                     </Link>
                   ) : (
-                    po.supplierId
+                    "Unknown supplier"
                   )}
                 </Fact>
                 <Fact label="Sent to">
@@ -181,10 +178,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <table className="w-full min-w-120 text-body-2-regular">
               <thead>
                 <tr className="bg-background-secondary-default text-caption-1-medium text-text-secondary">
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">Item</th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">Qty</th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">Unit price</th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">Line total</th>
+                  <th scope="col" className="px-4 py-2.5 text-start text-caption-1-medium">Item</th>
+                  <th scope="col" className="px-4 py-2.5 text-end text-caption-1-medium">Qty</th>
+                  <th scope="col" className="px-4 py-2.5 text-end text-caption-1-medium">Unit price</th>
+                  <th scope="col" className="px-4 py-2.5 text-end text-caption-1-medium">Line total</th>
                 </tr>
               </thead>
               <tbody>
@@ -220,7 +217,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <Link href={`/conversations/${r.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-border-button-default bg-background-primary-default px-4 py-3 shadow-card hover:bg-background-secondary-hover">
               <span className="flex flex-col">
                 <span className="text-caption-1-regular text-text-tertiary">Purchase</span>
-                <span className="text-body-2-medium text-text-primary">{r.request?.need ?? item?.name ?? r.itemId}</span>
+                <span className="text-body-2-medium text-text-primary">{purchaseTitle}</span>
               </span>
               <span className="text-caption-1-medium text-accent-700">Open</span>
             </Link>
@@ -232,7 +229,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                     .sort((a, b) => a.perUnit - b.perUnit)
                     .map((q) => (
                       <li key={q.supplierId} className="flex items-center justify-between gap-3 py-2 text-body-2-regular">
-                        <span className="text-text-primary">{supplierById(state, q.supplierId)?.name ?? q.supplierId}</span>
+                        <span className="text-text-primary">{supplierById(state, q.supplierId)?.name ?? "Unknown supplier"}</span>
                         <span className="flex items-center gap-2 tabular-nums text-text-secondary">
                           AED {q.perUnit.toFixed(2)} · {q.deliveryLabel}
                           {q.supplierId === po.supplierId ? <ReviewBadge tone="success">Won</ReviewBadge> : null}

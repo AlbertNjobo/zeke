@@ -42,7 +42,7 @@ export function LiveScreenCard({ supplier, elapsed, line, title }: LiveScreenCar
       className="group flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-2.5 outline-none hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <Wallpaper className="h-36 rounded-lg">
-        <span className="absolute left-3 top-2.5 flex items-center gap-1.5 font-mono text-caption-2-medium text-wallpaper-ink">
+        <span className="absolute start-3 top-2.5 flex items-center gap-1.5 font-mono text-caption-2-medium text-wallpaper-ink">
           <span className="size-1.5 rounded-full bg-accent-500" />
           LIVE
         </span>
@@ -52,7 +52,7 @@ export function LiveScreenCard({ supplier, elapsed, line, title }: LiveScreenCar
             <LiveWave className="ms-auto" />
           </span>
           <span className="text-caption-1-regular text-text-secondary">
-            <b className="font-medium text-text-primary">Zeke:</b> {line}
+            <b className="text-caption-1-medium text-text-primary">Zeke:</b> {line}
           </span>
         </div>
       </Wallpaper>

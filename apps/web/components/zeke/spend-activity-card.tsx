@@ -4,7 +4,7 @@ import { RiArrowDownSLine, RiArrowRightLine, RiBarChartBoxLine } from "@remixico
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
-import { EASE_OUT, INSTANT, SOFT_SPRING } from "@/components/zeke/motion-primitives";
+import { BarFill, EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
 import { formatMoney } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -65,7 +65,7 @@ export function SpendActivityCard({
             href="/insights"
             className="inline-flex items-baseline gap-1.5 rounded-sm text-body-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            <span className="font-semibold tabular-nums">
+            <span className="text-body-semibold tabular-nums">
               {currency} {formatMoney(spent)}
             </span>
             <span className="text-body-2-regular text-text-secondary">spent via Zeke</span>
@@ -77,7 +77,7 @@ export function SpendActivityCard({
             href="/conversations"
             className="rounded-sm text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            <b className="font-semibold text-text-primary tabular-nums">{openCount}</b> open
+            <b className="text-body-2-semibold text-text-primary tabular-nums">{openCount}</b> open
           </Link>
           {riskyCount > 0 ? (
             <>
@@ -88,7 +88,7 @@ export function SpendActivityCard({
                 href="/conversations"
                 className="rounded-sm text-body-2-regular text-text-secondary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
               >
-                <b className="font-semibold text-text-error-primary tabular-nums">{riskyCount}</b> at risk
+                <b className="text-body-2-semibold text-text-error-primary tabular-nums">{riskyCount}</b> at risk
               </Link>
             </>
           ) : null}
@@ -99,7 +99,7 @@ export function SpendActivityCard({
             href="/stock"
             className="rounded-sm text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            <b className="font-semibold text-text-primary tabular-nums">{lowStockCount}</b> low stock
+            <b className="text-body-2-semibold text-text-primary tabular-nums">{lowStockCount}</b> low stock
           </Link>
         </div>
 
@@ -139,7 +139,7 @@ export function SpendActivityCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-tertiary">
         <span>
-          Per-order cap <b className="font-medium text-text-secondary tabular-nums">{currency} {formatMoney(orderLimit)}</b>
+          Per-order cap <b className="text-caption-1-medium text-text-secondary tabular-nums">{currency} {formatMoney(orderLimit)}</b>
         </span>
         <span className="tabular-nums">
           {totalUpdates} update{totalUpdates === 1 ? "" : "s"} in last {days.length} days
@@ -153,7 +153,7 @@ export function SpendActivityCard({
       <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-secondary">
         <span>
           Top suppliers by PO spend ({currency}) · Per-order cap{" "}
-          <b className="font-medium text-text-primary tabular-nums">
+          <b className="text-caption-1-medium text-text-primary tabular-nums">
             {currency} {formatMoney(orderLimit)}
           </b>
         </span>
@@ -177,18 +177,13 @@ export function SpendActivityCard({
                   </Link>
                   <span className="shrink-0 text-caption-1-regular text-text-secondary tabular-nums">
                     {s.orderCount} order{s.orderCount === 1 ? "" : "s"} ·{" "}
-                    <b className="font-semibold text-text-primary">
+                    <b className="text-caption-1-semibold text-text-primary">
                       {currency} {formatMoney(s.spent)}
                     </b>
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-chart-track">
-                  <motion.div
-                    initial={reduced ? false : { width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={reduced ? INSTANT : SOFT_SPRING}
-                    className="h-full rounded-full bg-chart-1"
-                  />
+                <div className="relative h-1.5 w-full rounded-full bg-chart-track">
+                  <BarFill pct={pct} className="bg-chart-1" />
                 </div>
               </li>
             );

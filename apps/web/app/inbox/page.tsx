@@ -7,6 +7,7 @@ import { emailThreads } from "@/lib/zeke/email-views";
 import { InboxContext } from "@/components/zeke/inbox-context";
 import { getState } from "@/lib/zeke/server";
 import { pendingDecisions, purchaseProgress, type Channel } from "@/lib/zeke/views";
+import { windowOpen } from "@zeke/timeline";
 
 export const dynamic = "force-dynamic";
 
@@ -37,17 +38,17 @@ export default async function InboxPage({
   const purchases = Object.fromEntries(
     state.restocks.map((r) => {
       const step = purchaseProgress(state, r).find((p) => p.state === "needs-you" || p.state === "active") ?? purchaseProgress(state, r).find((p) => p.state !== "done");
-      const title = r.request?.need ?? state.items.find((i) => i.id === r.itemId)?.name ?? r.itemId;
+      const title = r.request?.need ?? state.items.find((i) => i.id === r.itemId)?.name ?? "Item";
       return [r.id, { title, stage: r.status === "sent" ? "PO sent" : r.status === "skipped" ? "Dropped" : (step?.label ?? "With Zeke"), needsYou: pendingDecisions(r).length > 0 }];
     }),
   );
   const selectedRestock = selected ? state.restocks.find((r) => r.id === selected.restockId) : undefined;
+  const selectedSupplier = selected ? state.suppliers.find((sup) => sup.id === selected.supplierId) : undefined;
   const unreadTotal = allThreads.reduce((sum, thread) => sum + (thread.resolvedAt ? 0 : thread.unread), 0);
 
   return (
     <AppShell className="min-h-0">
-      <PageHeader actions={<NewRequestButton />}>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Inbox</h1>
+      <PageHeader title="Inbox" actions={<NewRequestButton />}>
         {unreadTotal > 0 ? <ReviewBadge>{unreadTotal} unread</ReviewBadge> : null}
         <span className="text-body-2-regular text-text-secondary">
           Supplier threads across email, WhatsApp, and phone
@@ -82,7 +83,8 @@ export default async function InboxPage({
 
         {selected ? (
           <InboxContext
-            supplier={state.suppliers.find((sup) => sup.id === selected.supplierId)}
+            supplier={selectedSupplier}
+            waOpen={selectedSupplier ? windowOpen(selectedSupplier) : false}
             restock={selectedRestock}
             itemName={selectedRestock?.request?.need ?? state.items.find((i) => i.id === selectedRestock?.itemId)?.name}
             step={selectedRestock ? purchaseProgress(state, selectedRestock).find((p) => p.state !== "done")?.label : undefined}

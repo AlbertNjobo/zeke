@@ -18,9 +18,18 @@ export function databaseEnabled() {
   return Boolean(process.env.DATABASE_URL);
 }
 
-async function ensureRow() {
-  const db = sql();
-  await db`CREATE TABLE IF NOT EXISTS zeke_state (id text PRIMARY KEY, data jsonb NOT NULL, version bigint NOT NULL DEFAULT 0)`;
+let tableReady: Promise<void> | undefined;
+
+/** Runs the DDL once per server instance; a failed attempt is forgotten so the next call retries. */
+function ensureRow(): Promise<void> {
+  tableReady ??= (async () => {
+    const db = sql();
+    await db`CREATE TABLE IF NOT EXISTS zeke_state (id text PRIMARY KEY, data jsonb NOT NULL, version bigint NOT NULL DEFAULT 0)`;
+  })().catch((error: unknown) => {
+    tableReady = undefined;
+    throw error;
+  });
+  return tableReady;
 }
 
 function parse(data: unknown): ZekeState {
@@ -37,6 +46,14 @@ export async function readWithVersion(): Promise<{ state: ZekeState; version: nu
   await db`INSERT INTO zeke_state (id, data, version) VALUES ('main', ${JSON.stringify(seedState())}::jsonb, 0) ON CONFLICT (id) DO NOTHING`;
   const fresh = await db`SELECT data, version FROM zeke_state WHERE id = 'main'`;
   return { state: parse(fresh[0].data), version: Number(fresh[0].version) };
+}
+
+/** Only the version number, for cheap change polling. 0 before the row exists. */
+export async function readVersion(): Promise<number> {
+  const db = sql();
+  await ensureRow();
+  const rows = await db`SELECT version FROM zeke_state WHERE id = 'main'`;
+  return rows.length > 0 ? Number(rows[0].version) : 0;
 }
 
 /** Returns false when another writer changed the row first, so the caller can retry. */

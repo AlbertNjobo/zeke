@@ -177,7 +177,7 @@ export function ActionBanner({ text, href }: { text: string; href: string }) {
     >
       <span className="size-2 shrink-0 rounded-full bg-accent-500" aria-hidden />
       <span className="min-w-0 flex-1">
-        <b className="font-semibold text-accent-700">Action needed:</b> {text}
+        <b className="text-body-2-semibold text-accent-700">Action needed:</b> {text}
       </span>
       <RiArrowDownLine className="size-4 shrink-0 text-accent-700" aria-hidden />
     </a>

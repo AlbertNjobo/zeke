@@ -1,13 +1,9 @@
 "use client";
 
-import { cjk } from "@streamdown/cjk";
-import { code } from "@streamdown/code";
-import { math } from "@streamdown/math";
-import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
 import type { ComponentProps, HTMLAttributes } from "react";
-import { memo } from "react";
-import { Streamdown } from "streamdown";
+import { memo, useEffect, useMemo, useReducer } from "react";
+import { type PluginConfig, Streamdown } from "streamdown";
 import { cx } from "@/utils/cx";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -46,16 +42,89 @@ export const MessageContent = ({ children, className, ...props }: MessageContent
 
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
-const streamdownPlugins = { cjk, code, math, mermaid };
+type PluginName = "cjk" | "code" | "math" | "mermaid";
+
+/**
+ * Streamdown's plugins are heavy (shiki, katex, mermaid), so each loads only once a message needs it.
+ * Plain prose renders with none of them.
+ */
+const pluginLoaders: { [K in PluginName]: () => Promise<NonNullable<PluginConfig[K]>> } = {
+  cjk: () => import("@streamdown/cjk").then((m) => m.cjk),
+  code: () => import("@streamdown/code").then((m) => m.code),
+  math: () => import("@streamdown/math").then((m) => m.math),
+  mermaid: () => import("@streamdown/mermaid").then((m) => m.mermaid),
+};
+
+const loadedPlugins: PluginConfig = {};
+const pendingPlugins = new Map<PluginName, Promise<void>>();
+
+function loadPlugin(name: PluginName): Promise<void> {
+  let pending = pendingPlugins.get(name);
+  if (!pending) {
+    pending = pluginLoaders[name]().then(
+      (plugin) => {
+        Object.assign(loadedPlugins, { [name]: plugin });
+      },
+      () => {
+        // Leave the message as plain Markdown; a later message may retry.
+        pendingPlugins.delete(name);
+      },
+    );
+    pendingPlugins.set(name, pending);
+  }
+  return pending;
+}
+
+// Hiragana, katakana, CJK ideographs, Hangul and half-width katakana.
+const CJK = /[぀-ヿ㐀-䶿一-鿿가-힯豈-﫿ｦ-ﾟ]/;
+
+function pluginsFor(text: string): PluginName[] {
+  const names: PluginName[] = [];
+  if (/```|~~~/.test(text)) names.push("code");
+  if (/^\s*(?:```|~~~)\s*mermaid/m.test(text)) names.push("mermaid");
+  if (/\$\$|\\\(|\\\[/.test(text)) names.push("math");
+  if (CJK.test(text)) names.push("cjk");
+  return names;
+}
+
+function useStreamdownPlugins(text: string): PluginConfig | undefined {
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const needed = pluginsFor(text);
+  const missingKey = needed.filter((name) => !loadedPlugins[name]).join(",");
+  const readyKey = needed.filter((name) => loadedPlugins[name]).join(",");
+
+  useEffect(() => {
+    if (!missingKey) return;
+    let active = true;
+    void Promise.all((missingKey.split(",") as PluginName[]).map(loadPlugin)).then(() => {
+      if (active) rerender();
+    });
+    return () => {
+      active = false;
+    };
+  }, [missingKey]);
+
+  return useMemo(() => {
+    if (!readyKey) return undefined;
+    const config: PluginConfig = {};
+    for (const name of readyKey.split(",") as PluginName[]) Object.assign(config, { [name]: loadedPlugins[name] });
+    return config;
+  }, [readyKey]);
+}
 
 export const MessageResponse = memo(
-  ({ className, ...props }: MessageResponseProps) => (
-    <Streamdown
-      className={cx("size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
-      plugins={streamdownPlugins}
-      {...props}
-    />
-  ),
+  ({ className, children, plugins, ...props }: MessageResponseProps) => {
+    const lazyPlugins = useStreamdownPlugins(typeof children === "string" ? children : "");
+    return (
+      <Streamdown
+        className={cx("size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
+        plugins={plugins ?? lazyPlugins}
+        {...props}
+      >
+        {children}
+      </Streamdown>
+    );
+  },
   (prevProps, nextProps) =>
     prevProps.children === nextProps.children && nextProps.isAnimating === prevProps.isAnimating,
 );

@@ -10,17 +10,28 @@ import {
   RiMicLine,
   RiSparkling2Line,
 } from "@remixicon/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { getZekeIdentity } from "@/app/actions";
-import { AgentChat } from "@/app/_components/agent-chat";
 import { Button } from "@/components/base/buttons/button";
 import { SearchField } from "@/components/base/search-field/search-field";
+import { SkeletonText } from "@/components/base/skeleton/skeleton";
+import { useDirection } from "@/components/foundations/direction/direction";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon } from "@/components/zeke/channel";
+import { AnimatedCollapse, EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
 import { ZekeMetalButton } from "@/components/zeke/libraries-fx";
-import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { shortTime, type ZekeIdentity } from "@/lib/zeke/views";
@@ -34,6 +45,24 @@ import { cx } from "@/utils/cx";
 
 const SESSION_KEY = "zeke:panel-session";
 const OPEN_KEY = "zeke:panel-open";
+
+// The chat (Streamdown, OpenUI, tool renderers) is the heaviest code in the app and only shows when the
+// panel opens, so it downloads then, or earlier when the owner hovers or focuses Ask Zeke.
+const loadAgentChat = () => import("@/app/_components/agent-chat").then((m) => m.AgentChat);
+const AgentChat = dynamic(loadAgentChat, { ssr: false, loading: ChatFallback });
+
+function preloadAgentChat() {
+  void loadAgentChat();
+}
+
+function ChatFallback() {
+  return (
+    <div aria-busy="true" aria-label="Loading chat" className="flex flex-col gap-4 p-4">
+      <SkeletonText lines={2} lineClassName="h-4" className="w-2/3" />
+      <SkeletonText lines={3} />
+    </div>
+  );
+}
 
 interface PanelContext {
   open: boolean;
@@ -212,15 +241,30 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
   const onChatPage = pathname === "/s" || pathname.startsWith("/s/");
   const showPanel = open && hydrated && !onChatPage;
   const suggestions = suggestionsFor(pathname);
+  const reduced = useReducedMotion();
+  const direction = useDirection();
+  // Slide in from the inline-end edge: the panel sits on the right in LTR and on the left in RTL.
+  const offset = direction === "rtl" ? -16 : 16;
+  // Only transform and opacity animate; the layout width changes once on mount and once after exit.
+  const panelMotion = reduced
+    ? { initial: false as const, animate: { opacity: 1, x: 0 }, exit: { opacity: 0 }, transition: INSTANT }
+    : {
+        initial: { opacity: 0, x: offset },
+        animate: { opacity: 1, x: 0 },
+        exit: { opacity: 0, x: offset },
+        transition: { duration: 0.2, ease: EASE_OUT },
+      };
 
   return (
     <Ctx.Provider value={value}>
       <div className="flex min-h-dvh">
         <div className="min-w-0 flex-1">{children}</div>
-        {showPanel ? (
-          <aside
+        <AnimatePresence>{showPanel ? (
+          <motion.aside
+            key="zeke-panel"
             aria-label="Zeke"
-            className="fixed inset-0 z-50 flex flex-col bg-background-primary-default md:sticky md:inset-auto md:top-0 md:z-30 md:h-dvh md:w-[420px] md:shrink-0 md:border-s md:border-separator-border"
+            {...panelMotion}
+            className="fixed inset-0 z-50 flex flex-col bg-background-primary-default md:sticky md:inset-auto md:top-0 md:z-30 md:h-dvh md:w-105 md:shrink-0 md:border-s md:border-separator-border"
           >
             <header className="flex shrink-0 items-center gap-2 border-b border-separator-border px-3 py-2.5">
               <ZekeFace state="idle" size={26} decorative />
@@ -306,8 +350,8 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
                 </div>
               </>
             )}
-          </aside>
-        ) : null}
+          </motion.aside>
+        ) : null}</AnimatePresence>
       </div>
     </Ctx.Provider>
   );
@@ -320,10 +364,12 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
   if (!ctx) return null;
   const { open, toggle } = ctx;
   return (
-    <ZekeMetalButton preset="chromatic" strength={0.6} className="rounded-md">
+    <LazyMetalFrame>
       <button
         type="button"
         onClick={toggle}
+        onPointerEnter={preloadAgentChat}
+        onFocus={preloadAgentChat}
         aria-pressed={open}
         aria-keyshortcuts="Meta+J Control+J"
         className={cx(
@@ -338,6 +384,20 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
         {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
         {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
       </button>
+    </LazyMetalFrame>
+  );
+}
+
+/**
+ * The liquid-metal ring (WebGL) around Ask Zeke. ZekeMetalButton renders the plain button until the page
+ * has hydrated, so first paint never waits on WebGL. Under reduced motion it stays plain.
+ */
+function LazyMetalFrame({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
+  if (reduced) return children;
+  return (
+    <ZekeMetalButton preset="chromatic" strength={0.6} className="mfx-keep-visible rounded-md">
+      {children}
     </ZekeMetalButton>
   );
 }

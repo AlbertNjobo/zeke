@@ -9,6 +9,7 @@ import { channelIcon } from "@/components/zeke/channel";
 import { formatDeadline, formatMoney, humanizeDates, poTotals, type Company, type PurchaseOrder, type Quote, type QuoteSource, type Supplier } from "@/lib/zeke/views";
 import { poBlockerList, type PoBlocker } from "@zeke/placeholders";
 import { PoBlockers } from "@/components/zeke/po-blockers";
+import { ReviewBadge } from "@/components/zeke/orchestra";
 import { cx } from "@/utils/cx";
 
 const SOURCE_LABEL: Record<QuoteSource["kind"], string> = { email: "Email", phone: "Call", whatsapp: "WhatsApp" };
@@ -47,12 +48,12 @@ export function QuoteTable({
     <div className="overflow-x-auto rounded-lg border border-border-table bg-background-primary-default">
       <table className="w-full min-w-120 text-body-medium">
         <thead>
-          <tr className="bg-background-secondary-default tabular-nums text-caption-1-regular text-text-secondary">
-            <th scope="col" className="px-3.5 py-2.5 text-start font-normal">SUPPLIER</th>
-            <th scope="col" className="px-3.5 py-2.5 text-start font-normal">PER UNIT</th>
-            <th scope="col" className="px-3.5 py-2.5 text-start font-normal">TOTAL INCL. VAT</th>
-            <th scope="col" className="px-3.5 py-2.5 text-start font-normal">ALL {quantity} BY</th>
-            <th scope="col" className="px-3.5 py-2.5 text-start font-normal">SOURCE</th>
+          <tr className="bg-background-secondary-default text-caption-1-medium text-text-secondary">
+            <th scope="col" className="px-3.5 py-2.5 text-start">Supplier</th>
+            <th scope="col" className="px-3.5 py-2.5 text-start">Per unit</th>
+            <th scope="col" className="px-3.5 py-2.5 text-start">Total incl. VAT</th>
+            <th scope="col" className="px-3.5 py-2.5 text-start">All {quantity} by</th>
+            <th scope="col" className="px-3.5 py-2.5 text-start">Source</th>
           </tr>
         </thead>
         <tbody>
@@ -70,12 +71,12 @@ export function QuoteTable({
                   active === q.supplierId && "bg-accent-50",
                 )}
               >
-                <td className={cx("px-3.5 py-2", isBest && "font-medium")}>
+                <td className={cx("px-3.5 py-2", isBest && "text-body-semibold")}>
                   <span className="flex flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       {name(q.supplierId)}
                       {isBest ? (
-                        <span className="rounded-full bg-state-success-base px-2 py-0.5 text-caption-2-medium text-state-success-text">Best value</span>
+                        <ReviewBadge tone="success">Best value</ReviewBadge>
                       ) : null}
                     </span>
                     {verdict && !verdict.eligible && !q.lowConfidence ? (
@@ -90,7 +91,7 @@ export function QuoteTable({
                   </span>
                 </td>
                 <td className="px-3.5 py-2 tabular-nums">{q.perUnit.toFixed(2)}</td>
-                <td className={cx("px-3.5 py-2 tabular-nums", isBest && "font-medium")}>{formatMoney(total, 2)}</td>
+                <td className={cx("px-3.5 py-2 tabular-nums", isBest && "text-body-semibold")}>{formatMoney(total, 2)}</td>
                 <td className={cx("px-3.5 py-2", q.meetsDeadline === true && "text-state-success-text", q.meetsDeadline === null && "text-accent-700")}>
                   {q.deliveryLabel}
                   {/* A lead time in words gets its calendar date, the one the deadline is checked against. */}
@@ -137,7 +138,7 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
   return (
     <section aria-label="Read from the quote file" className="flex flex-col gap-3 rounded-xl border border-border-button-default p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="tabular-nums text-caption-1-regular text-text-secondary">READ FROM THE FILE</span>
+        <span className="text-caption-1-medium text-text-secondary">Read from the file</span>
         {quote.confidence != null ? (
           <span className="text-caption-1-medium text-text-secondary">Parser confidence {Math.round(quote.confidence * 100)}%</span>
         ) : null}
@@ -146,11 +147,11 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
         <div className="overflow-x-auto">
           <table className="w-full min-w-96 text-body-2-regular">
             <thead>
-              <tr className="tabular-nums text-caption-1-regular text-text-tertiary">
-                <th scope="col" className="py-1.5 pe-3 text-start font-normal">ITEM</th>
-                <th scope="col" className="py-1.5 pe-3 text-end font-normal">QTY</th>
-                <th scope="col" className="py-1.5 pe-3 text-end font-normal">UNIT</th>
-                <th scope="col" className="py-1.5 text-end font-normal">TOTAL</th>
+              <tr className="text-caption-1-medium text-text-tertiary">
+                <th scope="col" className="py-1.5 pe-3 text-start">Item</th>
+                <th scope="col" className="py-1.5 pe-3 text-end">Qty</th>
+                <th scope="col" className="py-1.5 pe-3 text-end">Unit</th>
+                <th scope="col" className="py-1.5 text-end">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -216,7 +217,7 @@ export function PurchaseOrderView({ po, supplier, company, blockers }: { po: Pur
             <span className="text-title-3-semibold">Purchase order</span>
             <span className="tabular-nums text-text-secondary">{po.number}</span>
           </div>
-          <span className="rounded-full bg-accent-50 px-2.5 py-1 text-caption-1-medium text-accent-700">{po.status === "held" ? "Held" : "Draft"}</span>
+          <ReviewBadge tone={po.status === "held" ? "neutral" : "attention"}>{po.status === "held" ? "Held" : "Draft"}</ReviewBadge>
         </div>
         <dl className="grid grid-cols-2 gap-3">
           <div>
@@ -236,24 +237,26 @@ export function PurchaseOrderView({ po, supplier, company, blockers }: { po: Pur
             </dd>
           </div>
         </dl>
-        <table className="w-full">
+        <div className="-mx-4.5 overflow-x-auto px-4.5">
+        <table className="w-full min-w-80">
           <thead>
-            <tr className="border-t border-separator-border tabular-nums text-caption-1-regular text-text-secondary">
-              <th scope="col" className="pt-2.5 text-start font-normal">ITEM</th>
-              <th scope="col" className="pt-2.5 text-start font-normal">QTY</th>
-              <th scope="col" className="pt-2.5 text-start font-normal">EACH</th>
-              <th scope="col" className="pt-2.5 text-end font-normal">TOTAL</th>
+            <tr className="border-t border-separator-border text-caption-1-medium text-text-secondary">
+              <th scope="col" className="pt-2.5 pe-2 text-start">Item</th>
+              <th scope="col" className="pt-2.5 pe-2 text-start">Qty</th>
+              <th scope="col" className="pt-2.5 pe-2 text-start">Each</th>
+              <th scope="col" className="pt-2.5 text-end">Total</th>
             </tr>
           </thead>
           <tbody>
             <tr className="align-baseline">
               <td className="py-2 pe-2">{po.description}</td>
-              <td className="py-2 tabular-nums">{po.quantity}</td>
-              <td className="py-2 tabular-nums">{po.unitPrice.toFixed(2)}</td>
+              <td className="py-2 pe-2 tabular-nums">{po.quantity}</td>
+              <td className="py-2 pe-2 tabular-nums">{po.unitPrice.toFixed(2)}</td>
               <td className="py-2 text-end tabular-nums">{formatMoney(totals.subtotal, 2)}</td>
             </tr>
           </tbody>
         </table>
+        </div>
         <div className="flex flex-col gap-1 border-t border-separator-border pt-2.5 tabular-nums">
           <div className="flex justify-between text-text-secondary">
             <span>VAT {Math.round(company.vatRate * 100)}%</span>
@@ -277,7 +280,7 @@ export function PurchaseOrderView({ po, supplier, company, blockers }: { po: Pur
       </div>
       {po.checks.length > 0 ? (
         <div className="flex flex-col gap-2.5">
-          <h3 className="tabular-nums text-caption-1-medium text-text-secondary">ZEKE CHECKED</h3>
+          <h3 className="text-caption-1-medium text-text-secondary">Zeke checked</h3>
           <ul className="flex flex-col gap-2 text-body-medium">
             {po.checks.map((check) => (
               <li key={check} className="flex items-center gap-2.5">
@@ -297,15 +300,15 @@ export function SourceView({ source, company, supplierName }: { source: QuoteSou
     return (
       <div className="flex flex-col gap-3.5 text-body-medium">
         <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-body-2-regular text-text-secondary">
-          <dt className="font-medium text-text-primary">From</dt>
+          <dt className="text-body-2-medium text-text-primary">From</dt>
           <dd>
             <bdi dir="ltr">{source.from}</bdi>
           </dd>
-          <dt className="font-medium text-text-primary">To</dt>
+          <dt className="text-body-2-medium text-text-primary">To</dt>
           <dd>
             <bdi dir="ltr">{company.zekeEmail}</bdi>
           </dd>
-          <dt className="font-medium text-text-primary">Subject</dt>
+          <dt className="text-body-2-medium text-text-primary">Subject</dt>
           <dd>{source.subject}</dd>
         </dl>
         <p className="whitespace-pre-line">{source.body}</p>
@@ -316,12 +319,12 @@ export function SourceView({ source, company, supplierName }: { source: QuoteSou
               {source.attachment}
             </span>
           ) : null}
-          <span className="tabular-nums text-caption-1-regular text-text-secondary">WHAT ZEKE READ FROM IT</span>
+          <span className="text-caption-1-medium text-text-secondary">What Zeke read from it</span>
           <dl className="grid grid-cols-2 gap-2 text-body-2-regular">
             {source.fields.map((f) => (
               <div key={f.label} className={cx("rounded-lg p-2", f.used ? "bg-accent-50" : "bg-background-secondary-default")}>
                 <dt>{f.label}</dt>
-                <dd className="font-medium">{f.value}</dd>
+                <dd className="text-body-2-medium">{f.value}</dd>
               </div>
             ))}
           </dl>
@@ -342,7 +345,7 @@ export function SourceView({ source, company, supplierName }: { source: QuoteSou
             <li key={i} className={cx("flex gap-2.5 rounded-lg px-1 py-1.5", line.used && "bg-accent-50")}>
               <span className="w-10 shrink-0 tabular-nums text-caption-1-regular text-text-tertiary">{line.at}</span>
               <span>
-                <b className="font-medium">{line.who}:</b> {line.text}
+                <b className="text-body-semibold">{line.who}:</b> {line.text}
               </span>
             </li>
           ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
@@ -34,8 +34,12 @@ export interface TaskTab {
  * collapsible headings with counts, and the same columns in every row: kind, item and what's needed,
  * money, date, one action.
  */
+/** Rows fade in and out over 150ms when a refresh adds or removes one; the rest slide into place. */
+const ROW_FADE = { duration: 0.15, ease: "easeOut" } as const;
+
 export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string }) {
   const reduced = useReducedMotion();
+  const rowTransition = reduced ? INSTANT : ROW_FADE;
   const [active, setActive] = useState(initial ?? tabs[0]?.id);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const tab = tabs.find((t) => t.id === active) ?? tabs[0];
@@ -112,8 +116,16 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                 </button>
                 <AnimatedCollapse open={!isClosed}>
                   <ul className="divide-y divide-separator-border border-b border-separator-border last:border-b-0">
+                    <AnimatePresence initial={false} mode="popLayout">
                     {g.rows.map((row) => (
-                      <li key={row.key}>
+                      <motion.li
+                        key={row.key}
+                        layout={reduced ? false : "position"}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={rowTransition}
+                      >
                         <Link
                           href={row.href}
                           className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @2xl:grid-cols-[7.5rem_minmax(0,1fr)_auto_6.5rem_auto]"
@@ -132,8 +144,9 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                             <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
                           </span>
                         </Link>
-                      </li>
+                      </motion.li>
                     ))}
+                    </AnimatePresence>
                   </ul>
                 </AnimatedCollapse>
               </section>

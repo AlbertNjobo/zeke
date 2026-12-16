@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 /** Live chat with the eve agent. Home's message box lands here with ?q= set; without it, the start screen. */
 export default async function NewSessionPage({ searchParams }: { readonly searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const recent = q ? [] : (await chatSessions()).slice(0, 5);
+  const recent = q ? [] : await chatSessions(5);
   return (
-    <AppShell zekeState="thinking">
+    <AppShell zekeState="thinking" live={false}>
       <AgentChat
         key={q ?? "start"}
         sessionless

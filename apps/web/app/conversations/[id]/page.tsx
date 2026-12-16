@@ -6,10 +6,33 @@ import { deliveryPlan, senderAddress } from "@zeke/outbound";
 import { relevantPlaybook } from "@zeke/playbook";
 import { purchaseView } from "@/lib/zeke/purchase-view";
 import { poEmail } from "@zeke/po";
-import { renderEmail } from "@zeke/emails/render";
+import { renderEmail, type EmailContent } from "@zeke/emails/render";
 import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTimeline, threadView, type DeliveryPlan } from "@/lib/zeke/views";
+import { createHash } from "node:crypto";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Rendering the PO email with react-email is the slowest part of this page, and LiveRefresh re-renders
+ * it often while the PO waits for approval. Keep recent renders per instance, keyed by PO number plus
+ * a hash of every render input, so any change to the PO (or the message, or the company name) re-renders.
+ */
+const PO_PREVIEW_CACHE_MAX = 50;
+const poPreviewCache = new Map<string, Promise<{ subject: string; html: string }>>();
+
+function cachedPoPreview(poNumber: string, email: EmailContent, message: string, companyName: string) {
+  const hash = createHash("sha1").update(JSON.stringify([email, message, companyName])).digest("hex");
+  const key = `${poNumber}:${hash}`;
+  let preview = poPreviewCache.get(key);
+  if (!preview) {
+    preview = renderEmail(email, message, companyName).then((r) => ({ subject: r.subject, html: r.html }));
+    // A failed render is not remembered, so the next request tries again.
+    preview.catch(() => poPreviewCache.delete(key));
+    poPreviewCache.set(key, preview);
+    if (poPreviewCache.size > PO_PREVIEW_CACHE_MAX) poPreviewCache.delete(poPreviewCache.keys().next().value!);
+  }
+  return preview;
+}
 
 export default async function ConversationPage({
   params,
@@ -41,8 +64,7 @@ export default async function ConversationPage({
   let poPreview: { subject: string; html: string } | undefined;
   if (restock.po && restock.status === "po-review") {
     const { message, email } = poEmail(state, restock);
-    const rendered = await renderEmail(email, message, state.company.name);
-    poPreview = { subject: rendered.subject, html: rendered.html };
+    poPreview = await cachedPoPreview(restock.po.number, email, message, state.company.name);
   }
 
   const itemName = restock.request?.need ?? itemById(state, restock.itemId)?.name ?? restock.itemId;

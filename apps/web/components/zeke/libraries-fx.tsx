@@ -4,13 +4,20 @@ import { BorderBeam, type BorderBeamColorVariant, type BorderBeamSize } from "bo
 import { DistortionWave, type DistortionWaveHandle, type DistortionWaveProps } from "distortion-waves";
 import { MetalBadge, MetalFx, type MetalFxPreset, useMetalBend } from "metal-fx";
 import { useReducedMotion } from "motion/react";
-import { forwardRef, useRef, type ReactNode } from "react";
+import { forwardRef, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { cx } from "@/utils/cx";
 import { ThinkingOrb, type OrbSize, type OrbState } from "thinking-orbs";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
 
 export type { DistortionWaveHandle, OrbSize, OrbState };
 
 /** Map Zeke tool/activity names to one of the 9 hand-tuned ThinkingOrb states. */
+const noopSubscribe = () => () => {};
+/** False during SSR and hydration, true after: MetalFx picks canvas vs fallback from browser support, so it must not render on the server. */
+function useHydrated() {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
 export function orbStateForTool(toolName?: string): OrbState {
   if (!toolName) return "working";
   if (/discover|search|web_search/i.test(toolName)) return "searching";
@@ -93,6 +100,8 @@ export function ZekeMetalButton({
 }) {
   const mode = useThemeMode();
   const reduced = useReducedMotion();
+  const hydrated = useHydrated();
+  if (!hydrated) return <div className={cx("inline-flex", className)}>{children}</div>;
   return (
     <MetalFx
       preset={preset}
@@ -108,7 +117,7 @@ export function ZekeMetalButton({
 }
 
 /** Circular icon control with liquid-metal ring + cursor dent (`useMetalBend`). */
-export function ZekeMetalCircle({
+function MetalCircleLive({
   children,
   preset = "chromatic",
   strength = 0.85,
@@ -140,6 +149,13 @@ export function ZekeMetalCircle({
 }
 
 /** Metallic shimmer badge for AI / OpenUI labels. */
+/** Circular icon control with liquid-metal ring + cursor dent (`useMetalBend`). */
+export function ZekeMetalCircle(props: { children: ReactNode; preset?: MetalFxPreset; strength?: number; className?: string }) {
+  const hydrated = useHydrated();
+  if (!hydrated) return <div className={cx("inline-flex", props.className)}>{props.children}</div>;
+  return <MetalCircleLive {...props} />;
+}
+
 export function ZekeMetalBadge({
   children,
   strength = 0.85,

@@ -58,6 +58,9 @@ export function SupplierTable({
 }) {
   const router = useRouter();
   const [sort, setSort] = useState<SortDescriptor>({ column: "onTimeRate", direction: "descending" });
+  const [savingView, setSavingView] = useState(false);
+  const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
+  const [viewError, setViewError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [preferredOnly, setPreferredOnly] = useState(false);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
@@ -93,17 +96,44 @@ export function SupplierTable({
 
   async function handleSaveView(event: React.FormEvent) {
     event.preventDefault();
-    const res = await saveView({
-      scope: "suppliers",
-      name: viewName,
-      query: query.trim() || undefined,
-      preferredOnly,
-    });
-    if (!res.ok) return;
-    setViewName("");
-    setSavingViewOpen(false);
-    setActiveViewId(res.view?.id ?? null);
-    router.refresh();
+    if (savingView) return;
+    setSavingView(true);
+    setViewError(null);
+    try {
+      const res = await saveView({
+        scope: "suppliers",
+        name: viewName,
+        query: query.trim() || undefined,
+        preferredOnly,
+      });
+      if (!res.ok) {
+        setViewError(res.error ?? "Could not save view.");
+        return;
+      }
+      setViewName("");
+      setSavingViewOpen(false);
+      setActiveViewId(res.view?.id ?? null);
+      router.refresh();
+    } catch {
+      setViewError("Could not save view. Try again.");
+    } finally {
+      setSavingView(false);
+    }
+  }
+
+  async function handleDeleteView(id: string) {
+    if (deletingViewId) return;
+    setDeletingViewId(id);
+    setViewError(null);
+    try {
+      await deleteSavedView(id);
+      if (activeViewId === id) setActiveViewId(null);
+      router.refresh();
+    } catch {
+      setViewError("Could not delete the view. Try again.");
+    } finally {
+      setDeletingViewId(null);
+    }
   }
 
   function applySavedView(v: SavedView) {
@@ -195,8 +225,8 @@ export function SupplierTable({
             className="min-w-56 flex-1"
             isRequired
           />
-          <Button type="submit" size="small">
-            Save
+          <Button type="submit" size="small" isLoading={savingView}>
+            {savingView ? "Saving…" : "Save"}
           </Button>
           <Button type="button" size="small" variant="secondary" onClick={() => setSavingViewOpen(false)}>
             Cancel
@@ -217,24 +247,32 @@ export function SupplierTable({
                   : "border-border-button-default bg-background-primary-default text-text-secondary hover:text-text-primary",
               )}
             >
-              <button type="button" onClick={() => applySavedView(v)} className="outline-none">
+              <button
+                type="button"
+                onClick={() => applySavedView(v)}
+                className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+              >
                 {v.name}
               </button>
               <button
                 type="button"
                 aria-label={`Delete view ${v.name}`}
-                onClick={async () => {
-                  await deleteSavedView(v.id);
-                  if (activeViewId === v.id) setActiveViewId(null);
-                  router.refresh();
-                }}
-                className="flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary hover:text-text-error-primary"
+                disabled={deletingViewId !== null}
+                aria-busy={deletingViewId === v.id || undefined}
+                onClick={() => void handleDeleteView(v.id)}
+                className="flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
               >
                 <RiCloseLine className="size-3" aria-hidden />
               </button>
             </span>
           ))}
         </div>
+      ) : null}
+
+      {viewError ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {viewError}
+        </p>
       ) : null}
 
       <Table

@@ -56,7 +56,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
 
   async function runPrompt(promptText: string, displayLabel?: string) {
     const clean = promptText.trim();
-    if (!clean || streamingId) return;
+    if (!clean || streamingId || !hasApiKey) return;
 
     const turnId = `insight-${Date.now()}`;
     const history = turns
@@ -124,7 +124,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
         setTurns((prev) =>
           prev.map((t) =>
             t.id === turnId
-              ? { ...t, error: err instanceof Error ? err.message : "Could not generate insight." }
+              ? { ...t, error: "Couldn't build this view. Check your connection and try again." }
               : t,
           ),
         );
@@ -153,20 +153,11 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
       {!hasApiKey ? (
         <div
           role="note"
-          className="flex flex-col gap-1.5 rounded-xl border border-border-button-default bg-background-secondary-default p-4 text-body-2-regular text-text-secondary"
+          className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-secondary-default p-4"
         >
-          <span className="text-body-2-semibold text-text-primary">Connect OpenUI Gateway to generate live views</span>
-          <p>
-            Run <code className="rounded bg-background-primary-default px-1.5 py-0.5 font-mono text-caption-1-regular text-text-primary">npx @openuidev/cli@latest generate-api-key</code> in your terminal or create a key in the{" "}
-            <a
-              href="https://console.thesys.dev/keys"
-              target="_blank"
-              rel="noreferrer"
-              className="text-accent-700 underline"
-            >
-              Thesys Console
-            </a>{" "}
-            and save it as <code className="rounded bg-background-primary-default px-1.5 py-0.5 font-mono text-caption-1-regular text-text-primary">THESYS_API_KEY</code> in <code className="font-mono text-caption-1-regular">.env.local</code>, then restart the dev server.
+          <span className="text-body-2-semibold text-text-primary">Live views aren&apos;t switched on for this workspace yet.</span>
+          <p className="text-body-2-regular text-text-secondary">
+            Once they are, ask for any chart, breakdown or forecast here and Zeke builds it from your current purchases, suppliers and stock.
           </p>
         </div>
       ) : null}
@@ -196,7 +187,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
               Stop
             </Button>
           ) : (
-            <Button type="submit" leadingIcon={RiArrowUpLine} disabled={!input.trim()}>
+            <Button type="submit" leadingIcon={RiArrowUpLine} disabled={!hasApiKey || !input.trim()}>
               Generate
             </Button>
           )}
@@ -207,9 +198,9 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
             <button
               key={item.label}
               type="button"
-              disabled={Boolean(streamingId)}
+              disabled={Boolean(streamingId) || !hasApiKey}
               onClick={() => void runPrompt(item.prompt, item.label)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border-button-default bg-background-secondary-default px-3 py-1 text-caption-1-medium text-text-secondary outline-none transition-colors duration-150 hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border-button-default bg-background-secondary-default px-3 py-1 text-caption-1-medium text-text-secondary outline-none transition-colors duration-150 hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
             >
               <RiSparkling2Line className="size-3.5 text-accent-600" aria-hidden />
               {item.label}

@@ -1,6 +1,6 @@
 @import "../styles/globals.css";
 @import "tw-animate-css";
-@import "@openuidev/react-ui/layered/styles/index.css";
+@layer openui; /* OpenUI's layered stylesheet loads with its renderers (openui-block.tsx, app/insights/layout.tsx); this keeps its layer after Tailwind's. */
 @source "../node_modules/streamdown/dist/*.js";
 
 /*
@@ -161,4 +161,14 @@
    light in dark mode) switches to the dark ink. Token-based, scoped to the primary button only. */
 .dark .bg-button-primary {
   color: var(--color-neutral-950);
+}
+
+/*
+ * metal-fx hides its wrapper (and the control inside) until its WebGL ring reports ready, which
+ * can fail to happen after a client-side navigation. Controls that must always be usable opt out
+ * of that hiding; the ring simply draws in once it's ready.
+ */
+.metal-fx-root.mfx-keep-visible {
+  visibility: visible !important;
+  opacity: 1 !important;
 }

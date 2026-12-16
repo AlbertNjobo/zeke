@@ -26,6 +26,8 @@ import { PurchaseTimelineView } from "@/components/zeke/purchase-timeline";
 import { RequestForm } from "@/components/zeke/request-form";
 import { PurchaseOrderView } from "@/components/zeke/restock-parts";
 import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
+import { ActionNotice, useActionRunner } from "@/components/zeke/action-runner";
+import { ReviewBadge } from "@/components/zeke/orchestra";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
   formatDeadline,
@@ -69,8 +71,7 @@ interface Props {
 export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview, contextLessons = [] }: Props) {
   const router = useRouter();
   const reduced = useReducedMotion();
-  const [pending, startTransition] = useTransition();
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string }>();
+  const { pending, running, run, notice, dismiss } = useActionRunner();
   const [justUpdated, setJustUpdated] = useState(false);
   const [confirmWaveOpen, setConfirmWaveOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -110,13 +111,6 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
     };
   }, []);
 
-  useEffect(() => {
-    if (!isOpenNow) return;
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 6000);
-    return () => clearInterval(t);
-  }, [isOpenNow, router]);
   const statusChip: { label: string; tone: "attention" | "error" | "success" | "neutral" } =
     r.status === "sent"
       ? { label: "PO sent", tone: "success" }
@@ -140,22 +134,6 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const poPlan = r.po ? plans[`po:${r.po.supplierId}`] : undefined;
   const pickRow = view.quotes.find((q) => q.supplierId === r.po?.supplierId) ?? view.quotes.find((q) => q.recommended);
 
-  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText?: string) {
-    setNotice(undefined);
-    startTransition(async () => {
-      try {
-        const result = await action();
-        if (!result.ok) setNotice({ tone: "error", text: result.error ?? "Zeke didn't get that." });
-        else {
-          if (okText) setNotice({ tone: "ok", text: okText });
-          router.refresh();
-        }
-      } catch (error) {
-        setNotice({ tone: "error", text: error instanceof Error ? error.message : "That didn't work. Try again." });
-      }
-    });
-  }
-
   const stepperActions = searching || noShortlist || rejected;
   const workFooter =
     r.status !== "skipped" && stepperActions ? (
@@ -169,13 +147,13 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 : "New suppliers found are added to the shortlist below for you to approve."}
           </span>
           {stalled ? (
-            <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching again.")}>
-              Search again
+            <Button size="small" disabled={pending} isLoading={running === "search"} onClick={() => run("search", () => retryDiscovery(r.id), "Zeke is searching again.")}>
+              {running === "search" ? "Searching…" : "Search again"}
             </Button>
           ) : null}
           {discoverySlow || r.shortlist ? (
-            <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => stopDiscovery(r.id), "Search stopped.")}>
-              Stop searching
+            <Button size="small" variant="secondary" disabled={pending} isLoading={running === "stop-search"} onClick={() => run("stop-search", () => stopDiscovery(r.id), "Search stopped.")}>
+              {running === "stop-search" ? "Stopping…" : "Stop searching"}
             </Button>
           ) : null}
         </>
@@ -184,8 +162,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           <span className="text-caption-1-regular text-text-secondary">
             {rejected ? "Nobody was contacted. What next?" : "Nobody suitable yet. Nothing was sent."}
           </span>
-          <Button size="small" disabled={pending} onClick={() => run(() => retryDiscovery(r.id), "Zeke is searching for new suppliers.")}>
-            Search for new suppliers
+          <Button size="small" disabled={pending} isLoading={running === "search"} onClick={() => run("search", () => retryDiscovery(r.id), "Zeke is searching for new suppliers.")}>
+            {running === "search" ? "Searching…" : "Search for new suppliers"}
           </Button>
           <Link
             href="/suppliers"
@@ -193,8 +171,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           >
             Add one you know
           </Link>
-          <Button size="small" variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id), "Dropped. Nothing was sent.")}>
-            Drop it
+          <Button size="small" variant="secondary" disabled={pending} isLoading={running === "skip"} onClick={() => run("skip", () => skipRestock(r.id), "Dropped. Nothing was sent.")}>
+            {running === "skip" ? "Dropping…" : "Drop it"}
           </Button>
         </>
       ) : undefined
@@ -231,14 +209,15 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
 
         <div className="grid w-full flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-4.5">
-        {/* 1. The one thing due now: a decision for the owner, or what Zeke is doing. */}
-        <AnimatePresence mode="wait" initial={false}>
+          <div className="relative flex min-w-0 flex-col gap-4.5">
+        {/* 1. The one thing due now: a decision for the owner, or what Zeke is doing. The old stage
+            pops out of flow and fades over the new one, so nothing below waits on an empty gap. */}
+        <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={stageKey}
             initial={reduced ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? undefined : { opacity: 0, y: -4 }}
+            exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
             transition={reduced ? INSTANT : { duration: 0.2, ease: EASE_OUT }}
             className="flex flex-col gap-4.5"
           >
@@ -321,23 +300,10 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               <div className="flex flex-wrap items-center gap-2 border-t border-separator-border bg-background-primary-default px-4.5 py-3">
                 <Button
                   disabled={pending || confirmWaveOpen}
+                  isLoading={running === "confirm"}
                   onClick={() => {
                     setConfirmWaveOpen(true);
-                    startTransition(async () => {
-                      try {
-                        const res = await approveRestock(r.id);
-                        if (!res.ok) {
-                          setConfirmWaveOpen(false);
-                          setNotice({ tone: "error", text: res.error ?? "Zeke didn't get that." });
-                        } else {
-                          setNotice({ tone: "ok", text: "Confirmed. Your shortlist is ready below." });
-                          router.refresh();
-                        }
-                      } catch (error) {
-                        setConfirmWaveOpen(false);
-                        setNotice({ tone: "error", text: error instanceof Error ? error.message : "That didn't work. Try again." });
-                      }
-                    });
+                    run("confirm", () => approveRestock(r.id), "Confirmed. Your shortlist is ready below.", { error: () => setConfirmWaveOpen(false) });
                   }}
                 >
                   {confirmWaveOpen ? "Confirming…" : "Confirm request"}
@@ -355,8 +321,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                     )}
                   </Drawer>
                 </DrawerTrigger>
-                <Button variant="secondary" disabled={pending || confirmWaveOpen} onClick={() => run(() => skipRestock(r.id))}>
-                  Drop it
+                <Button variant="secondary" disabled={pending || confirmWaveOpen} isLoading={running === "skip"} onClick={() => run("skip", () => skipRestock(r.id), "Dropped. Nothing was sent.")}>
+                  {running === "skip" ? "Dropping…" : "Drop it"}
                 </Button>
               </div>
             </div>
@@ -372,11 +338,11 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               {r.supplierIds.map(supplierName).join(", ")} · must arrive by {deadline}. Asking costs nothing; you approve the PO later, inside your AED {formatMoney(company.orderLimit)} cap.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={pending} onClick={() => run(() => approveRestock(r.id), "Zeke is asking suppliers now.")}>
-                Ask for quotes
+              <Button disabled={pending} isLoading={running === "approve"} onClick={() => run("approve", () => approveRestock(r.id), "Zeke is asking suppliers now.")}>
+                {running === "approve" ? "Asking…" : "Ask for quotes"}
               </Button>
-              <Button variant="secondary" disabled={pending} onClick={() => run(() => skipRestock(r.id))}>
-                Skip this time
+              <Button variant="secondary" disabled={pending} isLoading={running === "skip"} onClick={() => run("skip", () => skipRestock(r.id), "Skipped. Nothing was sent.")}>
+                {running === "skip" ? "Skipping…" : "Skip this time"}
               </Button>
             </div>
           </Indented>
@@ -393,16 +359,16 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               rows={view.decision.rows}
               searching={searching}
               pending={pending}
-              onApprove={(ids) => run(() => approveShortlist(r.id, ids), `Approved. Zeke is sending ${ids.length} quote request${ids.length === 1 ? "" : "s"}.`)}
-              onStopSearch={() => run(() => stopDiscovery(r.id), "Search stopped.")}
-              onReject={() => run(() => rejectShortlist(r.id))}
+              onApprove={(ids) => run("shortlist", () => approveShortlist(r.id, ids), `Approved. Zeke is sending ${ids.length} quote request${ids.length === 1 ? "" : "s"}.`)}
+              onStopSearch={() => run("stop-search", () => stopDiscovery(r.id), "Search stopped.")}
+              onReject={() => run("reject-shortlist", () => rejectShortlist(r.id), "Rejected. Nobody was contacted.")}
             />
           </Indented>
         ) : null}
 
         {view.rfqs.some((q) => q.failed) ? (
           <Indented id="decision-retry">
-            <FailedSends failed={view.rfqs.filter((q) => q.failed)} sentCount={counts.expected} pending={pending} onRetry={() => run(() => retryFailedRfqs(r.id), "Sent. Zeke is waiting on their quotes.")} onDrop={() => run(() => dropFailedRfqs(r.id), "Done. Zeke carries on with the others.")} />
+            <FailedSends failed={view.rfqs.filter((q) => q.failed)} sentCount={counts.expected} pending={pending} onRetry={() => run("retry-rfqs", () => retryFailedRfqs(r.id), "Sent. Zeke is waiting on their quotes.")} onDrop={() => run("drop-rfqs", () => dropFailedRfqs(r.id), "Done. Zeke carries on with the others.")} />
           </Indented>
         ) : null}
 
@@ -412,7 +378,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               question={q.text}
               options={q.options.map((option) => ({
                 label: option,
-                onPick: () => run(() => answerQuestion(r.id, q.id, option), "Answer sent to Zeke."),
+                onPick: () => run(`answer:${q.id}`, () => answerQuestion(r.id, q.id, option), "Answer sent to Zeke."),
               }))}
             />
           </Indented>
@@ -434,7 +400,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             <PoBlockers blockers={view.poBlockers} />
             {pickRow ? (
               <p className="text-body-2-regular text-text-secondary">
-                <b className="font-semibold text-text-primary">Why {pickRow.supplier}:</b> {view.recommendation?.reason ?? "the cheapest quote that meets every must-have."}{" "}
+                <b className="text-body-2-semibold text-text-primary">Why {pickRow.supplier}:</b> {view.recommendation?.reason ?? "the cheapest quote that meets every must-have."}{" "}
                 {priceVerdictText(pickRow, company.currency).detail}
               </p>
             ) : null}
@@ -491,14 +457,16 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                             size="xs"
                             variant="secondary"
                             disabled={pending || view.poBlockers.length > 0}
+                            isLoading={running === `sign:${role}`}
                             onClick={() =>
                               run(
+                                `sign:${role}`,
                                 () => approvePoRole(r.id, role),
                                 `${role} sign-off recorded on ${r.po!.number}.`,
                               )
                             }
                           >
-                            Sign off as {role}
+                            {running === `sign:${role}` ? "Signing off…" : `Sign off as ${role}`}
                           </Button>
                         );
                       })}
@@ -510,9 +478,10 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={pending || view.poBlockers.length > 0}
-                onClick={() => run(() => approvePo(r.id), "Approved. Zeke is sending it.")}
+                isLoading={running === "approve-po"}
+                onClick={() => run("approve-po", () => approvePo(r.id), "Approved. Zeke is sending it.")}
               >
-                Approve and send
+                {running === "approve-po" ? "Approving…" : "Approve and send"}
               </Button>
               <DrawerTrigger>
                 <Button variant="secondary" disabled={pending}>Review PO</Button>
@@ -525,10 +494,10 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                       </DrawerBody>
                       <DrawerFooter className="flex-wrap gap-2.5">
                         <Button
-                          disabled={view.poBlockers.length > 0}
+                          disabled={pending || view.poBlockers.length > 0}
                           onClick={() => {
                             close();
-                            run(() => approvePo(r.id), "Approved. Zeke is sending it.");
+                            run("approve-po", () => approvePo(r.id), "Approved. Zeke is sending it.");
                           }}
                         >
                           Approve and send
@@ -546,15 +515,15 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 Open {r.po.number}
               </Link>
               {r.po.status === "draft" ? (
-                <Button variant="secondary" disabled={pending} onClick={() => run(() => holdPo(r.id))}>
-                  Don&apos;t send
+                <Button variant="secondary" disabled={pending} isLoading={running === "hold-po"} onClick={() => run("hold-po", () => holdPo(r.id), "Held. Nothing was sent.")}>
+                  {running === "hold-po" ? "Holding…" : <>Don&apos;t send</>}
                 </Button>
               ) : null}
             </div>
           </Indented>
         ) : null}
 
-        {decision?.kind === "blocked" && r.block ? <Blocked restock={r} company={company} unit={unit} supplierName={supplierName} pending={pending} onChoose={(choice) => run(() => resolveBlock(r.id, choice), choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")} onOpen={(href) => router.push(href)} /> : null}
+        {decision?.kind === "blocked" && r.block ? <Blocked restock={r} company={company} unit={unit} supplierName={supplierName} pending={pending} onChoose={(choice) => run(`block:${choice}`, () => resolveBlock(r.id, choice), choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")} onOpen={(href) => router.push(href)} /> : null}
 
         {r.status === "sent" && r.po ? (
           <ZekeSays state="done">
@@ -572,15 +541,16 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 variant="secondary"
                 leadingIcon={RiRepeatLine}
                 disabled={pending}
+                isLoading={running === "again"}
                 onClick={() =>
-                  startTransition(async () => {
-                    const res = await requestAgain(r.id);
-                    if (res.restockId) router.push(`/conversations/${res.restockId}`);
-                    else setNotice({ tone: "error", text: res.error ?? "Couldn't start it again." });
+                  run("again", () => requestAgain(r.id), undefined, {
+                    ok: (res) => {
+                      if (res.restockId) router.push(`/conversations/${res.restockId}`);
+                    },
                   })
                 }
               >
-                Request again
+                {running === "again" ? "Starting…" : "Request again"}
               </Button>
             </div>
             <PostPoPanel
@@ -611,15 +581,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         {collecting ? (
           <Indented className="flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default shadow-card px-4.5 py-3.5">
             <div className="flex items-center gap-3">
-              <span
-                className={
-                  waitingOn.length === 0
-                    ? "rounded-full bg-state-success-base px-2.5 py-1 text-caption-1-medium text-state-success-text"
-                    : "rounded-full bg-accent-50 px-2.5 py-1 text-caption-1-medium text-accent-700"
-                }
-              >
+              <ReviewBadge tone={counts.failed && !counts.expected ? "error" : waitingOn.length === 0 ? "success" : "attention"}>
                 {counts.failed && !counts.expected ? "Not sent" : waitingOn.length === 0 ? "All in" : "Collecting"}
-              </span>
+              </ReviewBadge>
               <span className="text-body-medium">
                 {counts.received} of {counts.expected} quotes in
                 {counts.failed ? <span className="text-text-error-primary"> · {counts.failed} send{counts.failed === 1 ? "" : "s"} failed</span> : null}
@@ -641,8 +605,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             </ul>
             {view.canCompareNow ? (
               <div className="flex flex-wrap items-center gap-3 border-t border-separator-border pt-3">
-                <Button size="small" disabled={pending} onClick={() => run(() => compareNow(r.id), "Compared. Your purchase order is drafted below.")}>
-                  Go with the {r.quotes.length} quote{r.quotes.length === 1 ? "" : "s"} in
+                <Button size="small" disabled={pending} isLoading={running === "compare"} onClick={() => run("compare", () => compareNow(r.id), "Compared. Your purchase order is drafted below.")}>
+                  {running === "compare" ? "Comparing…" : `Go with the ${r.quotes.length} quote${r.quotes.length === 1 ? "" : "s"} in`}
                 </Button>
                 <span className="text-caption-1-regular text-text-tertiary">
                   Stops waiting for {waitingOn.map(supplierName).join(", ")}. Zeke checks the prices and your cap, then drafts the order for you to approve.
@@ -656,9 +620,10 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                   size="small"
                   leadingIcon={RiInboxArchiveLine}
                   disabled={pending || !view.demoReplies.available}
-                  onClick={() => run(() => deliverDemoReplies(r.id), "Replies delivered.")}
+                  isLoading={running === "demo-replies"}
+                  onClick={() => run("demo-replies", () => deliverDemoReplies(r.id), "Replies delivered.")}
                 >
-                  Deliver demo replies
+                  {running === "demo-replies" ? "Delivering…" : "Deliver demo replies"}
                 </Button>
                 <span className="text-caption-1-regular text-text-tertiary">
                   {view.demoReplies.available
@@ -672,11 +637,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </motion.div>
         </AnimatePresence>
 
-        {notice ? (
-          <p role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? "text-body-medium text-text-error-primary" : "text-body-medium text-state-success-text"}>
-            {notice.text}
-          </p>
-        ) : null}
+        <ActionNotice notice={notice} onDismiss={dismiss} />
 
         {risk.atRisk ? (
           <Indented>
@@ -705,7 +666,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             unit={unit}
             chosen={r.po?.supplierId}
             pending={pending}
-            onConfirm={(supplierId) => run(() => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
+            onConfirm={(supplierId) => run(`confirm-quote:${supplierId}`, () => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
             footer={
               view.recommendation?.overCap ? (
                 <p className="text-body-2-regular text-text-error-primary">The best quote is over your AED {formatMoney(company.orderLimit)} cap, so nothing will be sent.</p>
@@ -856,7 +817,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                     key={lesson.id}
                     className="rounded-lg bg-background-secondary-default/70 px-3 py-2 text-caption-1-regular text-text-secondary"
                   >
-                    <span className="me-1.5 font-medium text-text-primary">
+                    <span className="me-1.5 text-caption-1-medium text-text-primary">
                       {lesson.source === "manual" ? "Rule:" : "Learned:"}
                     </span>
                     {lesson.rule}
