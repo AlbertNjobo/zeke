@@ -267,11 +267,6 @@ export function ReviewCard({ restockId }: { restockId: string }) {
                 d.origin === "request" ? "Confirmed. Zeke is finding suppliers." : "Approved. Zeke is asking suppliers.",
                 () => {
                   router.refresh();
-                  const href = `/conversations/${view.id}`;
-                  if (pathname !== href) {
-                    panel?.dockCurrentChatSession();
-                    router.push(href);
-                  }
                 },
               )
             }

@@ -3,7 +3,7 @@
 import { RiArrowRightLine, RiInboxArchiveLine, RiLoader4Line } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   answerQuestion,
@@ -154,7 +154,6 @@ export function LivePurchaseCard({
   const { view, missing, reload, justUpdated } = usePurchase(restockId);
   const reduced = useReducedMotion();
   const router = useRouter();
-  const pathname = usePathname();
   const panel = useOptionalZekePanel();
   // The card reloads its own view, so the page isn't refreshed on every decision.
   const { pending, running, run: runAction, notice, dismiss } = useActionRunner({ refreshOnSuccess: false });
@@ -270,11 +269,6 @@ export function LivePurchaseCard({
                     d.origin === "request" ? "Confirmed. Shortlist below." : "Approved. Zeke is asking suppliers.",
                     () => {
                       router.refresh();
-                      const href = `/conversations/${view.id}`;
-                      if (pathname !== href) {
-                        panel?.dockCurrentChatSession(sessionId);
-                        router.push(href);
-                      }
                     },
                   );
                 }}
