@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
 import { AppRail, AppRailFallback } from "@/components/zeke/app-rail";
 import { NotificationBell } from "@/components/zeke/notification-bell";
-import { AskZekeButton } from "@/components/zeke/zeke-panel";
+import { HeaderAskZeke } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
 import {
@@ -104,7 +104,9 @@ export function ShellFrame({
   busy?: boolean;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background-full text-text-primary lg:flex-row">
+    // Clip, not hidden: decorative glows (the Ask Zeke ring) may spill past the edge without making the
+    // page scroll sideways, and clip creates no scroll container, so the sticky rail still sticks.
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background-full text-text-primary lg:flex-row">
       {rail ?? (
         <Suspense fallback={<AppRailFallback />}>
           <RailPlaceholder />
@@ -132,7 +134,7 @@ function HeaderActions({ actions }: { actions?: ReactNode }) {
     <div className="flex flex-wrap items-center gap-2">
       {actions}
       <NotificationBell />
-      <AskZekeButton />
+      <HeaderAskZeke />
     </div>
   );
 }
@@ -150,7 +152,8 @@ interface PageHeaderProps {
 export function PageHeader({ title, children, actions }: PageHeaderProps) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-separator-border/70 px-5 py-4 md:px-8">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 text-body-medium">
+      {/* A real basis, so the actions wrap under the title on a phone instead of covering it. */}
+      <div className="flex min-w-0 grow basis-40 flex-wrap items-center gap-2.5 text-body-medium">
         {title !== undefined ? <h1 className={PAGE_TITLE_CLASS}>{title}</h1> : null}
         {children}
       </div>

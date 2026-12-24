@@ -695,7 +695,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </button>
           <AnimatedCollapse open={detailsOpen}>
             <div className="flex flex-col gap-5 border-t border-separator-border px-4.5 py-4">
-              <div role="tablist" aria-label="Record sections" className="flex gap-1 overflow-x-auto border-b border-separator-border">
+              <div role="tablist" aria-label="Record sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border">
                 {(
                   [
                     { id: "all", label: "All" },

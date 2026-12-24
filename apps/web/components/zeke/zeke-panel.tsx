@@ -388,6 +388,15 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
   );
 }
 
+/** Ask Zeke in a page header. Below laptop width the top bar already has it, so the header leaves it out. */
+export function HeaderAskZeke() {
+  return (
+    <span className="hidden lg:inline-flex">
+      <AskZekeButton />
+    </span>
+  );
+}
+
 /**
  * The liquid-metal ring (WebGL) around Ask Zeke. ZekeMetalButton renders the plain button until the page
  * has hydrated, so first paint never waits on WebGL. Under reduced motion it stays plain.

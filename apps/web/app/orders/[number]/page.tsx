@@ -78,7 +78,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         }
       />
 
-      <nav aria-label="Purchase order sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-8">
+      <nav aria-label="Purchase order sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-5 md:px-8">
         {TABS.map((t) => (
           <Link
             key={t.id}

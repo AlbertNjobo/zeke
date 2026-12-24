@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ZekeFace } from "@/components/zeke/zeke-face";
-import { AskZekeButton } from "@/components/zeke/zeke-panel";
+import { HeaderAskZeke } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -161,7 +161,7 @@ export function RecordHeader({
         ) : null}
         <div className="ms-auto flex items-center gap-2">
           {aside}
-          <AskZekeButton />
+          <HeaderAskZeke />
         </div>
       </div>
     </header>
@@ -216,7 +216,7 @@ export function RecordTabs({
 }) {
   const reduced = useReducedMotion();
   return (
-    <nav aria-label="Purchase sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-7">
+    <nav aria-label="Purchase sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-5 md:px-7">
       {RECORD_TABS.map((t) => {
         const on = t.id === active;
         const count = counts[t.id];

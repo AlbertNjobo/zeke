@@ -73,7 +73,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         }
       />
 
-      <nav aria-label="Supplier sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-8">
+      <nav aria-label="Supplier sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-5 md:px-8">
         {TABS.map((t) => (
           <Link
             key={t.id}

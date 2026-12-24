@@ -221,7 +221,7 @@ export function SpendActivityCard({
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((e) => !e)}
-        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border-button-default bg-background-primary-default px-2.5 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        className="inline-flex h-7 pointer-coarse:h-10 cursor-pointer items-center gap-1 rounded-md border border-border-button-default bg-background-primary-default px-2.5 text-caption-1-medium text-text-primary outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
       >
         {expanded ? "Hide breakdown" : "Breakdown"}
         <RiArrowDownSLine

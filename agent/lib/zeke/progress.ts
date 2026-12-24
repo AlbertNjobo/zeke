@@ -131,7 +131,10 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
           }
         : readyToAsk && r.status === "approved"
           ? { id: "rfqs", label: "Sending quote requests", state: "active", detail: `To ${expected} supplier${expected === 1 ? "" : "s"}` }
-          : { id: "rfqs", label: "Send quote requests", state: "todo" },
+          : r.status === "sent"
+            ? // Ordered with no request on file (an older or imported order): finished, not still to do.
+              { id: "rfqs", label: "No quote requests on record", state: "done" }
+            : { id: "rfqs", label: "Send quote requests", state: "todo" },
   );
 
   // A closed purchase has nothing left to answer, even if a question was never picked up.
@@ -140,8 +143,8 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   steps.push(
     questions > 0
       ? { id: "quotes", label: "A supplier reply needs your answer", state: "needs-you" }
-      : allIn || r.recommendation || r.po || r.status === "blocked"
-        ? { id: "quotes", label: "Quotes in", state: "done", detail: `${quoted} of ${asked || quoted}` }
+      : allIn || r.status === "sent" || r.recommendation || r.po || r.status === "blocked"
+        ? { id: "quotes", label: asked || quoted ? "Quotes in" : "No quotes on record", state: "done", detail: asked || quoted ? `${quoted} of ${asked || quoted}` : undefined }
         : asked > 0
           ? { id: "quotes", label: "Collecting quotes", state: "active", detail: `${quoted} of ${asked} in` }
           : { id: "quotes", label: "Collect quotes", state: "todo" },
