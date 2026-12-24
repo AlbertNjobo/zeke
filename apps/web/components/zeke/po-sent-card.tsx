@@ -1,18 +1,15 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Fact } from "@/components/zeke/conversation-parts";
 import { EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 
-/** One full celebration: gather, burst, grow back. */
-const CELEBRATE_MS = 2600;
-
 /**
  * The end of a purchase: the order that went out, and Zeke pleased about it. When the buyer is here to
  * see it happen (`justSent`), the tick draws itself, the figures follow one after another and Zeke
- * celebrates once. Opened later, it is simply there.
+ * hops for joy. Opened later, it is simply there.
  */
 export function PoSentCard({
   number,
@@ -35,12 +32,6 @@ export function PoSentCard({
 }) {
   const reduced = useReducedMotion();
   const animate = justSent && !reduced;
-  const [celebrating, setCelebrating] = useState(justSent);
-  useEffect(() => {
-    if (!celebrating) return;
-    const t = setTimeout(() => setCelebrating(false), CELEBRATE_MS);
-    return () => clearTimeout(t);
-  }, [celebrating]);
 
   return (
     <section
@@ -48,7 +39,15 @@ export function PoSentCard({
       className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card"
     >
       <div className="flex items-start gap-3.5">
-        <ZekeFace state={celebrating ? "celebrate" : "done"} size={44} decorative className="shrink-0" />
+        {/* A hop, not the "celebrate" mood: that one shrinks Zeke to a dot first, which at this size reads as vanishing. */}
+        <motion.span
+          className="flex shrink-0"
+          initial={{ y: 0, rotate: 0 }}
+          animate={animate ? { y: [0, -9, 0, -4, 0], rotate: [0, -7, 5, -2, 0] } : undefined}
+          transition={{ duration: 0.75, delay: 0.15, times: [0, 0.3, 0.6, 0.8, 1], ease: "easeInOut" }}
+        >
+          <ZekeFace state="done" size={44} decorative />
+        </motion.span>
         <div role="status" className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="flex items-center gap-2 text-title-3-semibold text-text-primary">
             <SentTick animate={animate} />
