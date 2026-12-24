@@ -73,11 +73,8 @@ export function PlaybookManager({
       >
         <div className="flex items-center gap-2">
           <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
-          <h3 className="text-headline-medium text-text-primary">Add a playbook rule</h3>
+          <h3 className="text-headline-medium text-text-primary">Add a rule</h3>
         </div>
-        <p className="text-body-2-regular text-text-secondary">
-          Zeke learns from your approvals and holds automatically, and only surfaces the top 3 relevant rules on each purchase — never a wall of text.
-        </p>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
@@ -124,20 +121,19 @@ export function PlaybookManager({
 
         <div className="flex justify-end">
           <Button type="submit" size="small" leadingIcon={RiAddLine} disabled={pending}>
-            {pending ? "Saving…" : "Add to context memory"}
+            {pending ? "Saving…" : "Add rule"}
           </Button>
         </div>
       </form>
 
       <div className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
         <div className="flex items-center justify-between border-b border-separator-border px-4.5 py-3">
-          <span className="text-body-2-semibold text-text-primary">Active playbook ({lessons.length})</span>
-          <span className="text-caption-1-regular text-text-tertiary">Top 3 relevant injected per purchase</span>
+          <span className="text-body-2-semibold text-text-primary">Rules and lessons ({lessons.length})</span>
         </div>
 
         {lessons.length === 0 ? (
           <p className="px-5 py-8 text-center text-body-2-regular text-text-secondary">
-            No lessons saved yet. Approve or hold a PO, edit a quote, or add a rule above — Zeke will build your playbook automatically.
+            No lessons saved yet. Approve or hold a PO, edit a quote, or add a rule above — Zeke learns as you go.
           </p>
         ) : (
           <ul className="divide-y divide-separator-border">

@@ -38,9 +38,6 @@ export default async function ZekeSettingsPage({ searchParams }: { searchParams:
           </div>
         </div>
         <ZekeIdentityCard identity={identity} />
-        <p className="text-caption-1-regular text-text-tertiary">
-          Off means that channel isn&apos;t connected on this server, so Zeke records the message without sending it.
-        </p>
       </section>
       <EmailSettings
         initialEmails={company.ownerEmails ?? []}

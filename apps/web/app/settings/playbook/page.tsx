@@ -8,9 +8,9 @@ export default async function PlaybookSettingsPage() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-headline-semibold text-text-primary">Context memory</h2>
+        <h2 className="text-headline-semibold text-text-primary">What Zeke has learned</h2>
         <p className="text-body-2-regular text-text-secondary">
-          Your procurement playbook. Zeke learns from past approvals, holds, and quote edits, surfacing only the top 3 relevant lessons when advising on a purchase.
+          Lessons from your approvals, holds and quote edits, plus any rules you add. Zeke uses the most relevant ones on each purchase.
         </p>
       </div>
       <PlaybookManager

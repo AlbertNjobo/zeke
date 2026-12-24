@@ -61,7 +61,7 @@ export function EmailSettings({
   return (
     <section id="test-allowlist" className="flex scroll-mt-6 flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-headline-semibold text-text-primary">Test-mode allowlist</h2>
+        <h2 className="text-headline-semibold text-text-primary">Test addresses</h2>
         <p className="text-body-2-regular text-text-secondary">
           Your own inboxes and any test supplier contacts you control, such as your own Gmail on a demo supplier. In test mode only these get real email; every other supplier is simulated and labelled.
         </p>

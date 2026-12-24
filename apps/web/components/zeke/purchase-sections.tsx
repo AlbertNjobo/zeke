@@ -74,7 +74,7 @@ export function DueBanner({ view, href }: { view: PurchaseView; href?: string })
 function bannerFor(view: PurchaseView): { tone: Tone; icon: typeof RiAlertLine; lead: string; text: string } {
   if (view.status === "sent") return { tone: "success", icon: RiCheckLine, lead: "Done.", text: view.headline };
   if (view.status === "skipped") return { tone: "neutral", icon: RiCheckLine, lead: "Dropped.", text: "Nothing was sent." };
-  if (view.decision?.kind === "blocked") return { tone: "error", icon: RiErrorWarningLine, lead: "Stopped at your cap.", text: `${view.decision.supplier} is the best quote at ${view.decision.total}, ${view.decision.overBy} over. Pick a way forward below.` };
+  if (view.decision?.kind === "blocked") return { tone: "error", icon: RiErrorWarningLine, lead: "Stopped at your cap.", text: `${view.decision.supplier} is the best quote at ${view.decision.total}, ${view.decision.overBy} over. Nothing has been sent.` };
   if (view.decision?.kind === "retry") return { tone: "error", icon: RiErrorWarningLine, lead: "A send failed.", text: view.headline };
   if (view.decision) return { tone: "attention", icon: RiAlertLine, lead: "Needs you:", text: view.headline };
   if (view.quotesExpected > 0) {
@@ -92,7 +92,7 @@ function bannerFor(view: PurchaseView): { tone: Tone; icon: typeof RiAlertLine; 
  * Zeke at work: the agent's steps with what it is doing now and what it has found so far.
  * ---------------------------------------------------------------------------------------------- */
 
-export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; findings: { label: string; value: ReactNode }[]; footer?: ReactNode }) {
+export function ZekeAtWork({ view, footer }: { view: PurchaseView; footer?: ReactNode }) {
   const reduced = useReducedMotion();
   const workId = useId();
   const current = view.steps.find((s) => s.state === "active" || s.state === "needs-you" || s.state === "blocked");
@@ -148,18 +148,6 @@ export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; fin
           );
         })}
       </ol>
-      {findings.length ? (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-separator-border bg-background-secondary-default/60 px-4 py-3">
-          {findings.map((f) => (
-            <div key={f.label} className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-caption-1-regular text-text-tertiary">{f.label}</dt>
-              <dd className="truncate text-body-2-medium text-text-primary">
-                {typeof f.value === "string" || typeof f.value === "number" ? <ValueSwap value={f.value} /> : f.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
       {footer ? <div className="flex flex-wrap items-center gap-2 border-t border-separator-border px-4 py-3">{footer}</div> : null}
       </section>
     </ZekeBorderBeam>
@@ -373,7 +361,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
           <dd className="text-headline-medium tabular-nums text-text-primary">{row.total}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-caption-1-regular text-text-tertiary">Per unit</dt>
+          <dt className="text-caption-1-regular text-text-tertiary">Per unit, excl. VAT</dt>
           <dd className="text-body-medium tabular-nums text-text-primary">{row.perUnit}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
@@ -381,7 +369,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
           <dd className={cx("flex items-center gap-1 text-body-medium", row.meetsDeadline === false ? "text-text-error-primary" : "text-text-primary")}>
             {row.meetsDeadline === true ? <RiCheckLine className="size-4 shrink-0 text-state-success-mark" aria-label="On time" /> : null}
             {row.meetsDeadline === false ? <RiAlertLine className="size-4 shrink-0" aria-label="Late" /> : null}
-            <span className="truncate">{row.delivery}</span>
+            <span className="min-w-0">{row.delivery}</span>
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">

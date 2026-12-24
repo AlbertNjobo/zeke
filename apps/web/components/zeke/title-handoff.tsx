@@ -13,6 +13,8 @@ import { cx } from "@/utils/cx";
  */
 
 const DURATION_MS = 260;
+/** A click whose page never opened must not animate a later visit. */
+const STALE_MS = 10_000;
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 interface Handoff {
@@ -21,6 +23,7 @@ interface Handoff {
   left: number;
   top: number;
   fontSize: number;
+  clickedAt: number;
   /** Set by the first header that shows it; a second one resumes from the same clock. */
   startedAt?: number;
 }
@@ -30,6 +33,8 @@ let handoff: Handoff | null = null;
 
 /** Put on a row's `<Link>` as `onClick`. The title inside it is marked `data-handoff-title`. */
 export function recordTitleHandoff(event: MouseEvent<HTMLAnchorElement>) {
+  // A modified click opens elsewhere; this tab stays put and has nothing to carry.
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const el = event.currentTarget.querySelector<HTMLElement>("[data-handoff-title]");
   const title = el?.textContent?.trim();
   if (!el || !title) return;
@@ -40,6 +45,7 @@ export function recordTitleHandoff(event: MouseEvent<HTMLAnchorElement>) {
     left: rect.left,
     top: rect.top,
     fontSize: parseFloat(getComputedStyle(el).fontSize),
+    clickedAt: performance.now(),
   };
 }
 
@@ -55,6 +61,7 @@ export function HandoffTitle({ title, className }: { title?: string; className?:
     const from = handoff;
     if (!el || !from || from.path !== pathname || reduced) return;
     const now = performance.now();
+    if (now - from.clickedAt > STALE_MS) return;
     from.startedAt ??= now;
     const elapsed = now - from.startedAt;
     if (elapsed >= DURATION_MS) return;

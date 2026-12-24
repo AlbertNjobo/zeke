@@ -22,7 +22,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
   const [addingField, setAddingField] = useState(false);
 
   const [preferred, setPreferred] = useState(Boolean(supplier.preferred));
-  const [riskTier, setRiskTier] = useState<"low" | "moderate" | "high">(supplier.riskTier ?? "low");
+  const [riskTier, setRiskTier] = useState<"low" | "moderate" | "high" | "unset">(supplier.riskTier ?? "unset");
   const [paymentTerms, setPaymentTerms] = useState(supplier.paymentTerms ?? "");
   const [leadTimeSla, setLeadTimeSla] = useState(supplier.leadTimeSla ?? "");
   const [tagsText, setTagsText] = useState((supplier.tags ?? []).join(", "));
@@ -43,7 +43,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
     startTransition(async () => {
       await updateSupplierMetadata(supplier.id, {
         preferred,
-        riskTier,
+        riskTier: riskTier === "unset" ? null : riskTier,
         paymentTerms,
         leadTimeSla,
         tags: tagsText.split(",").map((t) => t.trim()).filter(Boolean),
@@ -79,27 +79,24 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
 
   return (
     <section
-      aria-label="Supplier intelligence"
+      aria-label="Terms and risk"
       className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-body-2-semibold text-text-primary">Supplier intelligence</span>
+        <span className="text-body-2-semibold text-text-primary">Terms &amp; risk</span>
         <div className="flex items-center gap-2">
-          <Button
-            size="xs"
-            variant="ghost"
-            leadingIcon={RiAddLine}
-            onClick={() => setAddingField((v) => !v)}
-          >
-            Add field
-          </Button>
+          {editing ? (
+            <Button size="xs" variant="ghost" leadingIcon={RiAddLine} onClick={() => setAddingField((v) => !v)}>
+              Add field
+            </Button>
+          ) : null}
           <Button
             size="xs"
             variant="secondary"
             leadingIcon={editing ? RiCloseLine : RiEditLine}
             onClick={() => setEditing((v) => !v)}
           >
-            {editing ? "Close" : "Edit metadata"}
+            {editing ? "Close" : "Edit terms"}
           </Button>
         </div>
       </div>
@@ -108,12 +105,13 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
         <form onSubmit={handleSaveMeta} className="flex flex-col gap-3.5 border-t border-separator-border pt-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Select
-              label="Risk tier"
+              label="Risk"
               selectedKey={riskTier}
               onSelectionChange={(k) => {
-                if (k === "low" || k === "moderate" || k === "high") setRiskTier(k);
+                if (k === "unset" || k === "low" || k === "moderate" || k === "high") setRiskTier(k);
               }}
             >
+              <SelectItem id="unset">Not set</SelectItem>
               <SelectItem id="low">Low risk</SelectItem>
               <SelectItem id="moderate">Moderate risk</SelectItem>
               <SelectItem id="high">High risk</SelectItem>
@@ -125,7 +123,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
               onChange={setPaymentTerms}
             />
             <Input
-              label="Lead-time SLA"
+              label="Usual delivery time"
               placeholder="e.g. 2–3 business days"
               value={leadTimeSla}
               onChange={setLeadTimeSla}
@@ -142,7 +140,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
               Cancel
             </Button>
             <Button type="submit" size="small" leadingIcon={RiCheckLine} disabled={pending}>
-              {pending ? "Saving…" : "Save metadata"}
+              {pending ? "Saving…" : "Save"}
             </Button>
           </div>
         </form>
@@ -158,11 +156,15 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <dt className="text-caption-1-regular text-text-tertiary">Risk score</dt>
+            <dt className="text-caption-1-regular text-text-tertiary">Risk</dt>
             <dd>
-              <ReviewBadge tone={riskTier === "high" ? "error" : riskTier === "moderate" ? "attention" : "success"}>
-                {riskTier === "high" ? "3 · High" : riskTier === "moderate" ? "2 · Moderate" : "1 · Low"}
-              </ReviewBadge>
+              {supplier.riskTier ? (
+                <ReviewBadge tone={supplier.riskTier === "high" ? "error" : supplier.riskTier === "moderate" ? "attention" : "success"}>
+                  {supplier.riskTier === "high" ? "High" : supplier.riskTier === "moderate" ? "Moderate" : "Low"}
+                </ReviewBadge>
+              ) : (
+                <span className="text-body-2-medium text-text-primary">Not set</span>
+              )}
             </dd>
           </div>
 
@@ -172,7 +174,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <dt className="text-caption-1-regular text-text-tertiary">Lead-time SLA</dt>
+            <dt className="text-caption-1-regular text-text-tertiary">Usual delivery time</dt>
             <dd className="text-body-2-medium text-text-primary">{supplier.leadTimeSla || "Not set"}</dd>
           </div>
 
@@ -211,7 +213,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
         </dl>
       )}
 
-      {addingField ? (
+      {editing && addingField ? (
         <form
           onSubmit={handleAddField}
           className="flex flex-wrap items-end gap-2.5 border-t border-separator-border pt-3.5"
@@ -234,10 +236,10 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
             className="min-w-40 flex-1"
             isRequired
           />
-          <Button type="submit" size="small" disabled={pending}>
+          <Button type="submit" size="small" variant="secondary" disabled={pending}>
             Add
           </Button>
-          <Button type="button" size="small" variant="secondary" onClick={() => setAddingField(false)}>
+          <Button type="button" size="small" variant="ghost" onClick={() => setAddingField(false)}>
             Cancel
           </Button>
         </form>

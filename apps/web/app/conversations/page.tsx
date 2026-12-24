@@ -2,7 +2,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { PurchasesWorkspace, type PurchaseRowItem } from "@/components/zeke/purchases-workspace";
 import { getState } from "@/lib/zeke/server";
-import { formatDeadline, formatMoney, itemById, needsBuyer, pendingDecisions, purchaseCounts, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, purchaseCounts, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +72,15 @@ export default async function ConversationsPage() {
               ? "Not asked"
               : "Not asked yet",
       quotesTone: quotes.failed ? "attention" : quotes.received > 0 ? "success" : "neutral",
-      amountText: r.estimate > 0 ? `AED ${formatMoney(r.estimate)}` : "After quotes",
+      // The real figure once there is one; before that, an estimate that says so.
+      amountText:
+        r.status === "blocked" && r.block
+          ? `AED ${formatMoney(r.block.total)}`
+          : r.po
+            ? `AED ${formatMoney(poTotals(r.po, state.company.vatRate).total)}`
+            : r.estimate > 0
+              ? `~AED ${formatMoney(r.estimate)}`
+              : "After quotes",
       dueText: r.status === "sent" || r.status === "skipped" ? "—" : formatDeadline(r.deadline, r.createdAt),
       channels,
       actionLabel: needsAction ? "Review" : "Open",

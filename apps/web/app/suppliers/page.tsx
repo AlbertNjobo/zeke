@@ -41,7 +41,7 @@ function toRow(state: ZekeState, s: Supplier): SupplierRowData {
     channel: s.preferredChannel,
     lastContact: s.history[0] ? longTime(s.history[0].at) : "Never",
     preferred: Boolean(s.preferred),
-    riskTier: s.riskTier ?? "low",
+    riskTier: s.riskTier,
     tags: s.tags ?? [],
     paymentTerms: s.paymentTerms ?? "—",
   };

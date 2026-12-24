@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     const title = r.request?.need ?? itemById(state, r.itemId)?.name ?? r.itemId;
     const decisions = pendingDecisions(r);
 
-    if (prefs.poReady !== "off" && decisions.some((d) => d.kind === "po") && r.po) {
+    if (prefs.poReady !== "off" && decisions[0]?.kind === "po" && r.po) {
       const sup = supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId;
       const at = r.po.draftedAt;
       items.push({

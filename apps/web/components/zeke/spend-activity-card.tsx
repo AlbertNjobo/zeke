@@ -15,27 +15,13 @@ export interface SupplierSpendItem {
   orderCount: number;
 }
 
-export interface ActivityDayBucket {
-  day: string;
-  count: number;
-}
-
 export interface SpendActivityCardProps {
   currency: string;
   spent: number;
-  orderLimit: number;
   openCount: number;
   riskyCount: number;
   lowStockCount: number;
-  days: ActivityDayBucket[];
   suppliers: SupplierSpendItem[];
-}
-
-function heatTone(count: number) {
-  if (count <= 0) return "bg-background-tertiary-default";
-  if (count === 1) return "bg-accent-100";
-  if (count <= 3) return "bg-accent-300";
-  return "bg-accent-500";
 }
 
 /**
@@ -45,17 +31,14 @@ function heatTone(count: number) {
 export function SpendActivityCard({
   currency,
   spent,
-  orderLimit,
   openCount,
   riskyCount,
   lowStockCount,
-  days,
   suppliers,
 }: SpendActivityCardProps) {
   const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
   const maxSupplierSpend = Math.max(...suppliers.map((s) => s.spent), spent, 1);
-  const totalUpdates = days.reduce((sum, d) => sum + d.count, 0);
 
   const summaryView = (
     <div className="flex flex-col justify-between gap-3 px-4 py-3.5">
@@ -103,64 +86,14 @@ export function SpendActivityCard({
           </Link>
         </div>
 
-        <div className="flex items-center gap-3">
-          {days.length > 0 ? (
-            <div
-              className="hidden items-center gap-1 sm:flex"
-              role="img"
-              aria-label={`${totalUpdates} procurement updates across the last ${days.length} days`}
-              title={`${totalUpdates} updates across ${days.length} days`}
-            >
-              {days.map((d) => (
-                <span
-                  key={d.day}
-                  title={`${d.day}: ${d.count} ${d.count === 1 ? "update" : "updates"}`}
-                  className={cx("size-2.5 rounded-xs transition-colors", heatTone(d.count))}
-                />
-              ))}
-            </div>
-          ) : null}
-
-          {suppliers.length > 0 ? (
-            <div className="hidden -space-x-1.5 md:flex" aria-hidden>
-              {suppliers.slice(0, 3).map((s) => (
-                <span
-                  key={s.id}
-                  title={`${s.name}: ${currency} ${formatMoney(s.spent)}`}
-                  className="flex size-6 items-center justify-center rounded-full border-2 border-background-primary-default bg-background-secondary-default text-caption-2-semibold text-text-secondary"
-                >
-                  {s.name.slice(0, 1).toUpperCase()}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-tertiary">
-        <span>
-          Per-order cap <b className="text-caption-1-medium text-text-secondary tabular-nums">{currency} {formatMoney(orderLimit)}</b>
-        </span>
-        <span className="tabular-nums">
-          {totalUpdates} update{totalUpdates === 1 ? "" : "s"} in last {days.length} days
-        </span>
-      </div>
     </div>
   );
 
   const breakdownView = (
     <div className="flex flex-col gap-3 border-t border-separator-border px-4 py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-caption-1-regular text-text-secondary">
-        <span>
-          Top suppliers by PO spend ({currency}) · Per-order cap{" "}
-          <b className="text-caption-1-medium text-text-primary tabular-nums">
-            {currency} {formatMoney(orderLimit)}
-          </b>
-        </span>
-        <span className="tabular-nums text-text-tertiary">
-          {totalUpdates} update{totalUpdates === 1 ? "" : "s"} in last {days.length} days
-        </span>
-      </div>
+      <p className="text-caption-1-regular text-text-secondary">Top suppliers by order value, incl. VAT</p>
 
       {suppliers.length > 0 ? (
         <ul className="flex flex-col gap-2">
@@ -206,13 +139,6 @@ export function SpendActivityCard({
         >
           <RiBarChartBoxLine className="size-3.5" aria-hidden />
           Open Spend Insights
-          <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
-        </Link>
-        <Link
-          href="/conversations"
-          className="inline-flex items-center gap-1 text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-        >
-          All purchases
           <RiArrowRightLine className="size-3 rtl:-scale-x-100" aria-hidden />
         </Link>
       </div>

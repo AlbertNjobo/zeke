@@ -234,7 +234,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
           <RiBarChartBoxLine className="size-7 text-foreground-icon-tertiary" aria-hidden />
           <p className="text-body-medium text-text-primary">Interactive procurement analytics, generated on demand</p>
           <p className="max-w-md text-body-2-regular text-text-secondary">
-            Pick a starter above or ask any question about spend, suppliers, stock levels, or active quotes. OpenUI builds live tables and charts directly from Zeke&apos;s current data.
+            Pick a starter above or ask any question about spend, suppliers, stock levels, or active quotes. Zeke builds the tables and charts from your current data.
           </p>
         </div>
       ) : (

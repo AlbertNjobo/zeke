@@ -5,6 +5,8 @@ import type { KeyboardEvent } from "react";
  * only the selected tab `tabIndex={0}`. Moving selects the tab, and the arrows follow the reading direction.
  */
 export function onTabListKeyDown(event: KeyboardEvent<HTMLElement>) {
+  // Alt+Left is the browser's Back, and so on: leave shortcuts alone.
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
   const index = tabs.indexOf(document.activeElement as HTMLElement);
   if (index < 0) return;

@@ -196,7 +196,7 @@ export function DetailHeader({ crumbs, crumbLabel, title, badge, subtitle, leadi
         <BreadcrumbItem current>{crumbLabel ?? (typeof title === "string" ? title : null)}</BreadcrumbItem>
       </Breadcrumb>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 grow basis-60 items-center gap-3">
           {leading}
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2.5">

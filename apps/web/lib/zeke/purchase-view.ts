@@ -147,7 +147,6 @@ export interface PurchaseView {
   /** Approved by the buyer but not sent yet (Zeke was offline, or the send failed). */
   poAwaitingSend?: string;
   /** Suppliers checked plus quotes read: the "N sources checked" line under agent cards. */
-  sourcesChecked: number;
   currency: string;
   orderLimit: number;
   nextSteps: { label: string; href: string }[];
@@ -344,7 +343,6 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     demoReplies: r.status === "collecting" || (r.status === "approved" && r.rfqs.length > 0) ? demoReplyAvailability(state, r) : undefined,
     poAwaitingSend: r.status === "po-review" && r.po?.status === "approved" ? r.po.number : undefined,
     canCompareNow: r.status === "collecting" && counts.received > 0 && counts.received < quotesExpected && !r.quotes.some((q) => q.lowConfidence),
-    sourcesChecked: (r.shortlist?.entries.length ?? r.supplierIds.length) + r.quotes.length + r.inbound.length,
     currency: state.company.currency,
     orderLimit: cap,
     nextSteps,

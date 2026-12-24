@@ -86,26 +86,25 @@ export async function zekeIdentity(company: Company): Promise<ZekeIdentity[]> {
   // No demo fallback for WhatsApp: a made-up number here would look like Zeke's real one.
   const whatsapp = process.env.ZEKE_WHATSAPP_NUMBER || (await whatsappDisplayNumber()) || "";
   const phone = process.env.TWILIO_FROM_NUMBER?.trim() || "";
-  const off = (what: string, configured: boolean) =>
-    configured ? `${what} is switched off on this server, so it's simulated` : `${what} isn't connected on this server, so it's simulated`;
+  const off = (configured: boolean) => `${configured ? "Switched off" : "Not connected"}. Messages are recorded, not sent.`;
   return [
     {
       channel: "email",
       address: email,
       live: emailConfigured(),
-      note: emailConfigured() ? "Sends quote requests and POs; replies come back here" : off("Email", Boolean(fromEnv)),
+      note: emailConfigured() ? "Sends quote requests and POs; replies come back here" : off(Boolean(fromEnv)),
     },
     {
       channel: "whatsapp",
-      address: whatsapp || "Not set up on this server",
+      address: whatsapp || "Not set up",
       live: whatsappConfigured(),
-      note: whatsappConfigured() ? "Messages suppliers on WhatsApp" : off("WhatsApp", Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID)),
+      note: whatsappConfigured() ? "Messages suppliers on WhatsApp" : off(Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID)),
     },
     {
       channel: "phone",
-      address: phone || "Not set up on this server",
+      address: phone || "Not set up",
       live: twilioConfigured(),
-      note: twilioConfigured() ? "Texts suppliers; they can text or call back" : off("Phone", Boolean(phone)),
+      note: twilioConfigured() ? "Texts suppliers; they can text or call back" : off(Boolean(phone)),
     },
   ];
 }

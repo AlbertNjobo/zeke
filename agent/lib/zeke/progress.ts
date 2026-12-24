@@ -153,7 +153,7 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   const cap = `AED ${formatMoney(state.company.orderLimit)}`;
   steps.push(
     r.status === "blocked"
-      ? { id: "cap", label: "Over your spend cap", state: "needs-you", detail: `Best quote AED ${formatMoney(r.block?.total ?? 0)} vs ${cap} cap. Nothing sent.` }
+      ? { id: "cap", label: "Over your spend cap", state: "needs-you" }
       : r.recommendation || r.po
         ? { id: "cap", label: "Picked the best quote, inside your cap", state: "done", detail: `${cap} per order` }
         : { id: "cap", label: "Pick the best quote, inside your cap", state: "todo", detail: `${cap} per order` },
@@ -163,7 +163,7 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
     r.status === "sent"
       ? { id: "po", label: `${r.po?.number ?? "PO"} sent`, state: "done", detail: r.po?.simulated ? "Test mode: not really sent" : undefined }
       : r.status === "po-review"
-        ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
+        ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: questions > 0 ? "todo" : "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
         : { id: "po", label: "Approve the purchase order", state: "todo" },
   );
 

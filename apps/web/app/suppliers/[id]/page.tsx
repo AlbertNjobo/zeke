@@ -16,8 +16,6 @@ import { cx } from "@/utils/cx";
 
 export const dynamic = "force-dynamic";
 
-const GLOVE_PRICES = [70, 74, 80, 78, 86, 84];
-
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "activity", label: "Activity" },
@@ -157,42 +155,6 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             <span className="text-body-semibold">New supplier · not approved</span>
             <span className="text-body-2-regular text-text-secondary">{humanizeDates(supplier.vettingNote ?? "Check the source before letting Zeke contact them.")}</span>
             <SupplierApproval supplierId={supplier.id} name={supplier.name} />
-          </div>
-        ) : null}
-
-        {tab === "overview" ? (
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-            {supplier.id === "gulf-medical" ? (
-              <div className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default shadow-card p-4.5">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-body-medium">Nitrile gloves (M), per box</span>
-                  <span className="text-headline-regular tabular-nums">16.20</span>
-                </div>
-                <div className="flex h-15 items-end gap-1.5" role="img" aria-label="Glove price over six months, from 14.80 to 16.20">
-                  {GLOVE_PRICES.map((h, i) => (
-                    <span key={i} className={i === GLOVE_PRICES.length - 1 ? "flex-1 rounded-sm bg-chart-1" : "flex-1 rounded-sm bg-background-tertiary-default"} style={{ height: `${h}%` }} />
-                  ))}
-                </div>
-                <span className="text-body-2-regular text-text-secondary">Up from 14.80 in June. Still the only one who reliably delivers in 3 days.</span>
-              </div>
-            ) : null}
-
-          <section aria-label="What Zeke knows" className="flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card">
-            <div className="flex items-center gap-2.5">
-              <ZekeFace size={22} decorative />
-              <h2 className="text-body-semibold">What Zeke knows about them</h2>
-            </div>
-            {supplier.notes.length ? (
-              <ul className="flex list-disc flex-col gap-1.5 ps-4.5 text-body-regular text-text-primary">
-                {supplier.notes.map((n) => (
-                  <li key={n}>{humanizeDates(n)}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-body-2-regular text-text-secondary">Nothing yet. Zeke adds notes as it learns from messages.</p>
-            )}
-            <span className="text-caption-1-regular text-text-tertiary">Learned from past messages. You can edit them with Edit details.</span>
-          </section>
           </div>
         ) : null}
 

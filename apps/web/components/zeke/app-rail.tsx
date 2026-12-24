@@ -199,6 +199,7 @@ export function AppRail(props: AppRailProps) {
       <div className="flex items-center justify-between gap-2 px-3 py-2 lg:hidden">
         <Link
           href="/"
+          onNavigate={() => headTo("/")}
           aria-label="Zeke overview"
           className="flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         >
@@ -209,6 +210,7 @@ export function AppRail(props: AppRailProps) {
           <AskZekeButton compact className="size-9 justify-center px-0" />
           <Link
             href="/requests/new"
+            onNavigate={() => headTo("/requests/new")}
             aria-label="New purchase request"
             className="flex size-9 items-center justify-center rounded-xl border border-border-button-default bg-background-primary-default text-foreground-icon-secondary outline-none hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
@@ -272,6 +274,7 @@ export function AppRail(props: AppRailProps) {
         <div className={cx("flex items-center gap-2.5 px-3.5 py-4", collapsed ? "justify-center" : "justify-between")}>
           <Link
             href="/"
+            onNavigate={() => headTo("/")}
             aria-label="Zeke overview"
             className="flex min-w-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
@@ -351,6 +354,7 @@ export function AppRail(props: AppRailProps) {
                   {!collapsed && href === "/conversations" ? (
                     <Link
                       href="/requests/new"
+                      onNavigate={() => headTo("/requests/new")}
                       aria-label="New purchase request"
                       title="New purchase request"
                       className="ms-1 flex size-7 shrink-0 items-center justify-center rounded-lg border border-border-button-default bg-background-primary-default text-foreground-icon-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
@@ -395,6 +399,7 @@ export function AppRail(props: AppRailProps) {
           </div>
           <Link
             href="/settings"
+            onNavigate={() => headTo("/settings")}
             className={cx(
               "flex items-center gap-2.5 rounded-xl bg-background-primary-default/70 px-2.5 py-2 outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring",
               collapsed && "justify-center px-0",

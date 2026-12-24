@@ -20,6 +20,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -116,6 +117,11 @@ function suggestionsFor(pathname: string): { label: string; prompt: string }[] {
   ];
 }
 
+/** Below `md` the panel is full screen. */
+function coversPage() {
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
 function pageLabel(pathname: string) {
   if (pathname.startsWith("/conversations/")) return "this purchase";
   if (pathname.startsWith("/conversations")) return "Purchases";
@@ -143,7 +149,8 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     const stored = localStorage.getItem(SESSION_KEY) ?? undefined;
     setSessionId(stored);
     setResumeId(stored);
-    setOpen(localStorage.getItem(OPEN_KEY) === "1");
+    // On a phone the panel covers the page, so it never reopens by itself.
+    setOpen(localStorage.getItem(OPEN_KEY) === "1" && !coversPage());
     setHydrated(true);
   }, []);
 
@@ -237,10 +244,48 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Opening moves focus into the panel (so Escape closes it); closing hands it back to the opener.
+  const panelRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (!hydrated || wasOpen.current === open) return;
+    const first = wasOpen.current === undefined;
+    wasOpen.current = open;
+    if (first) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (open) {
+      openerRef.current = active;
+      panelRef.current?.focus({ preventScroll: true });
+    } else if (!active || active === document.body || panelRef.current?.contains(active)) {
+      openerRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, hydrated]);
+
+  // On a phone, following a link from the panel shows the page it leads to.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    if (coversPage()) setOpen(false);
+  }, [pathname]);
+
   // The full chat page is already Zeke; the panel would only duplicate it.
   const onChatPage = pathname === "/s" || pathname.startsWith("/s/");
   const showPanel = open && hydrated && !onChatPage;
   const suggestions = suggestionsFor(pathname);
+
+  // Full screen on a phone: the page behind must not scroll with it.
+  useEffect(() => {
+    if (!showPanel || !coversPage()) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
+  }, [showPanel]);
+
   const reduced = useReducedMotion();
   const direction = useDirection();
   // Slide in from the inline-end edge: the panel sits on the right in LTR and on the left in RTL.
@@ -262,9 +307,14 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>{showPanel ? (
           <motion.aside
             key="zeke-panel"
+            ref={panelRef}
+            tabIndex={-1}
             aria-label="Zeke"
             {...panelMotion}
-            className="fixed inset-0 z-50 flex flex-col bg-background-primary-default md:sticky md:inset-auto md:top-0 md:z-30 md:h-dvh md:w-105 md:shrink-0 md:border-s md:border-separator-border"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.defaultPrevented) setOpen(false);
+            }}
+            className="fixed inset-0 z-50 flex flex-col bg-background-primary-default outline-none md:sticky md:inset-auto md:top-0 md:max-lg:z-50 lg:z-30 md:h-dvh md:w-105 md:shrink-0 md:border-s md:border-separator-border"
           >
             <header className="flex shrink-0 items-center gap-2 border-b border-separator-border px-3 py-2.5">
               <ZekeFace state="idle" size={26} decorative />

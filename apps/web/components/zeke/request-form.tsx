@@ -38,15 +38,6 @@ import type { ApprovalRule, PurchaseSpec, RequestDraft, Supplier } from "@zeke/t
 /** Today on the buyer's calendar (the demo clinic is in Dubai). */
 const buyerToday = () => today("Asia/Dubai");
 
-const CATEGORIES = [
-  "Medical consumables",
-  "Packaging & disposables",
-  "Clinic equipment",
-  "Cleaning & hygiene",
-  "Services & maintenance",
-  "General supplies",
-] as const;
-
 interface Props {
   /** Edit an existing, unconfirmed request instead of creating one. */
   restockId?: string;
@@ -81,14 +72,14 @@ function toCalendarDate(value?: string): CalendarDate | null {
 }
 
 const STEPS = [
-  { id: 1, title: "What you need", subtitle: "Category, item & quantity" },
-  { id: 2, title: "Suppliers & requirements", subtitle: "Preferred vendor & AI spec" },
-  { id: 3, title: "Delivery & approval", subtitle: "Deadline, budget & review" },
+  { id: 1, title: "Item" },
+  { id: 2, title: "Suppliers" },
+  { id: 3, title: "Delivery" },
 ] as const;
 
 /**
  * Omnea-style guided purchase intake flow:
- * 3 focused steps with category selection, "Do you have a supplier in mind?", AI Generate spec,
+ * 3 focused steps: "Do you have a supplier in mind?", AI Generate spec,
  * auto-saved drafts, and a live Approval Policy workflow preview on the right.
  */
 export function RequestForm({
@@ -116,7 +107,6 @@ export function RequestForm({
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
 
-  const [category, setCategory] = useState<string>("Medical consumables");
   const [need, setNeed] = useState(initial?.need ?? "");
   const [quantity, setQuantity] = useState(initial?.quantity ? String(initial.quantity) : "");
   const [unit, setUnit] = useState(initial?.unit ?? "");
@@ -140,7 +130,6 @@ export function RequestForm({
         const res = await saveRequestDraft({
           id: draftId,
           need: need.trim(),
-          category,
           quantity: Number(quantity) > 0 ? Number(quantity) : undefined,
           unit: unit.trim() || undefined,
           spec: spec.trim() || undefined,
@@ -167,7 +156,6 @@ export function RequestForm({
     guided,
     draftId,
     need,
-    category,
     quantity,
     unit,
     spec,
@@ -183,7 +171,6 @@ export function RequestForm({
   function loadDraft(d: RequestDraft) {
     setDraftId(d.id);
     setNeed(d.need);
-    if (d.category) setCategory(d.category);
     setQuantity(d.quantity ? String(d.quantity) : "");
     setUnit(d.unit ?? "");
     setSpec(d.spec ?? "");
@@ -209,7 +196,6 @@ export function RequestForm({
       const res = await saveRequestDraft({
         id: draftId,
         need: need.trim(),
-        category,
         quantity: Number(quantity) > 0 ? Number(quantity) : undefined,
         unit: unit.trim() || undefined,
         spec: spec.trim() || undefined,
@@ -361,29 +347,14 @@ export function RequestForm({
   const step1Fields = (
     <div className="flex flex-col gap-4">
       {guided ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label="Spend category"
-            selectedKey={category}
-            onSelectionChange={(k) => {
-              if (typeof k === "string") setCategory(k);
-            }}
-          >
-            {CATEGORIES.map((c) => (
-              <SelectItem key={c} id={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </Select>
-          <div className="flex flex-col justify-end">
+        <div className="flex justify-end">
             <Link
               href={need.trim() ? `/s?q=${encodeURIComponent(need.trim())}` : "/s"}
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border-button-default bg-background-secondary-default/60 px-3 text-body-2-medium text-text-primary outline-none transition-colors hover:border-border-button-hover hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
               <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
-              Prefer conversational intake? Ask Zeke
+              Rather just tell Zeke?
             </Link>
-          </div>
         </div>
       ) : null}
 
@@ -628,7 +599,7 @@ export function RequestForm({
                     if (s.id === 1 || validateStep1()) setStep(s.id);
                   }}
                   className={cx(
-                    "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                    "flex w-full flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-start sm:flex-row sm:gap-2.5 sm:px-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                     active
                       ? "border-accent-300 bg-accent-50/70"
                       : done
@@ -650,7 +621,6 @@ export function RequestForm({
                   </span>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-caption-1-semibold text-text-primary">{s.title}</span>
-                    <span className="hidden truncate text-caption-2-regular text-text-tertiary sm:block">{s.subtitle}</span>
                   </span>
                 </button>
               </li>
@@ -759,19 +729,19 @@ export function RequestForm({
                     : "bg-accent-50 text-accent-700",
               )}
             >
-              {matchedPolicy.autoApprove ? "Auto-approved" : `${matchedPolicy.approvers.length} approver${matchedPolicy.approvers.length === 1 ? "" : "s"}`}
+              {matchedPolicy.autoApprove ? "No extra sign-off" : `${matchedPolicy.approvers.length} approver${matchedPolicy.approvers.length === 1 ? "" : "s"}`}
             </span>
           </div>
           <p className="mt-1 text-caption-1-regular text-text-secondary">
             {hasBudget
-              ? `${currency} ${formatMoney(parsedBudget)} · ${category}`
-              : `Enter a budget to preview spend-tier routing · ${category}`}
+              ? `${currency} ${formatMoney(parsedBudget)}`
+              : "Add a budget to see who signs off"}
           </p>
         </div>
 
         <ol className="flex flex-col gap-3">
           {[
-            { label: "Intake & spec", owner: "You", detail: need.trim() || "Fill in what you need", active: true },
+            { label: "Your request", owner: "You", detail: need.trim() || "Fill in what you need", active: true },
             {
               label: hasSupplierInMind === "yes" ? "Direct quote" : "Supplier shortlist",
               owner: "Zeke",
@@ -779,9 +749,9 @@ export function RequestForm({
               active: false,
             },
             ...matchedPolicy.approvers.map((role) => ({
-              label: matchedPolicy.autoApprove ? "Policy auto-check" : `${role} approval`,
-              owner: role,
-              detail: matchedPolicy.autoApprove ? "Within fast-track threshold" : "Approves before PO leaves",
+              label: matchedPolicy.autoApprove ? "Your approval" : `${role} sign-off`,
+              owner: matchedPolicy.autoApprove ? "You" : role,
+              detail: matchedPolicy.autoApprove ? "Nothing is sent until you approve" : "Suggested by your approval rules",
               active: false,
             })),
           ].map((node, i, arr) => (

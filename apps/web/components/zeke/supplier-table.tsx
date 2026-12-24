@@ -151,7 +151,7 @@ export function SupplierTable({
         r.contact,
         r.categories,
         r.preferred ? "Yes" : "No",
-        r.riskTier ?? "low",
+        r.riskTier ?? "",
         (r.tags ?? []).join("; "),
         r.onTime,
         r.repliesIn,
@@ -325,11 +325,13 @@ export function SupplierTable({
                 </Cell>
                 <Cell>
                   <span className="flex flex-wrap items-center gap-1">
-                    <ReviewBadge
-                      tone={row.riskTier === "high" ? "error" : row.riskTier === "moderate" ? "attention" : "success"}
-                    >
-                      {row.riskTier === "high" ? "High risk" : row.riskTier === "moderate" ? "Moderate" : "Low risk"}
-                    </ReviewBadge>
+                    {row.riskTier ? (
+                      <ReviewBadge
+                        tone={row.riskTier === "high" ? "error" : row.riskTier === "moderate" ? "attention" : "success"}
+                      >
+                        {row.riskTier === "high" ? "High risk" : row.riskTier === "moderate" ? "Moderate" : "Low risk"}
+                      </ReviewBadge>
+                    ) : null}
                     {(row.tags ?? []).slice(0, 2).map((tag) => (
                       <span
                         key={tag}

@@ -70,7 +70,7 @@ export function PoliciesManager({
         setError(res.error ?? "Could not save approval rules.");
         return;
       }
-      setRulesNotice("Approval policy matrix saved. Live preview updated on New Request.");
+      setRulesNotice("Approval rules saved.");
       router.refresh();
     });
   }
@@ -81,14 +81,14 @@ export function PoliciesManager({
     setPrefsNotice(null);
     startSavingPrefs(async () => {
       await saveNotificationPrefs(next);
-      setPrefsNotice("Digest preferences saved.");
+      setPrefsNotice("Alerts saved.");
       router.refresh();
     });
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 1. No-code Approval Policy Matrix */}
+      {/* 1. Approval rules */}
       <form
         onSubmit={handleSaveRules}
         className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card"
@@ -96,14 +96,14 @@ export function PoliciesManager({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <RiShieldCheckLine className="size-4 text-accent-600" aria-hidden />
-            <h3 className="text-headline-medium text-text-primary">Approval policy matrix</h3>
+            <h3 className="text-headline-medium text-text-primary">Approval rules</h3>
           </div>
           <Button type="button" size="small" variant="secondary" leadingIcon={RiAddLine} onClick={addTier}>
             Add tier
           </Button>
         </div>
         <p className="text-body-2-regular text-text-secondary">
-          Configure spend thresholds and approver roles. New purchase requests automatically route through the matching tier.
+          Who should sign off at each amount. You still approve every order, and nothing over your spend cap is sent.
         </p>
 
         <div className="flex flex-col gap-3">
@@ -126,7 +126,7 @@ export function PoliciesManager({
                     isSelected={Boolean(rule.autoApprove)}
                     onChange={(v) => updateRule(idx, { autoApprove: v })}
                   >
-                    Auto-approve
+                    No extra sign-off
                   </Switch>
                   {rules.length > 1 ? (
                     <Button
@@ -194,38 +194,37 @@ export function PoliciesManager({
         </div>
       </form>
 
-      {/* 2. Notification & Digest Preferences */}
+      {/* 2. Alerts */}
       <section
-        aria-label="Notification and digest preferences"
+        aria-label="Alerts"
         className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card"
       >
         <div className="flex items-center gap-2">
           <RiNotification3Line className="size-4 text-accent-600" aria-hidden />
-          <h3 className="text-headline-medium text-text-primary">Notifications &amp; digests</h3>
+          <h3 className="text-headline-medium text-text-primary">Alerts</h3>
         </div>
         <p className="text-body-2-regular text-text-secondary">
-          Choose which events trigger instant in-app bell alerts, which batch into a daily digest, and which stay muted.
+          What shows up under the bell.
         </p>
 
         <ul className="divide-y divide-separator-border">
           {TOPICS.map((topic) => (
-            <li key={topic.key} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <li key={topic.key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between first:pt-0 last:pb-0">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-body-2-medium text-text-primary">{topic.label}</span>
                 <span className="text-caption-1-regular text-text-secondary">{topic.description}</span>
               </div>
               <SegmentedControl
                 aria-label={topic.label}
-                selectedKeys={new Set([prefs[topic.key]])}
+                selectedKeys={new Set([prefs[topic.key] === "off" ? "off" : "instant"])}
                 onSelectionChange={(keys) => {
                   const first = [...keys][0];
-                  if (first === "instant" || first === "daily" || first === "off") {
+                  if (first === "instant" || first === "off") {
                     handlePrefChange(topic.key, first);
                   }
                 }}
               >
-                <SegmentedControlItem id="instant">Instant</SegmentedControlItem>
-                <SegmentedControlItem id="daily">Daily digest</SegmentedControlItem>
+                <SegmentedControlItem id="instant">On</SegmentedControlItem>
                 <SegmentedControlItem id="off">Off</SegmentedControlItem>
               </SegmentedControl>
             </li>
