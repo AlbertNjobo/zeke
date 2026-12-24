@@ -17,7 +17,9 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { downloadCsv } from "@/lib/zeke/csv";
 import type { Channel } from "@/lib/zeke/views";
 import type { SavedView } from "@zeke/types";
+import { LinkIcon } from "@/components/zeke/link-pending";
 import { cx } from "@/utils/cx";
+import { onTabListKeyDown } from "@/utils/tab-keys";
 
 export interface PurchaseRowItem {
   id: string;
@@ -227,6 +229,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
         <div
           role="tablist"
           aria-label="Filter by stage"
+          onKeyDown={onTabListKeyDown}
           className="relative inline-flex items-center gap-0.5 rounded-2lg bg-segmented-control-background p-1"
         >
           {(
@@ -244,6 +247,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                 type="button"
                 role="tab"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 onClick={() => {
                   setFilter(item.id);
                   setActiveViewId(null);
@@ -458,7 +462,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
 
                     <span className="inline-flex items-center gap-1 justify-self-end text-body-2-medium text-accent-700">
                       {row.actionLabel}
-                      <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+                      <LinkIcon><RiArrowRightLine className="size-3.5 rtl:-scale-x-100" /></LinkIcon>
                     </span>
                   </Link>
 

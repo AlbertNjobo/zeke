@@ -17,6 +17,7 @@ import { Textarea } from "@/components/base/textarea/textarea";
 import { channelLabel } from "@/components/zeke/channel";
 import { Fact, LetteredOptions, RecordHeader, ZekeSays } from "@/components/zeke/conversation-parts";
 import { cx } from "@/utils/cx";
+import { onTabListKeyDown } from "@/utils/tab-keys";
 import { FailedSends } from "@/components/zeke/failed-sends";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
@@ -695,7 +696,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </button>
           <AnimatedCollapse open={detailsOpen}>
             <div className="flex flex-col gap-5 border-t border-separator-border px-4.5 py-4">
-              <div role="tablist" aria-label="Record sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border">
+              <div role="tablist" aria-label="Record sections" onKeyDown={onTabListKeyDown} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border">
                 {(
                   [
                     { id: "all", label: "All" },
@@ -711,6 +712,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       onClick={() => setDetailsTab(t.id)}
                       className={cx(
                         "relative whitespace-nowrap px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",

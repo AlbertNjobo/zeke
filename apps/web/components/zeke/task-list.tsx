@@ -3,10 +3,12 @@
 import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { LinkIcon } from "@/components/zeke/link-pending";
 import { cx } from "@/utils/cx";
+import { onTabListKeyDown } from "@/utils/tab-keys";
 
 export interface TaskRow {
   key: string;
@@ -39,6 +41,7 @@ const ROW_FADE = { duration: 0.15, ease: "easeOut" } as const;
 
 export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string }) {
   const reduced = useReducedMotion();
+  const panelId = useId();
   const rowTransition = reduced ? INSTANT : ROW_FADE;
   const [active, setActive] = useState(initial ?? tabs[0]?.id);
   const [closed, setClosed] = useState<Set<string>>(new Set());
@@ -52,7 +55,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
-      <div role="tablist" aria-label="Tasks" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-3">
+      <div role="tablist" aria-label="Tasks" onKeyDown={onTabListKeyDown} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-3">
         {tabs.map((t) => {
           const on = t.id === tab?.id;
           return (
@@ -61,6 +64,8 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
               role="tab"
               type="button"
               aria-selected={on}
+              aria-controls={panelId}
+              tabIndex={on ? 0 : -1}
               onClick={() => setActive(t.id)}
               className={cx(
                 "relative flex items-center gap-1.5 whitespace-nowrap px-2.5 py-2.5 text-body-2-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
@@ -89,10 +94,12 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
         })}
       </div>
 
+      {/* Keyed by tab, so a switch fades the new list in instead of swapping it in one frame. */}
+      <div key={tab?.id} id={panelId} role="tabpanel" className="transition-opacity duration-150 ease-out starting:opacity-0">
       {groups.length === 0 ? (
         <p className="px-5 py-8 text-center text-body-2-regular text-text-secondary">{tab?.empty}</p>
       ) : (
-        <div role="tabpanel">
+        <div>
           {groups.map((g) => {
             const isClosed = closed.has(g.name);
             return (
@@ -141,7 +148,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                           <span className="hidden text-body-2-regular text-text-secondary @2xl:block">{row.due ? `Due ${row.due}` : ""}</span>
                           <span className="inline-flex items-center gap-1 text-body-2-medium text-accent-700">
                             {row.action}
-                            <RiArrowRightLine className="size-3.5 rtl:-scale-x-100" aria-hidden />
+                            <LinkIcon><RiArrowRightLine className="size-3.5 rtl:-scale-x-100" /></LinkIcon>
                           </span>
                         </Link>
                       </motion.li>
@@ -154,6 +161,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
           })}
         </div>
       )}
+      </div>
     </div>
   );
 }

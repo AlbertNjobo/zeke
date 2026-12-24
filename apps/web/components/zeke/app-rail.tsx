@@ -160,7 +160,12 @@ export function AppRail(props: AppRailProps) {
   orderLimitLabel,
   defaultCollapsed = false,
   } = props;
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  // Where the last click is heading. The rail highlights it straight away instead of waiting for the
+  // page; it only counts while we're still on the page it was clicked from.
+  const [heading, setHeading] = useState<{ to: string; from: string }>();
+  const pathname = heading?.from === currentPath ? heading.to : currentPath;
+  const headTo = (to: string) => setHeading({ to, from: currentPath });
   // The cookie gives the server's answer; a choice made in this tab since then wins.
   const [collapsed, setCollapsedState] = useState(() => collapsedChoice ?? defaultCollapsed);
 
@@ -242,9 +247,10 @@ export function AppRail(props: AppRailProps) {
             <Link
               key={href}
               href={href}
+              onNavigate={() => headTo(href)}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-caption-2-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
+                "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-caption-2-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
                 active ? "text-text-primary" : "text-text-tertiary",
               )}
             >
@@ -312,6 +318,7 @@ export function AppRail(props: AppRailProps) {
                 <li key={href} className="relative flex items-center">
                   <Link
                     href={href}
+                    onNavigate={() => headTo(href)}
                     aria-current={active ? "page" : undefined}
                     title={collapsed ? label : undefined}
                     className={cx(
@@ -365,6 +372,7 @@ export function AppRail(props: AppRailProps) {
                 <li key={href}>
                   <Link
                     href={href}
+                    onNavigate={() => headTo(href)}
                     aria-current={active ? "page" : undefined}
                     title={collapsed ? label : undefined}
                     className={cx(

@@ -1,6 +1,7 @@
 import { RiBarChartBoxLine, RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LinkIcon } from "@/components/zeke/link-pending";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
@@ -313,7 +314,7 @@ function QuickChip({ href, icon: Icon, children }: { href: string; icon: typeof 
       href={href}
       className="inline-flex h-8 items-center gap-1.5 rounded-md pointer-coarse:h-10 border border-border-button-default bg-background-primary-default px-3 text-body-2-medium text-text-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
-      <Icon className="size-3.5 text-foreground-icon-tertiary" aria-hidden />
+      <LinkIcon><Icon className="size-3.5 text-foreground-icon-tertiary" /></LinkIcon>
       {children}
     </Link>
   );
