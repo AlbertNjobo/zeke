@@ -10,12 +10,12 @@ import {
   RiSparkling2Line,
   RiTimeLine,
 } from "@remixicon/react";
-import { useId, type ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
-import { AnimatedCollapse, BarFill, INSTANT, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse, BarFill, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING, SOFT_SPRING, SpendCapBar, ValueSwap } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
@@ -121,7 +121,19 @@ export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; fin
                     className="pointer-events-none absolute -inset-1 rounded-full ring-2 ring-accent-200"
                   />
                 ) : null}
-                <StepDot state={s.state} />
+                {/* A step changing state swaps its dot with a small pop: the tick is the news. */}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={s.state}
+                    initial={reduced ? false : { opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.1 } }}
+                    transition={reduced ? INSTANT : SNAP_SPRING}
+                    className="flex"
+                  >
+                    <StepDot state={s.state} />
+                  </motion.span>
+                </AnimatePresence>
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
                 <div className="flex items-baseline gap-2">
@@ -141,7 +153,9 @@ export function ZekeAtWork({ view, findings, footer }: { view: PurchaseView; fin
           {findings.map((f) => (
             <div key={f.label} className="flex min-w-0 flex-col gap-0.5">
               <dt className="text-caption-1-regular text-text-tertiary">{f.label}</dt>
-              <dd className="truncate text-body-2-medium text-text-primary">{f.value}</dd>
+              <dd className="truncate text-body-2-medium text-text-primary">
+                {typeof f.value === "string" || typeof f.value === "number" ? <ValueSwap value={f.value} /> : f.value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -248,6 +262,7 @@ export function QuoteCompare({
   pending,
   onConfirm,
   footer,
+  isFresh,
 }: {
   restockId: string;
   rows: QuoteRow[];
@@ -259,7 +274,10 @@ export function QuoteCompare({
   pending: boolean;
   onConfirm: (supplierId: string) => void;
   footer?: ReactNode;
+  /** Whether this supplier's quote arrived while the page was open. */
+  isFresh?: (supplierId: string) => boolean;
 }) {
+  const reduced = useReducedMotion();
   const pick = chosen ?? rows.find((r) => r.recommended)?.supplierId;
   const sorted = [...rows].sort((a, b) => Number(b.supplierId === pick) - Number(a.supplierId === pick) || Number(b.eligible) - Number(a.eligible));
   return (
@@ -267,24 +285,33 @@ export function QuoteCompare({
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-headline-medium text-text-primary">Quotes</h2>
         <span className="text-caption-1-regular text-text-tertiary">
-          {rows.length} in · {quantity} {unit} · totals incl. VAT
+          <ValueSwap value={rows.length} /> in · {quantity} {unit} · totals incl. VAT
         </span>
       </div>
       <div className="flex flex-col gap-3">
         {sorted.map((row) => (
-          <QuoteCard
+          // A quote that lands while you watch rises into place, and the others make room for it.
+          <motion.div
             key={row.supplierId}
-            restockId={restockId}
-            row={row}
-            quote={quotes.find((q) => q.supplierId === row.supplierId)}
-            company={company}
-            quantity={quantity}
-            unit={unit}
-            isPick={row.supplierId === pick}
-            pending={pending}
-            onConfirm={onConfirm}
-            wide={sorted.length === 1}
-          />
+            layout={reduced ? false : "position"}
+            initial={!reduced && isFresh?.(row.supplierId) ? { opacity: 0, y: 12 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduced ? INSTANT : { duration: 0.25, ease: EASE_OUT }}
+          >
+            <QuoteCard
+              fresh={isFresh?.(row.supplierId) ?? false}
+              restockId={restockId}
+              row={row}
+              quote={quotes.find((q) => q.supplierId === row.supplierId)}
+              company={company}
+              quantity={quantity}
+              unit={unit}
+              isPick={row.supplierId === pick}
+              pending={pending}
+              onConfirm={onConfirm}
+              wide={sorted.length === 1}
+            />
+          </motion.div>
         ))}
       </div>
       {footer}
@@ -292,7 +319,17 @@ export function QuoteCompare({
   );
 }
 
-function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pending, onConfirm, wide }: { restockId: string; row: QuoteRow; quote?: Quote; company: Company; quantity: number; unit: string; isPick: boolean; pending: boolean; onConfirm: (id: string) => void; wide: boolean }) {
+/** "Just in" on a quote that arrived while the page was open, for its first eight seconds. */
+function JustIn() {
+  const [show, setShow] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(false), 8000);
+    return () => clearTimeout(t);
+  }, []);
+  return <JustNowBadge show={show} label="Just in" />;
+}
+
+function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pending, onConfirm, wide, fresh }: { fresh: boolean; restockId: string; row: QuoteRow; quote?: Quote; company: Company; quantity: number; unit: string; isPick: boolean; pending: boolean; onConfirm: (id: string) => void; wide: boolean }) {
   const Icon = channelIcon[row.channel];
   const v = priceVerdictText(row, company.currency);
   const warnings = [
@@ -319,6 +356,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
             {row.onTime ? ` · ${/^\d+\/\d+$/.test(row.onTime) ? `${row.onTime.replace("/", " of ")} on time` : row.onTime}` : ""}
           </span>
         </div>
+        {fresh ? <JustIn /> : null}
         {isPick ? (
           <span className="flex shrink-0 items-center gap-1 rounded-md bg-accent-500 px-2 py-0.5 text-caption-1-medium text-text-white">
             <RiSparkling2Line className="size-3" aria-hidden />

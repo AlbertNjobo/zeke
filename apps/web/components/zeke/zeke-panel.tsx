@@ -363,29 +363,29 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
   const ctx = useContext(Ctx);
   if (!ctx) return null;
   const { open, toggle } = ctx;
-  return (
-    <LazyMetalFrame>
-      <button
-        type="button"
-        onClick={toggle}
-        onPointerEnter={preloadAgentChat}
-        onFocus={preloadAgentChat}
-        aria-pressed={open}
-        aria-keyshortcuts="Meta+J Control+J"
-        className={cx(
-          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-          open
-            ? "border-accent-300 bg-background-secondary-default text-text-primary"
-            : "border-border-button-default bg-background-primary-default text-text-primary hover:bg-background-secondary-hover",
-          className,
-        )}
-      >
-        <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
-        {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
-        {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
-      </button>
-    </LazyMetalFrame>
+  const button = (
+    <button
+      type="button"
+      onClick={toggle}
+      onPointerEnter={preloadAgentChat}
+      onFocus={preloadAgentChat}
+      aria-pressed={open}
+      aria-keyshortcuts="Meta+J Control+J"
+      className={cx(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        open
+          ? "border-accent-300 bg-background-secondary-default text-text-primary"
+          : "border-border-button-default bg-background-primary-default text-text-primary hover:bg-background-secondary-hover",
+        className,
+      )}
+    >
+      <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
+      {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
+      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
+    </button>
   );
+  // One metallic ring in the app: the header's Ask Zeke. The phone top bar's icon stays plain.
+  return compact ? button : <LazyMetalFrame>{button}</LazyMetalFrame>;
 }
 
 /** Ask Zeke in a page header. Below laptop width the top bar already has it, so the header leaves it out. */

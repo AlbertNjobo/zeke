@@ -13,12 +13,13 @@ import { cx } from "@/utils/cx";
  * A whole page while it loads: the rail (or its placeholder) plus the skeleton content. The skeleton
  * waits 120ms before fading in, so a page that arrives quickly never flashes grey boxes first.
  */
-export function LoadingPage({ children }: { children: ReactNode }) {
+export function LoadingPage({ lead, children }: { /** Shown at once, before the skeleton fades in. */ lead?: ReactNode; children: ReactNode }) {
   return (
     <ShellFrame busy>
       <span className="sr-only" role="status">
         Loading
       </span>
+      {lead}
       <div className="flex flex-1 flex-col animate-in fade-in delay-120 fill-mode-both duration-150">{children}</div>
     </ShellFrame>
   );

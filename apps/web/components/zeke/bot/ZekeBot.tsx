@@ -249,7 +249,7 @@ export function ZekeBot({ state, size, expression, follow = false, decorative = 
       return;
     }
     let raf = 0;
-    let last = performance.now();
+    let last = 0;
     const tick = (now: number) => {
       const delta = Math.min((now - last) / 1000, 0.05);
       last = now;
@@ -294,8 +294,21 @@ export function ZekeBot({ state, size, expression, follow = false, decorative = 
       applyFrame(engine.sample(clock.current));
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // Only draw while someone can see it: off screen, or in the rail that this width hides, it rests.
+    const svg = svgRef.current;
+    if (!svg) return;
+    const observer = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(raf);
+      // Several changes can arrive together; only the latest counts.
+      if (!entries.at(-1)?.isIntersecting) return;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    });
+    observer.observe(svg);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, [applyFrame, engine, follow, state, reduce]);
 
   const maskId = `zeke-mask-${uid}`;

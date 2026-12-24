@@ -17,6 +17,7 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { downloadCsv } from "@/lib/zeke/csv";
 import type { Channel } from "@/lib/zeke/views";
 import type { SavedView } from "@zeke/types";
+import { recordTitleHandoff } from "@/components/zeke/title-handoff";
 import { LinkIcon } from "@/components/zeke/link-pending";
 import { cx } from "@/utils/cx";
 import { onTabListKeyDown } from "@/utils/tab-keys";
@@ -405,6 +406,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
 
                   <Link
                     href={row.href}
+                    onClick={recordTitleHandoff}
                     className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring lg:grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_7rem_6rem_auto]"
                   >
                     <ReviewBadge tone={row.statusTone} className="hidden justify-self-start lg:inline-flex">
@@ -413,7 +415,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
 
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-body-medium text-text-primary">
+                        <span data-handoff-title className="truncate text-body-medium text-text-primary">
                           <bdi dir="auto">{row.title}</bdi>
                         </span>
                         <ReviewBadge tone={row.statusTone} className="lg:hidden">

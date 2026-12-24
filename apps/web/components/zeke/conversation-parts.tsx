@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
+import { HandoffTitle } from "@/components/zeke/title-handoff";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { HeaderAskZeke } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
@@ -140,9 +141,7 @@ export function RecordHeader({
         {backLabel}
       </Link>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="min-w-0 text-title-2-semibold tracking-tight text-text-primary">
-          <bdi dir="auto">{title}</bdi>
-        </h1>
+        <HandoffTitle title={title} className="text-title-2-semibold tracking-tight text-text-primary" />
         {id ? <span className="font-mono text-caption-1-medium text-text-tertiary">{id}</span> : null}
         <span
           className={cx(

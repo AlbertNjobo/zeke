@@ -29,6 +29,8 @@ interface AppShellProps {
   zekeState?: ZekeMood;
   /** Keep re-reading server data so Zeke's background work shows up. */
   live?: boolean;
+  /** Fade the page in as it arrives. Off where the page fades its own body and keeps its header still. */
+  fade?: boolean;
   className?: string;
 }
 
@@ -37,7 +39,7 @@ interface AppShellProps {
  * Suspense boundary, so a layout using the shell (Settings) paints its frame and loading skeleton
  * without waiting on the data the rail counts.
  */
-export async function AppShell({ children, zekeState, live = true, className }: AppShellProps) {
+export async function AppShell({ children, zekeState, live = true, fade = true, className }: AppShellProps) {
   const collapsed = await railCollapsed();
   return (
     <ShellFrame
@@ -47,6 +49,7 @@ export async function AppShell({ children, zekeState, live = true, className }: 
         </Suspense>
       }
       className={className}
+      fade={fade}
       after={live ? <LiveRefresh /> : null}
     >
       {children}
@@ -95,6 +98,7 @@ export function ShellFrame({
   className,
   after,
   busy = false,
+  fade = true,
 }: {
   rail?: ReactNode;
   children: ReactNode;
@@ -102,6 +106,7 @@ export function ShellFrame({
   after?: ReactNode;
   /** Marks the content as loading for assistive technology. */
   busy?: boolean;
+  fade?: boolean;
 }) {
   return (
     // Clip, not hidden: decorative glows (the Ask Zeke ring) may spill past the edge without making the
@@ -118,7 +123,7 @@ export function ShellFrame({
         className={cx(
           "@container flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0",
           // New content fades in over 150ms; a refresh of the same page keeps the element, so it doesn't.
-          !busy && "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none",
+          !busy && fade && "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none",
           className,
         )}
       >

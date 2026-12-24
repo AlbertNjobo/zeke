@@ -69,6 +69,26 @@ export function JustNowBadge({
   );
 }
 
+/** A figure that rolls to its new value when it changes; the first value is simply there. */
+export function ValueSwap({ value, className }: { value: string | number; className?: string }) {
+  const reduced = useReducedMotion();
+  return (
+    <span className={cx("relative inline-flex tabular-nums", className)}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={String(value)}
+          initial={reduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? undefined : { opacity: 0, y: -6 }}
+          transition={reduced ? INSTANT : { duration: 0.18, ease: EASE_OUT }}
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
 /** Smooth height/opacity collapse wrapper respecting reduced-motion preferences. */
 export function AnimatedCollapse({
   open,

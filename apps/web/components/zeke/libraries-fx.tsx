@@ -2,9 +2,9 @@
 
 import { BorderBeam, type BorderBeamColorVariant, type BorderBeamSize } from "border-beam";
 import { DistortionWave, type DistortionWaveHandle, type DistortionWaveProps } from "distortion-waves";
-import { MetalBadge, MetalFx, type MetalFxPreset, useMetalBend } from "metal-fx";
+import { MetalBadge, MetalFx, type MetalFxPreset } from "metal-fx";
 import { useReducedMotion } from "motion/react";
-import { forwardRef, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { forwardRef, useSyncExternalStore, type ReactNode } from "react";
 import { cx } from "@/utils/cx";
 import { ThinkingOrb, type OrbSize, type OrbState } from "thinking-orbs";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
@@ -116,46 +116,7 @@ export function ZekeMetalButton({
   );
 }
 
-/** Circular icon control with liquid-metal ring + cursor dent (`useMetalBend`). */
-function MetalCircleLive({
-  children,
-  preset = "chromatic",
-  strength = 0.85,
-  className,
-}: {
-  children: ReactNode;
-  preset?: MetalFxPreset;
-  strength?: number;
-  className?: string;
-}) {
-  const mode = useThemeMode();
-  const reduced = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  useMetalBend(ref);
-  return (
-    <MetalFx
-      ref={ref}
-      preset={preset}
-      variant="circle"
-      innerShadow
-      strength={strength}
-      theme={mode}
-      paused={Boolean(reduced)}
-      className={className}
-    >
-      {children}
-    </MetalFx>
-  );
-}
-
 /** Metallic shimmer badge for AI / OpenUI labels. */
-/** Circular icon control with liquid-metal ring + cursor dent (`useMetalBend`). */
-export function ZekeMetalCircle(props: { children: ReactNode; preset?: MetalFxPreset; strength?: number; className?: string }) {
-  const hydrated = useHydrated();
-  if (!hydrated) return <div className={cx("inline-flex", props.className)}>{props.children}</div>;
-  return <MetalCircleLive {...props} />;
-}
-
 export function ZekeMetalBadge({
   children,
   strength = 0.85,

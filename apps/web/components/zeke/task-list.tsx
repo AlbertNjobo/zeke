@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { recordTitleHandoff } from "@/components/zeke/title-handoff";
 import { LinkIcon } from "@/components/zeke/link-pending";
 import { cx } from "@/utils/cx";
 import { onTabListKeyDown } from "@/utils/tab-keys";
@@ -96,71 +97,72 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
 
       {/* Keyed by tab, so a switch fades the new list in instead of swapping it in one frame. */}
       <div key={tab?.id} id={panelId} role="tabpanel" className="transition-opacity duration-150 ease-out starting:opacity-0">
-      {groups.length === 0 ? (
-        <p className="px-5 py-8 text-center text-body-2-regular text-text-secondary">{tab?.empty}</p>
-      ) : (
-        <div>
-          {groups.map((g) => {
-            const isClosed = closed.has(g.name);
-            return (
-              <section key={g.name} aria-label={g.name}>
-                <button
-                  type="button"
-                  aria-expanded={!isClosed}
-                  onClick={() =>
-                    setClosed((s) => {
-                      const next = new Set(s);
-                      if (next.has(g.name)) next.delete(g.name);
-                      else next.add(g.name);
-                      return next;
-                    })
-                  }
-                  className="flex w-full items-center gap-2 border-b border-separator-border bg-background-secondary-default px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
-                >
-                  <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform duration-200", isClosed && "-rotate-90")} aria-hidden />
-                  <span className="text-caption-1-medium text-text-primary">{g.name}</span>
-                  <span className="rounded-full bg-background-tertiary-default px-1.5 text-caption-2-medium tabular-nums text-text-secondary">{g.rows.length}</span>
-                </button>
-                <AnimatedCollapse open={!isClosed}>
-                  <ul className="divide-y divide-separator-border border-b border-separator-border last:border-b-0">
-                    <AnimatePresence initial={false} mode="popLayout">
-                    {g.rows.map((row) => (
-                      <motion.li
-                        key={row.key}
-                        layout={reduced ? false : "position"}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={rowTransition}
-                      >
-                        <Link
-                          href={row.href}
-                          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @2xl:grid-cols-[7.5rem_minmax(0,1fr)_auto_6.5rem_auto]"
+        {groups.length === 0 ? (
+          <p className="px-5 py-8 text-center text-body-2-regular text-text-secondary">{tab?.empty}</p>
+        ) : (
+          <div>
+            {groups.map((g) => {
+              const isClosed = closed.has(g.name);
+              return (
+                <section key={g.name} aria-label={g.name}>
+                  <button
+                    type="button"
+                    aria-expanded={!isClosed}
+                    onClick={() =>
+                      setClosed((s) => {
+                        const next = new Set(s);
+                        if (next.has(g.name)) next.delete(g.name);
+                        else next.add(g.name);
+                        return next;
+                      })
+                    }
+                    className="flex w-full items-center gap-2 border-b border-separator-border bg-background-secondary-default px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
+                  >
+                    <RiArrowDownSLine className={cx("size-4 text-foreground-icon-tertiary transition-transform duration-200", isClosed && "-rotate-90")} aria-hidden />
+                    <span className="text-caption-1-medium text-text-primary">{g.name}</span>
+                    <span className="rounded-full bg-background-tertiary-default px-1.5 text-caption-2-medium tabular-nums text-text-secondary">{g.rows.length}</span>
+                  </button>
+                  <AnimatedCollapse open={!isClosed}>
+                    <ul className="divide-y divide-separator-border border-b border-separator-border last:border-b-0">
+                      <AnimatePresence initial={false} mode="popLayout">
+                      {g.rows.map((row) => (
+                        <motion.li
+                          key={row.key}
+                          layout={reduced ? false : "position"}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={rowTransition}
                         >
-                          <ReviewBadge tone={row.chipTone} className="justify-self-start">
-                            {row.chip}
-                          </ReviewBadge>
-                          <span className="flex min-w-0 flex-col">
-                            <span className="truncate text-body-medium text-text-primary">{row.title}</span>
-                            <span className="truncate text-body-2-regular text-text-secondary">{row.line}</span>
-                          </span>
-                          <span className="hidden text-body-2-medium tabular-nums text-text-primary @2xl:block">{row.amount ?? ""}</span>
-                          <span className="hidden text-body-2-regular text-text-secondary @2xl:block">{row.due ? `Due ${row.due}` : ""}</span>
-                          <span className="inline-flex items-center gap-1 text-body-2-medium text-accent-700">
-                            {row.action}
-                            <LinkIcon><RiArrowRightLine className="size-3.5 rtl:-scale-x-100" /></LinkIcon>
-                          </span>
-                        </Link>
-                      </motion.li>
-                    ))}
-                    </AnimatePresence>
-                  </ul>
-                </AnimatedCollapse>
-              </section>
-            );
-          })}
-        </div>
-      )}
+                          <Link
+                            href={row.href}
+                            onClick={row.href.startsWith("/conversations/") ? recordTitleHandoff : undefined}
+                            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @2xl:grid-cols-[7.5rem_minmax(0,1fr)_auto_6.5rem_auto]"
+                          >
+                            <ReviewBadge tone={row.chipTone} className="justify-self-start">
+                              {row.chip}
+                            </ReviewBadge>
+                            <span className="flex min-w-0 flex-col">
+                              <span data-handoff-title className="truncate text-body-medium text-text-primary">{row.title}</span>
+                              <span className="truncate text-body-2-regular text-text-secondary">{row.line}</span>
+                            </span>
+                            <span className="hidden text-body-2-medium tabular-nums text-text-primary @2xl:block">{row.amount ?? ""}</span>
+                            <span className="hidden text-body-2-regular text-text-secondary @2xl:block">{row.due ? `Due ${row.due}` : ""}</span>
+                            <span className="inline-flex items-center gap-1 text-body-2-medium text-accent-700">
+                              {row.action}
+                              <LinkIcon><RiArrowRightLine className="size-3.5 rtl:-scale-x-100" /></LinkIcon>
+                            </span>
+                          </Link>
+                        </motion.li>
+                      ))}
+                      </AnimatePresence>
+                    </ul>
+                  </AnimatedCollapse>
+                </section>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

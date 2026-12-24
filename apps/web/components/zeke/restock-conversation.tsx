@@ -29,6 +29,7 @@ import { RequestForm } from "@/components/zeke/request-form";
 import { PurchaseOrderView } from "@/components/zeke/restock-parts";
 import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ActionNotice, useActionRunner } from "@/components/zeke/action-runner";
+import { PoSentCard } from "@/components/zeke/po-sent-card";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
@@ -75,6 +76,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const reduced = useReducedMotion();
   const { pending, running, run, notice, dismiss } = useActionRunner();
   const [justUpdated, setJustUpdated] = useState(false);
+  // What was already here when the page opened: only what changes after that gets an entrance.
+  const [openedSent] = useState(r.status === "sent");
+  const [openedQuotes] = useState(() => new Set(r.quotes.map((q) => q.supplierId)));
   const [confirmWaveOpen, setConfirmWaveOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"all" | "timeline" | "replies" | "history">("all");
@@ -206,7 +210,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </div>
         }
       />
-      <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 md:px-7">
+      <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 transition-opacity duration-150 ease-out starting:opacity-0 md:px-7">
         {/* 0. What is due. */}
         <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
 
@@ -534,13 +538,24 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         {decision?.kind === "blocked" && r.block ? <Blocked restock={r} company={company} unit={unit} supplierName={supplierName} pending={pending} onChoose={(choice) => run(`block:${choice}`, () => resolveBlock(r.id, choice), choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")} onOpen={(href) => router.push(href)} /> : null}
 
         {r.status === "sent" && r.po ? (
-          <ZekeSays state="done">
-            <p role="status">
-              {r.po.number} went to {poSupplier?.name} from <bdi dir="ltr">{company.zekeEmail}</bdi>
-              {r.po.sentAt ? ` at ${shortTime(r.po.sentAt)}` : ""}.
-            </p>
-            {r.po.simulated ? <p className="text-body-2-regular text-text-secondary">Test mode: not really sent.</p> : null}
-            <div className="flex flex-wrap items-center gap-3">
+          <>
+            <PoSentCard
+              number={r.po.number}
+              supplier={poSupplier?.name ?? "the supplier"}
+              detail={
+                <>
+                  From <bdi dir="ltr">{company.zekeEmail}</bdi>
+                  {r.po.sentAt ? `, ${longTime(r.po.sentAt)}` : ""}
+                </>
+              }
+              note={r.po.simulated ? "Test mode: not really sent." : undefined}
+              facts={[
+                { label: "Total incl. VAT", value: `AED ${formatMoney(poTotal)}` },
+                { label: "Quantity", value: `${r.po.quantity} ${unit}` },
+                { label: "Delivered by", value: formatDeadline(r.po.deliverBy, r.po.draftedAt) },
+              ]}
+              justSent={!openedSent}
+            >
               <Link href={`/orders/${r.po.number}`} className="w-fit text-body-2-medium text-accent-700 hover:underline">
                 Open {r.po.number}
               </Link>
@@ -560,7 +575,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               >
                 {running === "again" ? "Starting…" : "Request again"}
               </Button>
-            </div>
+            </PoSentCard>
             <PostPoPanel
               restockId={r.id}
               po={r.po}
@@ -571,7 +586,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               delivery={r.delivery}
               invoice={r.invoice}
             />
-          </ZekeSays>
+          </>
         ) : null}
 
         {r.status === "skipped" ? (
@@ -674,6 +689,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             unit={unit}
             chosen={r.po?.supplierId}
             pending={pending}
+            isFresh={(supplierId) => !openedQuotes.has(supplierId)}
             onConfirm={(supplierId) => run(`confirm-quote:${supplierId}`, () => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
             footer={
               view.recommendation?.overCap ? (
