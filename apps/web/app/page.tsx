@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -30,6 +31,9 @@ import {
   type Restock,
   type ZekeState,
 } from "@/lib/zeke/views";
+
+// The layout's "%s · Zeke" only reaches the pages below it.
+export const metadata: Metadata = { title: { absolute: "Overview · Zeke" } };
 
 // Rendered per request so the cards follow Zeke's live state.
 export const dynamic = "force-dynamic";

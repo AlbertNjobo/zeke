@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { AgentChat } from "@/app/_components/agent-chat";
 import { AppShell } from "@/components/zeke/app-shell";
 import { ChatStart, ChatStartFooter } from "@/components/zeke/chat-start";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
+
+export const metadata: Metadata = { title: "New chat" };
 
 export const dynamic = "force-dynamic";
 

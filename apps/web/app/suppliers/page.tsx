@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { RiExternalLinkLine } from "@remixicon/react";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
@@ -9,6 +10,8 @@ import { SupplierTable, type SupplierRowData } from "@/components/zeke/supplier-
 import { getState } from "@/lib/zeke/server";
 import { formatMoney, humanizeDates, longTime, poTotals, type Supplier, type ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+
+export const metadata: Metadata = { title: "Suppliers" };
 
 export const dynamic = "force-dynamic";
 

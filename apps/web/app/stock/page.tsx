@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { StockManager } from "@/components/zeke/stock-manager";
@@ -5,6 +6,8 @@ import { openRestockFor } from "@zeke/restock";
 import { getState } from "@/lib/zeke/server";
 import { pendingDecisions, purchaseProgress, type ReorderInfo } from "@/lib/zeke/views";
 import { suppliersFor } from "@zeke/logic";
+
+export const metadata: Metadata = { title: "Stock" };
 
 export const dynamic = "force-dynamic";
 

@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { PlaybookManager } from "@/components/zeke/playbook-manager";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "What Zeke has learned" };
 
 export const dynamic = "force-dynamic";
 

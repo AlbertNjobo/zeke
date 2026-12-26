@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { AppShell, DetailHeader } from "@/components/zeke/app-shell";
@@ -13,6 +14,11 @@ import { supplierLanes } from "@zeke/timeline";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { formatDeadline, formatMoney, humanizeDates, itemById, poTotals, supplierById } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  return { title: supplierById(await getState(), id)?.name ?? "Supplier" };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -173,7 +179,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                         <span className="truncate text-body-2-medium text-text-primary">{r.request?.need ?? itemById(state, r.itemId)?.name ?? "Item"}</span>
                         <span className="text-caption-1-regular text-text-secondary">
                           {r.quantity} · {formatDeadline(r.deadline, r.createdAt)}
-                          {quote ? ` · quoted AED ${quote.perUnit.toFixed(2)}` : r.rfqs.some((q) => q.supplierId === supplier.id) ? " · asked, no quote yet" : " · on the list"}
+                          {quote ? ` · quoted AED ${formatMoney(quote.perUnit, 2)}` : r.rfqs.some((q) => q.supplierId === supplier.id) ? " · asked, no quote yet" : " · on the list"}
                         </span>
                       </span>
                       {won && r.po ? (

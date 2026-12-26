@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { CharacterSettings } from "@/components/zeke/character-settings";
+
+export const metadata: Metadata = { title: "Appearance" };
 
 export default function AppearanceSettingsPage() {
   return (

@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { AuditTable } from "@/components/zeke/audit-table";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "Audit log" };
 
 export default async function AuditSettingsPage() {
   const state = await getState();

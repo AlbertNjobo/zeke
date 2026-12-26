@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { RiCheckLine } from "@remixicon/react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,11 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { getState } from "@/lib/zeke/server";
 import { formatDeadline, formatMoney, itemById, longTime, pendingDecisions, poTotals, supplierById } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+
+export async function generateMetadata({ params }: { params: Promise<{ number: string }> }): Promise<Metadata> {
+  const { number } = await params;
+  return { title: decodeURIComponent(number).toUpperCase() };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -149,7 +155,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 </Fact>
                 <Fact label="Item">{po.description}</Fact>
                 <Fact label="Quantity">
-                  {po.quantity} {unit} at AED {po.unitPrice.toFixed(2)}
+                  {po.quantity} {unit} at AED {formatMoney(po.unitPrice, 2)}
                 </Fact>
                 <Fact label="Payment terms">{po.payment}</Fact>
                 <Fact label="Deliver to">{state.company.deliveryAddress}</Fact>
@@ -190,7 +196,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   <td className="px-4 py-3 text-end tabular-nums">
                     {po.quantity} {unit}
                   </td>
-                  <td className="px-4 py-3 text-end tabular-nums">{po.unitPrice.toFixed(2)}</td>
+                  <td className="px-4 py-3 text-end tabular-nums">{formatMoney(po.unitPrice, 2)}</td>
                   <td className="px-4 py-3 text-end tabular-nums">{formatMoney(totals.subtotal, 2)}</td>
                 </tr>
               </tbody>
@@ -231,7 +237,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <li key={q.supplierId} className="flex items-center justify-between gap-3 py-2 text-body-2-regular">
                         <span className="text-text-primary">{supplierById(state, q.supplierId)?.name ?? "Unknown supplier"}</span>
                         <span className="flex items-center gap-2 tabular-nums text-text-secondary">
-                          AED {q.perUnit.toFixed(2)} · {q.deliveryLabel}
+                          AED {formatMoney(q.perUnit, 2)} · {q.deliveryLabel}
                           {q.supplierId === po.supplierId ? <ReviewBadge tone="success">Won</ReviewBadge> : null}
                         </span>
                       </li>

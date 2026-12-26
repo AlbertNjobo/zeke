@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   RiFileSearchLine,
   RiInboxLine,
@@ -12,6 +13,8 @@ import { AgentSwitch } from "@/components/zeke/agent-switch";
 import { getState } from "@/lib/zeke/server";
 import { longTime } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+
+export const metadata: Metadata = { title: "Agents" };
 
 const ICON: Record<AgentId, RemixiconComponentType> = {
   intake: RiTodoLine,

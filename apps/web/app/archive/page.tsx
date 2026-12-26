@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { ArchiveSearch } from "@/components/zeke/archive-search";
 import { NewRequestButton, ReviewBadge, TrayCard } from "@/components/zeke/orchestra";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
 import { fullTime } from "@/lib/zeke/views";
+
+export const metadata: Metadata = { title: "Chat archive" };
 
 export const dynamic = "force-dynamic";
 

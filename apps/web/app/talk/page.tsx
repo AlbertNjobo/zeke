@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { AppShell } from "@/components/zeke/app-shell";
 import { BrowserVoiceCall } from "@/components/zeke/browser-voice-call";
 import { VoiceCall } from "@/components/zeke/voice-call";
+
+export const metadata: Metadata = { title: "Talk to Zeke" };
 
 /**
  * Talk to Zeke out loud, backed by the same eve agent as chat. Free by default: the browser's own

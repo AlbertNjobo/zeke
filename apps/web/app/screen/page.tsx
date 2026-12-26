@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { RiCheckLine, RiLockLine } from "@remixicon/react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { channelIcon } from "@/components/zeke/channel";
 import { LiveWave, Wallpaper } from "@/components/zeke/live-screen";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { cx } from "@/utils/cx";
+
+export const metadata: Metadata = { title: "Sample supplier call" };
 
 const TRANSCRIPT = [
   { id: "t1", who: "Zeke", text: "Hi Rashid, I’m Zeke, calling for Oasis Clinics’ purchasing. What’s your price on 120 rolls of masking tape?", zeke: true },

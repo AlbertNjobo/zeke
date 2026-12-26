@@ -24,6 +24,7 @@ import {
 } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { Input } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
@@ -33,6 +34,7 @@ import { Textarea } from "@/components/base/textarea/textarea";
 import { matchApprovalRule } from "@zeke/policies";
 import { formatMoney, longTime } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import type { ApprovalRule, PurchaseSpec, RequestDraft, Supplier } from "@zeke/types";
 
 /** Today on the buyer's calendar (the demo clinic is in Dubai). */
@@ -48,6 +50,8 @@ interface Props {
   /** Show the Omnea-style guided steps + right-hand live workflow & policy preview rail. */
   showWorkflowPreview?: boolean;
   onSaved?: () => void;
+  /** Tells a drawer whether closing would lose edits. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** Settings → Agents: whether new requests search beyond approved suppliers by default. */
   discoverByDefault?: boolean;
   /** Configured approval policy tiers for live Omnea workflow preview. */
@@ -93,6 +97,7 @@ export function RequestForm({
   approvalRules,
   suppliers = [],
   drafts = [],
+  onDirtyChange,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -103,9 +108,26 @@ export function RequestForm({
   const guided = Boolean(showWorkflowPreview && !restockId);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
+  // Edits since the last save. A new request saves itself as a draft, which clears this.
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+
+  // After a failed check, move to the first field that needs fixing, once its step is on screen.
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useRef(false);
+  useEffect(() => {
+    if (!focusFirstError.current) return;
+    focusFirstError.current = false;
+    formRef.current?.querySelector<HTMLElement>("[aria-invalid='true'], [data-invalid-field] button")?.focus();
+  }, [fieldErrors, step]);
+
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [draftToDelete, setDraftToDelete] = useState<RequestDraft | null>(null);
 
   const [need, setNeed] = useState(initial?.need ?? "");
   const [quantity, setQuantity] = useState(initial?.quantity ? String(initial.quantity) : "");
@@ -144,6 +166,7 @@ export function RequestForm({
         if (res.ok) {
           setDraftId(res.draftId);
           setDraftSavedAt("Saved just now");
+          setDirty(false);
         }
       } catch {
         // Silent background draft failure
@@ -188,6 +211,7 @@ export function RequestForm({
 
   async function handleSaveDraftNow() {
     if (!need.trim()) {
+      focusFirstError.current = true;
       setFieldErrors((prev) => ({ ...prev, need: "Enter what you need before saving a draft." }));
       return;
     }
@@ -210,6 +234,7 @@ export function RequestForm({
       if (res.ok) {
         setDraftId(res.draftId);
         setDraftSavedAt("Draft saved");
+        setDirty(false);
         router.refresh();
       }
     } finally {
@@ -228,6 +253,7 @@ export function RequestForm({
 
   async function handleGenerateSpec() {
     if (!need.trim()) {
+      focusFirstError.current = true;
       setFieldErrors((prev) => ({ ...prev, need: "Enter what you need first so Zeke can draft a spec." }));
       return;
     }
@@ -271,6 +297,7 @@ export function RequestForm({
     if (!(qty > 0)) nextErrors.quantity = "Enter a quantity greater than 0.";
     if (!unit.trim()) nextErrors.unit = "Enter a unit (e.g. boxes, cartons).";
     if (Object.keys(nextErrors).length > 0) {
+      focusFirstError.current = true;
       setFieldErrors((prev) => ({ ...prev, ...nextErrors }));
       return false;
     }
@@ -294,6 +321,7 @@ export function RequestForm({
     if (!deliverBy) nextErrors.deliverBy = "Choose a delivery deadline.";
 
     if (Object.keys(nextErrors).length > 0) {
+      focusFirstError.current = true;
       setFieldErrors(nextErrors);
       setError("Fix the highlighted fields before continuing.");
       if (guided && (nextErrors.need || nextErrors.quantity || nextErrors.unit)) setStep(1);
@@ -325,6 +353,7 @@ export function RequestForm({
       if (restockId) {
         const result = await updateRequestSpec(restockId, draft);
         if (!result.ok) return setError(result.error ?? "Could not update the request. Try again.");
+        setDirty(false);
         onSaved?.();
         router.refresh();
         return;
@@ -349,6 +378,7 @@ export function RequestForm({
       {guided ? (
         <div className="flex justify-end">
             <Link
+              data-keeps-changes
               href={need.trim() ? `/s?q=${encodeURIComponent(need.trim())}` : "/s"}
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border-button-default bg-background-secondary-default/60 px-3 text-body-2-medium text-text-primary outline-none transition-colors hover:border-border-button-hover hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
@@ -504,15 +534,16 @@ export function RequestForm({
           isInvalid={Boolean(fieldErrors.deliveryCity)}
           hint={fieldErrors.deliveryCity}
         />
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1" data-invalid-field={fieldErrors.deliverBy ? "" : undefined}>
           <Label isRequired>Deliver by</Label>
           <DatePicker
-            aria-label="Deliver by"
+            aria-label={fieldErrors.deliverBy ? `Deliver by. ${fieldErrors.deliverBy}` : "Deliver by"}
             minValue={buyerToday()}
             defaultFocusedValue={buyerToday().add({ days: 7 })}
             value={deliverBy}
             onChange={(v) => {
               setDeliverBy(v);
+              setDirty(true);
               clearField("deliverBy");
             }}
           />
@@ -549,7 +580,7 @@ export function RequestForm({
   );
 
   const formContent = (
-    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+    <form ref={formRef} onSubmit={submit} onInput={() => setDirty(true)} className="flex flex-col gap-5" noValidate>
       {guided && drafts.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-xl border border-separator-border bg-background-secondary-default/50 p-3.5">
           <div className="flex items-center gap-1.5 text-caption-1-semibold text-text-secondary">
@@ -575,7 +606,7 @@ export function RequestForm({
                 <button
                   type="button"
                   aria-label={`Delete draft ${d.need}`}
-                  onClick={() => void handleDeleteDraft(d.id)}
+                  onClick={() => setDraftToDelete(d)}
                   className="flex size-5 items-center justify-center rounded text-foreground-icon-tertiary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
                   <RiDeleteBinLine className="size-3" aria-hidden />
@@ -699,6 +730,18 @@ export function RequestForm({
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card md:p-6">
         {formContent}
+        <UnsavedChangesGuard dirty={guided && dirty && Boolean(need.trim())} />
+        <AlertDialog
+          isOpen={draftToDelete !== null}
+          onOpenChange={(open) => {
+            if (!open) setDraftToDelete(null);
+          }}
+          title="Delete draft?"
+          description={draftToDelete ? `Delete the draft "${draftToDelete.need}"? This cannot be undone.` : undefined}
+          confirmLabel="Delete draft"
+          pendingLabel="Deleting…"
+          onConfirm={() => (draftToDelete ? handleDeleteDraft(draftToDelete.id) : undefined)}
+        />
       </div>
 
       {/* Omnea-style live approval & workflow preview rail */}

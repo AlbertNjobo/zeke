@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { humanizeDates, longTime, type Channel, type Supplier } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+import { useUrlParam } from "@/utils/use-url-param";
 
 type Filter = "all" | Channel;
 
@@ -14,9 +14,11 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "phone", label: "Calls" },
 ];
 
+const FILTER_KEYS = FILTERS.map((f) => f.key);
+
 /** One history per supplier across every channel Zeke uses. POs go out by email, so they show under Email. */
 export function SupplierHistory({ supplier }: { supplier: Supplier }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useUrlParam<Filter>("channel", FILTER_KEYS, "all");
   const items = supplier.history.filter((e) => filter === "all" || e.channel === filter || (filter === "email" && e.channel === "po"));
 
   return (

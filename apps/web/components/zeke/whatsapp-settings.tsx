@@ -115,7 +115,7 @@ export function WhatsAppSettings({
             disabled={pending || !whatsappLive}
             onClick={checkTemplate}
           >
-            {pending && activeId === "template" ? "Checking..." : "Check message template"}
+            {pending && activeId === "template" ? "Checking…" : "Check message template"}
           </Button>
         </div>
       </div>
@@ -154,7 +154,7 @@ export function WhatsAppSettings({
                 disabled={pending || !whatsappLive}
                 onClick={() => sendTest(target)}
               >
-                {pending && activeId === target.id ? "Sending..." : "Send test"}
+                {pending && activeId === target.id ? "Sending…" : "Send test"}
               </Button>
             </li>
           ))}

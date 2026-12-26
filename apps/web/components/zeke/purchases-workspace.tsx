@@ -21,6 +21,7 @@ import { recordTitleHandoff } from "@/components/zeke/title-handoff";
 import { LinkIcon } from "@/components/zeke/link-pending";
 import { cx } from "@/utils/cx";
 import { onTabListKeyDown } from "@/utils/tab-keys";
+import { useUrlParam } from "@/utils/use-url-param";
 
 export interface PurchaseRowItem {
   id: string;
@@ -40,12 +41,13 @@ export interface PurchaseRowItem {
   actionLabel: string;
 }
 
-type FilterKey = "all" | "needs" | "zeke" | "done";
+const FILTER_KEYS = ["all", "needs", "zeke", "done"] as const;
+type FilterKey = (typeof FILTER_KEYS)[number];
 
 export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRowItem[]; savedViews?: SavedView[] }) {
   const router = useRouter();
   const reduced = useReducedMotion();
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [filter, setFilter] = useUrlParam<FilterKey>("stage", FILTER_KEYS, "all");
   const [query, setQuery] = useState("");
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
   const [savingViewOpen, setSavingViewOpen] = useState(false);
@@ -56,6 +58,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
   const [error, setError] = useState<string | null>(null);
   const [savingView, setSavingView] = useState(false);
   const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
+  const [viewToDelete, setViewToDelete] = useState<SavedView | null>(null);
 
   const counts = useMemo(
     () => ({
@@ -331,7 +334,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                   aria-label={`Delete view ${v.name}`}
                   disabled={deletingViewId !== null}
                   aria-busy={deletingViewId === v.id || undefined}
-                  onClick={() => void handleDeleteView(v.id)}
+                  onClick={() => setViewToDelete(v)}
                   className="relative z-10 flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
                 >
                   <RiCloseLine className="size-3" aria-hidden />
@@ -509,6 +512,18 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
         confirmLabel={`Delete ${selectedIds.size}`}
         pendingLabel="Deleting…"
         onConfirm={confirmBulkDelete}
+      />
+
+      <AlertDialog
+        isOpen={viewToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewToDelete(null);
+        }}
+        title="Delete saved view?"
+        description={viewToDelete ? `Delete "${viewToDelete.name}"? Only the view goes; the purchases stay.` : undefined}
+        confirmLabel="Delete view"
+        pendingLabel="Deleting…"
+        onConfirm={() => (viewToDelete ? handleDeleteView(viewToDelete.id) : undefined)}
       />
     </div>
   );

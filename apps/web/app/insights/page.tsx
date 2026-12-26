@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { InsightsWorkspace } from "@/components/zeke/insights-workspace";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "Insights" };
 
 export const dynamic = "force-dynamic";
 

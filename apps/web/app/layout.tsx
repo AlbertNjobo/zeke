@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { DirectionProvider } from "@/components/foundations/direction/direction";
+import { ThemeColor } from "@/components/zeke/theme-color";
 import { ZekePanelProvider } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
 import "./globals.css";
@@ -10,7 +11,7 @@ const sans = Geist({ variable: "--font-geist", subsets: ["latin"], display: "swa
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Zeke",
+  title: { default: "Zeke", template: "%s · Zeke" },
   description: "Zeke watches your stock, asks before it buys, and chases suppliers by email, WhatsApp and phone.",
 };
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
         >
           Skip to main content
         </a>
+        <ThemeColor />
         <DirectionProvider locale="en-US">
           <ZekePanelProvider>{children}</ZekePanelProvider>
         </DirectionProvider>

@@ -5,6 +5,7 @@ import { findPlaceholders } from "@zeke/placeholders";
 import { updateBusinessProfile, type BusinessProfileInput } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 
 export function BusinessProfileForm({
   initial,
@@ -22,6 +23,7 @@ export function BusinessProfileForm({
     vatPercent: String(initial.vatPercent),
     maxChases: String(initial.maxChases),
   });
+  const [saved, setSaved] = useState(form);
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   const [pending, start] = useTransition();
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -44,6 +46,7 @@ export function BusinessProfileForm({
             vatPercent: Number(form.vatPercent),
             maxChases: Number(form.maxChases),
           });
+          if (res.ok) setSaved(form);
           setNotice(res.ok ? { ok: true, text: "Saved." } : { ok: false, text: res.error ?? "Couldn't save." });
         });
       }}
@@ -52,10 +55,12 @@ export function BusinessProfileForm({
       {/* First, what every PO needs: where to deliver and who it comes from. POs can't send without them. */}
       <Group id="company-address" title="Company address" description="Printed on every purchase order. POs can't be sent until it's filled in.">
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Business name" value={form.name} onChange={set("name")} isRequired />
+          <Input name="name" autoComplete="organization" label="Business name" value={form.name} onChange={set("name")} isRequired />
           <div className="md:col-span-2">
             <Input
               id="company-address-input"
+              name="deliveryAddress"
+              autoComplete="street-address"
               label="Delivery address"
               value={form.deliveryAddress}
               onChange={set("deliveryAddress")}
@@ -79,6 +84,9 @@ export function BusinessProfileForm({
           ) : (
             <Input
               id="sending-identity-input"
+              name="zekeEmail"
+              autoComplete="off"
+              spellCheck="false"
               label="Zeke's email (sender)"
               type="email"
               value={form.zekeEmail}
@@ -87,7 +95,7 @@ export function BusinessProfileForm({
               isRequired
             />
           )}
-          <Input label="Zeke's WhatsApp number" value={form.zekeWhatsapp} onChange={set("zekeWhatsapp")} hint={placeholderHint(form.zekeWhatsapp)} />
+          <Input name="zekeWhatsapp" type="tel" inputMode="tel" autoComplete="off" label="Zeke's WhatsApp number" value={form.zekeWhatsapp} onChange={set("zekeWhatsapp")} hint={placeholderHint(form.zekeWhatsapp)} />
         </div>
       </Group>
 
@@ -98,6 +106,7 @@ export function BusinessProfileForm({
           <Input label="Reminders per supplier" type="number" inputMode="numeric" value={form.maxChases} onChange={set("maxChases")} hint="How many times Zeke may chase one supplier for a quote." isRequired />
         </div>
       </Group>
+      <UnsavedChangesGuard dirty={JSON.stringify(form) !== JSON.stringify(saved)} />
       <div className="flex items-center gap-3 border-t border-separator-border pt-4">
         <Button type="submit" size="small" disabled={pending}>
           {pending ? "Saving…" : "Save profile"}
