@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { effectiveApprovalRules, effectiveNotificationPrefs } from "@zeke/policies";
 import { PoliciesManager } from "@/components/zeke/policies-manager";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "Approvals & alerts" };
 
 export const dynamic = "force-dynamic";
 

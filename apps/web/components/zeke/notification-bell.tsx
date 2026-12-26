@@ -146,7 +146,7 @@ export function NotificationBell() {
             </div>
 
             <div className="relative">
-              <div onScroll={fade.onScroll} className="max-h-80 overflow-y-auto">
+              <div onScroll={fade.onScroll} className="max-h-80 overflow-y-auto overscroll-contain">
                 {items.length === 0 ? (
                   <p className="px-4 py-8 text-center text-body-2-regular text-text-secondary">
                     All caught up. No pending alerts right now.

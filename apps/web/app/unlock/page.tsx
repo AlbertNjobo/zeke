@@ -4,7 +4,7 @@ import { Input } from "@/components/base/input/input";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { safeNext } from "@/lib/zeke/access";
 
-export const metadata: Metadata = { title: "Enter access code · Zeke" };
+export const metadata: Metadata = { title: "Enter access code" };
 
 /** The access-code screen. A plain form post, so it works before any client code loads. */
 export default async function UnlockPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {

@@ -9,6 +9,7 @@ import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import type { EmailThreadView } from "@/lib/zeke/email-views";
 import { shortTime, type Channel } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
+import { useUrlParam } from "@/utils/use-url-param";
 
 type StatusFilter = "all" | "unread" | "sent" | "resolved";
 type ChannelFilter = "all" | Channel;
@@ -19,6 +20,8 @@ const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
   { key: "sent", label: "Sent" },
   { key: "resolved", label: "Resolved" },
 ];
+
+const STATUS_KEYS = STATUS_FILTERS.map((f) => f.key);
 
 const CHANNEL_FILTERS: { key: ChannelFilter; label: string }[] = [
   { key: "all", label: "All channels" },
@@ -42,7 +45,7 @@ export function EmailList({
   channelFilter: ChannelFilter;
 }) {
   const router = useRouter();
-  const [filter, setFilter] = useState<StatusFilter>("all");
+  const [filter, setFilter] = useUrlParam<StatusFilter>("s", STATUS_KEYS, "all");
   const [searchValue, setSearchValue] = useState(query);
   const fade = useScrollFade();
 
@@ -62,10 +65,12 @@ export function EmailList({
   for (const t of shown) if (!order.includes(t.restockId)) order.push(t.restockId);
   const grouped = [...shown].sort((a, b) => order.indexOf(a.restockId) - order.indexOf(b.restockId));
 
-  function hrefWith(params: { t?: string; c?: ChannelFilter }) {
+  function hrefWith(params: { t?: string; c?: ChannelFilter; q?: string }) {
     const search = new URLSearchParams();
     if (params.t) search.set("t", params.t);
-    if (query) search.set("q", query);
+    const nextQuery = params.q ?? query;
+    if (nextQuery) search.set("q", nextQuery);
+    if (filter !== "all") search.set("s", filter);
     const nextChannel = params.c ?? channelFilter;
     if (nextChannel !== "all") search.set("c", nextChannel);
     const qs = search.toString();
@@ -81,12 +86,7 @@ export function EmailList({
             method="GET"
             onSubmit={(event) => {
               event.preventDefault();
-              const search = new URLSearchParams();
-              const trimmed = searchValue.trim();
-              if (trimmed) search.set("q", trimmed);
-              if (channelFilter !== "all") search.set("c", channelFilter);
-              const qs = search.toString();
-              router.push(qs ? `/inbox?${qs}` : "/inbox");
+              router.push(hrefWith({ q: searchValue.trim() }));
             }}
           >
             <SearchField
@@ -95,12 +95,7 @@ export function EmailList({
               shape="rounded"
               value={searchValue}
               onChange={setSearchValue}
-              onClear={() => {
-                const search = new URLSearchParams();
-                if (channelFilter !== "all") search.set("c", channelFilter);
-                const qs = search.toString();
-                router.push(qs ? `/inbox?${qs}` : "/inbox");
-              }}
+              onClear={() => router.push(hrefWith({ q: "" }))}
               placeholder="Supplier, item, message…"
             />
           </form>

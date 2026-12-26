@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { resolveDeadline } from "@zeke/timeline";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { NewRequestButton } from "@/components/zeke/orchestra";
 import { ProcurementCalendar, type CalendarEventItem } from "@/components/zeke/procurement-calendar";
 import { getState } from "@/lib/zeke/server";
 import { itemById, supplierById } from "@/lib/zeke/views";
+
+export const metadata: Metadata = { title: "Calendar" };
 
 export const dynamic = "force-dynamic";
 

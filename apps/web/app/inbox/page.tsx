@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { EmailList } from "@/components/zeke/email-list";
 import { EmailThreadView } from "@/components/zeke/email-thread-view";
@@ -8,6 +9,8 @@ import { InboxContext } from "@/components/zeke/inbox-context";
 import { getState } from "@/lib/zeke/server";
 import { pendingDecisions, purchaseProgress, type Channel } from "@/lib/zeke/views";
 import { windowOpen } from "@zeke/timeline";
+
+export const metadata: Metadata = { title: "Inbox" };
 
 export const dynamic = "force-dynamic";
 

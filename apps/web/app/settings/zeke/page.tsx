@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ownerEmails, zekeIdentity } from "@zeke/outbound";
 import { diagnoseWhatsapp, isRealNumber, whatsappHealthSummary, windowOpen } from "@zeke/whatsapp";
 import { EmailSettings } from "@/components/zeke/email-settings";
@@ -5,6 +6,8 @@ import { WhatsAppSettings } from "@/components/zeke/whatsapp-settings";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "Channels & test mode" };
 
 export const dynamic = "force-dynamic";
 

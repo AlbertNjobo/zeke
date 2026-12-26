@@ -9,6 +9,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { formatMoney, type ReorderInfo, type StockItem } from "@/lib/zeke/views";
 
@@ -99,6 +100,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
         </p>
       ) : null}
 
+      <UnsavedChangesGuard dirty={adding && Boolean(name.trim())} />
       {adding ? (
         <form
           onSubmit={handleAdd}
@@ -123,6 +125,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
             <Input
               label="On hand"
               type="number"
+              inputMode="numeric"
               value={onHand}
               onChange={setOnHand}
               isRequired
@@ -130,12 +133,13 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
             <Input
               label="Reorder level"
               type="number"
+              inputMode="numeric"
               value={reorderPoint}
               onChange={setReorderPoint}
               isRequired
             />
           </div>
-          {error ? <p className="text-body-2-regular text-text-error-primary">{error}</p> : null}
+          {error ? <p role="alert" className="text-body-2-regular text-text-error-primary">{error}</p> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="small" disabled={pending}>
               {pending ? "Saving…" : "Save item"}
@@ -169,6 +173,14 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
   const [usualQuantity, setUsualQuantity] = useState(String(item.usualQuantity));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const dirty =
+    editing &&
+    (name !== item.name ||
+      unit !== item.unit ||
+      onHand !== String(item.onHand) ||
+      reorderPoint !== String(item.reorderPoint) ||
+      usualQuantity !== String(item.usualQuantity));
 
   function resetFields() {
     setName(item.name);
@@ -248,6 +260,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
               <Input
                 label="Usual reorder"
                 type="number"
+                inputMode="numeric"
                 size="small"
                 value={usualQuantity}
                 onChange={setUsualQuantity}
@@ -258,6 +271,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
               <Input
                 label="On hand"
                 type="number"
+                inputMode="numeric"
                 size="small"
                 value={onHand}
                 onChange={setOnHand}
@@ -266,13 +280,14 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
               <Input
                 label="Reorder level"
                 type="number"
+                inputMode="numeric"
                 size="small"
                 value={reorderPoint}
                 onChange={setReorderPoint}
                 isRequired
               />
             </div>
-            {error ? <p className="text-caption-1-regular text-text-error-primary">{error}</p> : null}
+            {error ? <p role="alert" className="text-caption-1-regular text-text-error-primary">{error}</p> : null}
             <div className="flex items-center gap-2">
               <Button type="submit" size="small" leadingIcon={RiCheckLine} disabled={pending}>
                 {pending ? "Saving…" : "Save"}
@@ -332,6 +347,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
         </div>
       ) : null}
 
+      <UnsavedChangesGuard dirty={dirty} />
       <AlertDialog
         isOpen={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -371,6 +387,7 @@ function ReorderPanel({ item, info }: { item: StockItem; info: ReorderInfo }) {
         <Input
           label="Reorder"
           type="number"
+          inputMode="numeric"
           size="small"
           value={quantity}
           onChange={setQuantity}
@@ -384,7 +401,7 @@ function ReorderPanel({ item, info }: { item: StockItem; info: ReorderInfo }) {
       <p className="text-caption-1-regular text-text-secondary">
         Asks {info.suppliers.join(", ")} for quotes. Asking costs nothing; you approve the purchase order later.
       </p>
-      {error ? <p className="text-caption-1-regular text-text-error-primary">{error}</p> : null}
+      {error ? <p role="alert" className="text-caption-1-regular text-text-error-primary">{error}</p> : null}
       <Button
         size="small"
         leadingIcon={RiRepeatLine}

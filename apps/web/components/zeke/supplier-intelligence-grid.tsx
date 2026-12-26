@@ -6,9 +6,11 @@ import { useState, useTransition } from "react";
 import { updateSupplierMetadata } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Switch } from "@/components/base/switch/switch";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import type { Supplier } from "@zeke/types";
 
 /**
@@ -29,6 +31,16 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
   const [customFields, setCustomFields] = useState<{ key: string; value: string }[]>(supplier.customFields ?? []);
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
+  const [removing, setRemoving] = useState<{ index: number; key: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const dirty =
+    editing &&
+    (riskTier !== (supplier.riskTier ?? "unset") ||
+      paymentTerms !== (supplier.paymentTerms ?? "") ||
+      leadTimeSla !== (supplier.leadTimeSla ?? "") ||
+      tagsText !== (supplier.tags ?? []).join(", ") ||
+      (addingField && Boolean(newKey.trim() || newValue.trim())));
 
   function togglePreferred(next: boolean) {
     setPreferred(next);
@@ -68,13 +80,16 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
     });
   }
 
-  function handleRemoveField(index: number) {
+  async function handleRemoveField(index: number) {
     const next = customFields.filter((_, i) => i !== index);
+    setError(null);
+    const res = await updateSupplierMetadata(supplier.id, { customFields: next }).catch(() => ({ ok: false }));
+    if (!res.ok) {
+      setError("Couldn't remove the field. Try again.");
+      return;
+    }
     setCustomFields(next);
-    startTransition(async () => {
-      await updateSupplierMetadata(supplier.id, { customFields: next });
-      router.refresh();
-    });
+    router.refresh();
   }
 
   return (
@@ -195,14 +210,14 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
           ) : null}
 
           {customFields.map((field, idx) => (
-            <div key={`${field.key}-${idx}`} className="group flex flex-col gap-1">
+            <div key={`${field.key}-${idx}`} className="flex flex-col gap-1">
               <dt className="flex items-center justify-between gap-1 text-caption-1-regular text-text-tertiary">
                 <span className="truncate">{field.key}</span>
                 <button
                   type="button"
                   aria-label={`Remove ${field.key}`}
-                  onClick={() => handleRemoveField(idx)}
-                  className="opacity-0 transition-opacity group-hover:opacity-100 text-foreground-icon-tertiary hover:text-text-error-primary"
+                  onClick={() => setRemoving({ index: idx, key: field.key })}
+                  className="flex size-6 shrink-0 items-center justify-center rounded-md text-foreground-icon-tertiary outline-none transition-colors hover:bg-background-secondary-hover hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                 >
                   <RiCloseLine className="size-3.5" aria-hidden />
                 </button>
@@ -244,6 +259,25 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
           </Button>
         </form>
       ) : null}
+
+      {error ? (
+        <p role="alert" className="text-body-2-regular text-text-error-primary">
+          {error}
+        </p>
+      ) : null}
+
+      <UnsavedChangesGuard dirty={dirty} />
+      <AlertDialog
+        isOpen={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+        title="Remove field?"
+        description={removing ? `Remove "${removing.key}" and its value from ${supplier.name}? This cannot be undone.` : undefined}
+        confirmLabel="Remove field"
+        pendingLabel="Removing…"
+        onConfirm={() => (removing ? handleRemoveField(removing.index) : undefined)}
+      />
     </section>
   );
 }

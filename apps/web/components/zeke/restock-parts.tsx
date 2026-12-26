@@ -90,7 +90,7 @@ export function QuoteTable({
                     ) : null}
                   </span>
                 </td>
-                <td className="px-3.5 py-2 tabular-nums">{q.perUnit.toFixed(2)}</td>
+                <td className="px-3.5 py-2 tabular-nums">{formatMoney(q.perUnit, 2)}</td>
                 <td className={cx("px-3.5 py-2 tabular-nums", isBest && "text-body-semibold")}>{formatMoney(total, 2)}</td>
                 <td className={cx("px-3.5 py-2", q.meetsDeadline === true && "text-state-success-text", q.meetsDeadline === null && "text-accent-700")}>
                   {q.deliveryLabel}
@@ -159,8 +159,8 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
                 <tr key={i} className="border-t border-separator-border">
                   <td className="py-1.5 pe-3"><bdi dir="auto">{line.description}</bdi></td>
                   <td className="py-1.5 pe-3 text-end tabular-nums">{line.quantity}</td>
-                  <td className="py-1.5 pe-3 text-end tabular-nums">{line.unitPrice.toFixed(2)}</td>
-                  <td className="py-1.5 text-end tabular-nums">{line.lineTotal.toFixed(2)}</td>
+                  <td className="py-1.5 pe-3 text-end tabular-nums">{formatMoney(line.unitPrice, 2)}</td>
+                  <td className="py-1.5 text-end tabular-nums">{formatMoney(line.lineTotal, 2)}</td>
                 </tr>
               ))}
             </tbody>
@@ -168,7 +168,7 @@ export function ParsedQuoteView({ quote, onConfirm }: { quote: Quote; onConfirm?
               <tfoot>
                 <tr className="border-t border-separator-border text-text-secondary">
                   <td colSpan={3} className="py-1.5 pe-3">Total the document states, before VAT{quote.currency ? ` (${quote.currency})` : ""}</td>
-                  <td className="py-1.5 text-end tabular-nums">{quote.statedTotal.toFixed(2)}</td>
+                  <td className="py-1.5 text-end tabular-nums">{formatMoney(quote.statedTotal, 2)}</td>
                 </tr>
               </tfoot>
             ) : null}
@@ -251,7 +251,7 @@ export function PurchaseOrderView({ po, supplier, company, blockers }: { po: Pur
             <tr className="align-baseline">
               <td className="py-2 pe-2">{po.description}</td>
               <td className="py-2 pe-2 tabular-nums">{po.quantity}</td>
-              <td className="py-2 pe-2 tabular-nums">{po.unitPrice.toFixed(2)}</td>
+              <td className="py-2 pe-2 tabular-nums">{formatMoney(po.unitPrice, 2)}</td>
               <td className="py-2 text-end tabular-nums">{formatMoney(totals.subtotal, 2)}</td>
             </tr>
           </tbody>

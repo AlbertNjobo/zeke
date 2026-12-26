@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { PurchasesWorkspace, type PurchaseRowItem } from "@/components/zeke/purchases-workspace";
 import { getState } from "@/lib/zeke/server";
 import { formatDeadline, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, purchaseCounts, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
+
+export const metadata: Metadata = { title: "Purchases" };
 
 export const dynamic = "force-dynamic";
 

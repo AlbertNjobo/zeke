@@ -32,13 +32,13 @@ function buildDraftMessage({
   usualPrice?: number;
 }) {
   const parsed = Number(targetPerUnit);
-  const targetStr = Number.isFinite(parsed) && parsed > 0 ? `${currency} ${parsed.toFixed(2)}` : `${currency} ${(quotedPerUnit * 0.92).toFixed(2)}`;
+  const targetStr = Number.isFinite(parsed) && parsed > 0 ? `${currency} ${formatMoney(parsed, 2)}` : `${currency} ${formatMoney(quotedPerUnit * 0.92, 2)}`;
   const benchmarkNote =
     usualPrice !== undefined && usualPrice < quotedPerUnit
-      ? `Based on our recent orders around ${currency} ${usualPrice.toFixed(2)} per unit`
+      ? `Based on our recent orders around ${currency} ${formatMoney(usualPrice, 2)} per unit`
       : `Comparing options for ${quantity} ${unit}`;
 
-  return `Hi ${supplierName}, thanks for sending over the quote at ${currency} ${quotedPerUnit.toFixed(2)} per unit.\n\n${benchmarkNote}, we'd love to award this order for ${quantity} ${unit} if you can match ${targetStr} per unit on the same delivery schedule.\n\nLet us know if that works so we can issue the PO right away.\n\nThanks,\nZeke for ${companyName}`;
+  return `Hi ${supplierName}, thanks for sending over the quote at ${currency} ${formatMoney(quotedPerUnit, 2)} per unit.\n\n${benchmarkNote}, we'd love to award this order for ${quantity} ${unit} if you can match ${targetStr} per unit on the same delivery schedule.\n\nLet us know if that works so we can issue the PO right away.\n\nThanks,\nZeke for ${companyName}`;
 }
 
 export function QuoteNegotiateModal({
@@ -170,7 +170,7 @@ export function QuoteNegotiateModal({
                     inputMode="decimal"
                     value={targetPrice}
                     onChange={handleTargetPriceChange}
-                    hint={`Current quote: ${company.currency} ${quote.perUnit.toFixed(2)} / unit`}
+                    hint={`Current quote: ${company.currency} ${formatMoney(quote.perUnit, 2)} / unit`}
                   />
                   <div className="flex flex-col justify-center rounded-xl border border-separator-border bg-background-secondary-default/50 px-3.5 py-2.5">
                     <span className="flex items-center gap-1 text-caption-1-medium text-accent-700">

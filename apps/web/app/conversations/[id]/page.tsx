@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/zeke/app-shell";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
@@ -9,6 +10,13 @@ import { poEmail } from "@zeke/po";
 import { renderEmail, type EmailContent } from "@zeke/emails/render";
 import { discoveryIsSlow, itemById, purchaseProgress, purchaseRisk, purchaseTimeline, threadView, type DeliveryPlan } from "@/lib/zeke/views";
 import { createHash } from "node:crypto";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const state = await getState();
+  const restock = state.restocks.find((r) => r.id === id);
+  return { title: restock?.request?.need ?? (restock && itemById(state, restock.itemId)?.name) ?? "Purchase" };
+}
 
 export const dynamic = "force-dynamic";
 

@@ -10,6 +10,7 @@ import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Textarea } from "@/components/base/textarea/textarea";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import type { Channel, Supplier } from "@/lib/zeke/views";
 
 export function SupplierEditor({ supplier }: { supplier: Supplier }) {
@@ -24,6 +25,18 @@ export function SupplierEditor({ supplier }: { supplier: Supplier }) {
   const [categories, setCategories] = useState(supplier.categories);
   const [notes, setNotes] = useState(supplier.notes.join("\n"));
   const [error, setError] = useState<string>();
+
+  const [askDiscard, setAskDiscard] = useState(false);
+
+  const dirty =
+    open &&
+    (name !== supplier.name ||
+      contact !== supplier.contact ||
+      email !== supplier.email ||
+      phone !== supplier.phone ||
+      preferredChannel !== supplier.preferredChannel ||
+      categories !== supplier.categories ||
+      notes !== supplier.notes.join("\n"));
 
   function resetToProps() {
     setName(supplier.name);
@@ -59,10 +72,18 @@ export function SupplierEditor({ supplier }: { supplier: Supplier }) {
   }
 
   return (
+    <>
+      <UnsavedChangesGuard
+        dirty={dirty}
+        closing={askDiscard}
+        onStay={() => setAskDiscard(false)}
+        onDiscard={() => setOpen(false)}
+      />
     <DrawerTrigger
       isOpen={open}
       onOpenChange={(next) => {
         if (next) resetToProps();
+        else if (dirty && !pending) return setAskDiscard(true);
         setOpen(next);
       }}
     >
@@ -155,6 +176,7 @@ export function SupplierEditor({ supplier }: { supplier: Supplier }) {
         </form>
       </Drawer>
     </DrawerTrigger>
+    </>
   );
 }
 
@@ -170,6 +192,10 @@ export function AddSupplierButton() {
   const [categories, setCategories] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string>();
+
+  const [askDiscard, setAskDiscard] = useState(false);
+
+  const dirty = open && [name, contact, email, phone, categories, notes].some((value) => value.trim());
 
   function reset() {
     setName("");
@@ -206,10 +232,18 @@ export function AddSupplierButton() {
   }
 
   return (
+    <>
+      <UnsavedChangesGuard
+        dirty={dirty}
+        closing={askDiscard}
+        onStay={() => setAskDiscard(false)}
+        onDiscard={() => setOpen(false)}
+      />
     <DrawerTrigger
       isOpen={open}
       onOpenChange={(next) => {
         if (next) reset();
+        else if (dirty && !pending) return setAskDiscard(true);
         setOpen(next);
       }}
     >
@@ -305,6 +339,7 @@ export function AddSupplierButton() {
         </form>
       </Drawer>
     </DrawerTrigger>
+    </>
   );
 }
 

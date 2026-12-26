@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { BusinessProfileForm } from "@/components/zeke/business-profile-form";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "Company & sending" };
 
 export default async function BusinessProfilePage() {
   const { company } = await getState();

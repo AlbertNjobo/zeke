@@ -31,6 +31,7 @@ import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "
 import { ActionNotice, useActionRunner } from "@/components/zeke/action-runner";
 import { PoSentCard } from "@/components/zeke/po-sent-card";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
   formatDeadline,
@@ -79,6 +80,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   // What was already here when the page opened: only what changes after that gets an entrance.
   const [openedSent] = useState(r.status === "sent");
   const [openedQuotes] = useState(() => new Set(r.quotes.map((q) => q.supplierId)));
+  const [specOpen, setSpecOpen] = useState(false);
+  const [specDirty, setSpecDirty] = useState(false);
+  const [askDiscardSpec, setAskDiscardSpec] = useState(false);
   const [confirmWaveOpen, setConfirmWaveOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"all" | "timeline" | "replies" | "history">("all");
@@ -333,19 +337,33 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 >
                   {confirmWaveOpen ? "Confirming…" : "Confirm request"}
                 </Button>
-                <DrawerTrigger>
+                <DrawerTrigger
+                  isOpen={specOpen}
+                  onOpenChange={(open) => {
+                    if (!open && specDirty) return setAskDiscardSpec(true);
+                    setSpecOpen(open);
+                  }}
+                >
                   <Button variant="secondary" disabled={pending || confirmWaveOpen}>Edit spec</Button>
                   <Drawer size="lg" aria-label="Edit the request">
-                    {({ close }) => (
-                      <>
-                        <DrawerHeader title="Edit the request" description="Zeke works from this spec once you confirm it." />
-                        <DrawerBody>
-                          <RequestForm restockId={r.id} initial={r.request} currency={company.currency} onSaved={close} />
-                        </DrawerBody>
-                      </>
-                    )}
+                    <DrawerHeader title="Edit the request" description="Zeke works from this spec once you confirm it." />
+                    <DrawerBody>
+                      <RequestForm
+                        restockId={r.id}
+                        initial={r.request}
+                        currency={company.currency}
+                        onDirtyChange={setSpecDirty}
+                        onSaved={() => setSpecOpen(false)}
+                      />
+                    </DrawerBody>
                   </Drawer>
                 </DrawerTrigger>
+                <UnsavedChangesGuard
+                  dirty={specOpen && specDirty}
+                  closing={askDiscardSpec}
+                  onStay={() => setAskDiscardSpec(false)}
+                  onDiscard={() => setSpecOpen(false)}
+                />
                 <Button variant="secondary" disabled={pending || confirmWaveOpen} isLoading={running === "skip"} onClick={() => run("skip", () => skipRestock(r.id), "Dropped. Nothing was sent.")}>
                   {running === "skip" ? "Dropping…" : "Drop it"}
                 </Button>
@@ -941,7 +959,7 @@ function Blocked({
             </span>
           </div>
           <span className="text-body-2-regular text-text-secondary">
-            {supplierName(block.supplierId)} · AED {block.perUnitInclVat.toFixed(2)} each incl. VAT ·{" "}
+            {supplierName(block.supplierId)} · AED {formatMoney(block.perUnitInclVat, 2)} each incl. VAT ·{" "}
             <Link href={`/suppliers/${block.supplierId}`} className="text-accent-700 underline">
               see the supplier
             </Link>
@@ -993,6 +1011,10 @@ function PurchaseCrudActions({
   const [nextSpec, setNextSpec] = useState(spec ?? "");
   const [error, setError] = useState<string | null>(null);
 
+  const [askDiscard, setAskDiscard] = useState(false);
+  const dirty =
+    editOpen && (nextTitle !== title || nextQty !== String(quantity) || nextDeadline !== deadline || nextSpec !== (spec ?? ""));
+
   function resetForm() {
     setNextTitle(title);
     setNextQty(String(quantity));
@@ -1037,6 +1059,7 @@ function PurchaseCrudActions({
           isOpen={editOpen}
           onOpenChange={(open) => {
             if (open) resetForm();
+            else if (dirty && !saving) return setAskDiscard(true);
             setEditOpen(open);
           }}
         >
@@ -1108,6 +1131,12 @@ function PurchaseCrudActions({
         onClick={() => setDeleteOpen(true)}
       />
 
+      <UnsavedChangesGuard
+        dirty={dirty}
+        closing={askDiscard}
+        onStay={() => setAskDiscard(false)}
+        onDiscard={() => setEditOpen(false)}
+      />
       <AlertDialog
         isOpen={deleteOpen}
         onOpenChange={setDeleteOpen}

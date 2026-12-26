@@ -6,8 +6,10 @@ import { useState, useTransition } from "react";
 import { addPlaybookLesson, deletePlaybookLesson } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { ReviewBadge } from "@/components/zeke/orchestra";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { longTime } from "@/lib/zeke/views";
 import type { PlaybookLesson, Supplier } from "@zeke/types";
 
@@ -31,7 +33,7 @@ export function PlaybookManager({
   const [rule, setRule] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PlaybookLesson | null>(null);
 
   const supplierName = (id?: string) => (id ? suppliers.find((s) => s.id === id)?.name : undefined);
 
@@ -55,14 +57,10 @@ export function PlaybookManager({
   }
 
   async function handleDelete(id: string) {
-    setDeletingId(id);
-    try {
-      const res = await deletePlaybookLesson(id);
-      if (!res.ok) setError(res.error ?? "Could not delete rule.");
-      else router.refresh();
-    } finally {
-      setDeletingId(null);
-    }
+    setError(null);
+    const res = await deletePlaybookLesson(id).catch(() => ({ ok: false, error: undefined }));
+    if (!res.ok) setError(res.error ?? "Couldn't delete the rule. Try again.");
+    else router.refresh();
   }
 
   return (
@@ -163,10 +161,9 @@ export function PlaybookManager({
                     variant="ghost"
                     iconOnly
                     leadingIcon={RiDeleteBinLine}
-                    aria-label="Delete rule"
-                    disabled={deletingId === lesson.id}
+                    aria-label={`Delete rule: ${lesson.rule}`}
                     className="shrink-0 text-foreground-icon-tertiary hover:text-text-error-primary"
-                    onClick={() => void handleDelete(lesson.id)}
+                    onClick={() => setDeleteTarget(lesson)}
                   />
                 </li>
               );
@@ -174,6 +171,19 @@ export function PlaybookManager({
           </ul>
         )}
       </div>
+
+      <UnsavedChangesGuard dirty={Boolean(rule.trim())} />
+      <AlertDialog
+        isOpen={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete rule?"
+        description={deleteTarget ? `Zeke will stop using "${deleteTarget.rule.replace(/\.$/, "")}". This cannot be undone.` : undefined}
+        confirmLabel="Delete rule"
+        pendingLabel="Deleting…"
+        onConfirm={() => (deleteTarget ? handleDelete(deleteTarget.id) : undefined)}
+      />
     </div>
   );
 }

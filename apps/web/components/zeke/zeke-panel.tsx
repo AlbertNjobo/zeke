@@ -587,7 +587,7 @@ function PanelHistory({
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <div onScroll={fade.onScroll} className="h-full overflow-y-auto p-2">
+        <div onScroll={fade.onScroll} className="h-full overflow-y-auto overscroll-contain p-2">
           {chats === null ? (
             <p className="px-2 py-6 text-center text-caption-1-regular text-text-tertiary">Loading chats…</p>
           ) : filtered.length === 0 ? (

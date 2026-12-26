@@ -13,6 +13,7 @@ import type { SortDescriptor } from "react-aria-components";
 import { deleteSavedView, saveView } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { SearchField } from "@/components/base/search-field/search-field";
 import { Table, TableBody, TableCell as Cell, TableColumn as Column, TableHeader, TableRow as Row } from "@/components/base/table/table";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
@@ -60,6 +61,7 @@ export function SupplierTable({
   const [sort, setSort] = useState<SortDescriptor>({ column: "onTimeRate", direction: "descending" });
   const [savingView, setSavingView] = useState(false);
   const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
+  const [viewToDelete, setViewToDelete] = useState<SavedView | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [preferredOnly, setPreferredOnly] = useState(false);
@@ -259,7 +261,7 @@ export function SupplierTable({
                 aria-label={`Delete view ${v.name}`}
                 disabled={deletingViewId !== null}
                 aria-busy={deletingViewId === v.id || undefined}
-                onClick={() => void handleDeleteView(v.id)}
+                onClick={() => setViewToDelete(v)}
                 className="flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
               >
                 <RiCloseLine className="size-3" aria-hidden />
@@ -377,6 +379,18 @@ export function SupplierTable({
           }}
         </TableBody>
       </Table>
+
+      <AlertDialog
+        isOpen={viewToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewToDelete(null);
+        }}
+        title="Delete saved view?"
+        description={viewToDelete ? `Delete "${viewToDelete.name}"? Only the view goes; the suppliers stay.` : undefined}
+        confirmLabel="Delete view"
+        pendingLabel="Deleting…"
+        onConfirm={() => (viewToDelete ? handleDeleteView(viewToDelete.id) : undefined)}
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx"
 import { AnimatedCollapse, BarFill, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING, SOFT_SPRING, SpendCapBar, ValueSwap } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
+import { formatMoney } from "@/lib/zeke/views";
 import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
 import type { Company, Quote } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -189,9 +190,9 @@ function StepDot({ state }: { state: PurchaseView["steps"][number]["state"] }) {
 export function priceVerdictText(row: QuoteRow, currency: string): { label: string; tone: "good" | "normal" | "high" | "unknown"; detail?: string } {
   const p = row.price;
   if (!p || p.verdict === "unknown" || p.usual === undefined) return { label: "No past price", tone: "unknown", detail: "Zeke hasn't bought this before, so it compares against the other quotes only." };
-  const diff = Math.abs(p.diff ?? 0).toFixed(2);
+  const diff = formatMoney(Math.abs(p.diff ?? 0), 2);
   const pct = Math.round(Math.abs(p.pct ?? 0) * 100);
-  const ref = `${currency} ${p.usual.toFixed(2)} (${p.usualFrom})`;
+  const ref = `${currency} ${formatMoney(p.usual, 2)} (${p.usualFrom})`;
   if (p.verdict === "high") return { label: `High · ${pct}% over usual`, tone: "high", detail: `${currency} ${diff} a unit more than ${ref}.` };
   if (p.verdict === "good") return { label: `Good price · ${pct}% under`, tone: "good", detail: `${currency} ${diff} a unit less than ${ref}.` };
   return { label: "Normal price", tone: "normal", detail: `Within ${pct}% of ${ref}.` };
@@ -209,14 +210,14 @@ export function PriceBar({ row, currency }: { row: QuoteRow; currency: string })
       <div
         className="relative h-1.5 rounded-full bg-chart-track"
         role="img"
-        aria-label={`This quote ${currency} ${p.perUnit.toFixed(2)} a unit${p.usual !== undefined ? `, usual ${currency} ${p.usual.toFixed(2)}` : ""}. ${v.label}.`}
+        aria-label={`This quote ${currency} ${formatMoney(p.perUnit, 2)} a unit${p.usual !== undefined ? `, usual ${currency} ${formatMoney(p.usual, 2)}` : ""}. ${v.label}.`}
       >
         <BarFill
           pct={pos(p.perUnit)}
           className={v.tone === "high" ? "bg-text-error-primary/70" : v.tone === "good" ? "bg-state-success-mark/70" : "bg-foreground-icon-quaternary"}
         />
         {p.usual !== undefined ? (
-          <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-text-primary" style={{ insetInlineStart: `${pos(p.usual)}%` }} title={`Usual ${currency} ${p.usual.toFixed(2)}`} />
+          <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-text-primary" style={{ insetInlineStart: `${pos(p.usual)}%` }} title={`Usual ${currency} ${formatMoney(p.usual, 2)}`} />
         ) : null}
         <motion.span
           initial={reduced ? false : { opacity: 0, scale: 0.7 }}
@@ -228,7 +229,7 @@ export function PriceBar({ row, currency }: { row: QuoteRow; currency: string })
       </div>
       <div className="flex items-center justify-between gap-2 text-caption-1-regular">
         <span className={cx("text-caption-1-medium", v.tone === "high" ? "text-text-error-primary" : v.tone === "good" ? "text-state-success-text" : "text-text-secondary")}>{v.label}</span>
-        {p.usual !== undefined ? <span className="text-text-tertiary">Usual {currency} {p.usual.toFixed(2)}</span> : null}
+        {p.usual !== undefined ? <span className="text-text-tertiary">Usual {currency} {formatMoney(p.usual, 2)}</span> : null}
       </div>
     </div>
   );

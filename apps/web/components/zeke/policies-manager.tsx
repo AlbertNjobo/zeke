@@ -8,6 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { Switch } from "@/components/base/switch/switch";
+import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import type { ApprovalRule, DigestCadence, NotificationPrefs } from "@zeke/types";
 
 const TOPICS: { key: keyof NotificationPrefs; label: string; description: string }[] = [
@@ -28,6 +29,7 @@ export function PoliciesManager({
 }) {
   const router = useRouter();
   const [rules, setRules] = useState<ApprovalRule[]>(initialRules);
+  const [savedRules, setSavedRules] = useState(() => JSON.stringify(initialRules));
   const [prefs, setPrefs] = useState<NotificationPrefs>(initialPrefs);
   const [savingRules, startSavingRules] = useTransition();
   const [savingPrefs, startSavingPrefs] = useTransition();
@@ -70,6 +72,7 @@ export function PoliciesManager({
         setError(res.error ?? "Could not save approval rules.");
         return;
       }
+      setSavedRules(JSON.stringify(rules));
       setRulesNotice("Approval rules saved.");
       router.refresh();
     });
@@ -88,6 +91,7 @@ export function PoliciesManager({
 
   return (
     <div className="flex flex-col gap-6">
+      <UnsavedChangesGuard dirty={JSON.stringify(rules) !== savedRules} />
       {/* 1. Approval rules */}
       <form
         onSubmit={handleSaveRules}
@@ -147,6 +151,7 @@ export function PoliciesManager({
                 <Input
                   label={`Min (${currency})`}
                   type="number"
+                  inputMode="decimal"
                   size="small"
                   value={String(rule.minAmount)}
                   onChange={(v) => updateRule(idx, { minAmount: Number(v) || 0 })}
@@ -154,6 +159,7 @@ export function PoliciesManager({
                 <Input
                   label={`Max (${currency}, blank = no cap)`}
                   type="number"
+                  inputMode="decimal"
                   size="small"
                   placeholder="No upper limit"
                   value={rule.maxAmount !== undefined ? String(rule.maxAmount) : ""}

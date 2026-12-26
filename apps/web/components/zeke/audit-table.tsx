@@ -9,6 +9,7 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmen
 import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from "@/components/base/table/table";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { longTime } from "@/lib/zeke/views";
+import { useUrlParam } from "@/utils/use-url-param";
 
 export interface AuditRow {
   id: string;
@@ -19,11 +20,12 @@ export interface AuditRow {
   restockId?: string;
 }
 
-type ActorFilter = "all" | "buyer" | "zeke" | "system";
+const ACTORS = ["all", "buyer", "zeke", "system"] as const;
+type ActorFilter = (typeof ACTORS)[number];
 
 export function AuditTable({ events }: { events: AuditRow[] }) {
   const [query, setQuery] = useState("");
-  const [actor, setActor] = useState<ActorFilter>("all");
+  const [actor, setActor] = useUrlParam<ActorFilter>("actor", ACTORS, "all");
   const [sort, setSort] = useState<SortDescriptor>({ column: "at", direction: "descending" });
 
   const filtered = useMemo(() => {

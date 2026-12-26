@@ -107,7 +107,7 @@ export function EmailSettings({
           }}
         >
           <div className="flex-1">
-            <Input label="Add an address" type="email" placeholder="you@yourcompany.com" value={draft} onChange={setDraft} />
+            <Input name="email" autoComplete="email" spellCheck="false" label="Add an address" type="email" placeholder="you@yourcompany.com…" value={draft} onChange={setDraft} />
           </div>
           <Button type="submit" size="small" variant="secondary" leadingIcon={RiAddLine} disabled={pending || !draft.trim()}>
             Add

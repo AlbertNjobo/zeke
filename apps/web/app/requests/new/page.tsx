@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { RiArrowLeftLine } from "@remixicon/react";
 import Link from "next/link";
 import { AppShell, PAGE_TITLE_CLASS, PageHeader } from "@/components/zeke/app-shell";
 import { agentSettings } from "@zeke/agents";
 import { RequestForm } from "@/components/zeke/request-form";
 import { getState } from "@/lib/zeke/server";
+
+export const metadata: Metadata = { title: "New request" };
 
 export const dynamic = "force-dynamic";
 
