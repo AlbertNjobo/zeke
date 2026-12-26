@@ -37,8 +37,13 @@ function cloudflareChat(): EveLanguageModel | undefined {
   }).chat(process.env.ZEKE_CLOUDFLARE_MODEL ?? "@cf/zai-org/glm-4.7-flash") as unknown as EveLanguageModel;
 }
 
+const CLOUDFLARE_CHAT = cloudflareChat();
+
+/** Google's models read about a million tokens; GLM-4.7-Flash on Cloudflare reads 131,072. */
+export const ZEKE_CHAT_CONTEXT = CLOUDFLARE_CHAT ? 131_072 : 1_000_000;
+
 export const ZEKE_CHAT_MODEL: string | EveLanguageModel =
-  cloudflareChat() ??
+  CLOUDFLARE_CHAT ??
   (process.env.GOOGLE_GENERATIVE_AI_API_KEY
     ? GEMINI
     : process.env.THESYS_API_KEY

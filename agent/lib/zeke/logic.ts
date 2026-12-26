@@ -50,6 +50,20 @@ export function restockById(state: ZekeState, id: string) {
   return state.restocks.find((r) => r.id === id);
 }
 
+/** The purchase a supplier's message is about: its id, or the PO number the supplier quoted. */
+export function restockByReference(state: ZekeState, reference: string) {
+  const po = reference.trim().toUpperCase();
+  return restockById(state, reference) ?? state.restocks.find((r) => r.po?.number.toUpperCase() === po);
+}
+
+/** Tells the model which ids are real, so it can correct a guess instead of making another. */
+export function unknownRestock(state: ZekeState, reference: string) {
+  const known = state.restocks
+    .slice(-12)
+    .map((r) => `"${r.id}" (${[itemById(state, r.itemId)?.name ?? r.request?.need, r.po?.number].filter(Boolean).join(", ")})`);
+  return `No purchase "${reference}". ${known.length ? `Use one of these ids: ${known.join("; ")}.` : "There are no purchases yet."}`;
+}
+
 /** Restocks that still need something from the buyer or from Zeke. */
 /** Quote requests that really went out (or were simulated). A failed send is not "asked". */
 export function askedRfqs(r: Restock): RfqRecord[] {
