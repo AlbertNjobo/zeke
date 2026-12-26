@@ -1,8 +1,8 @@
 import { defineAgent } from "eve";
-import { ZEKE_CHAT_MODEL } from "./lib/zeke/models";
+import { ZEKE_CHAT_CONTEXT, ZEKE_CHAT_MODEL } from "./lib/zeke/models";
 
 export default defineAgent({
   model: ZEKE_CHAT_MODEL,
-  modelContextWindowTokens: 1_000_000,
+  modelContextWindowTokens: ZEKE_CHAT_CONTEXT,
   reasoning: "low",
 });
