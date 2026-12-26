@@ -37,6 +37,8 @@ export interface PurchaseRowItem {
   quotesTone: "attention" | "success" | "neutral";
   amountText: string;
   dueText: string;
+  /** "13 days late", when the date has passed. */
+  lateText?: string;
   channels: Channel[];
   actionLabel: string;
 }
@@ -410,7 +412,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                   <Link
                     href={row.href}
                     onClick={recordTitleHandoff}
-                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @3xl:grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_7rem_6rem_auto]"
+                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @3xl:grid-cols-[8.5rem_minmax(0,1.8fr)_minmax(0,0.9fr)_6.5rem_6rem_4.5rem]"
                   >
                     <ReviewBadge tone={row.statusTone} className="hidden justify-self-start @3xl:inline-flex">
                       {row.statusLabel}
@@ -424,8 +426,11 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                         <ReviewBadge tone={row.statusTone} className="@3xl:hidden">
                           {row.statusLabel}
                         </ReviewBadge>
+                        {row.lateText ? (
+                          <span className="text-body-2-medium text-text-error-primary @3xl:hidden">{row.lateText}</span>
+                        ) : null}
                       </div>
-                      <span className="truncate text-caption-1-regular text-text-secondary">
+                      <span className="truncate text-body-2-regular text-text-secondary">
                         {row.subtitle} · {row.stepText}
                       </span>
                     </div>
@@ -440,7 +445,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                         )}
                         aria-hidden
                       />
-                      <span className="truncate text-caption-1-regular tabular-nums text-text-secondary">
+                      <span className="truncate text-body-2-regular tabular-nums text-text-secondary">
                         {row.quotesText}
                       </span>
                       {uniqueChannels.length > 0 ? (
@@ -461,8 +466,9 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                       {row.amountText}
                     </span>
 
-                    <span className="hidden text-end text-caption-1-regular text-text-secondary @3xl:block">
+                    <span className="hidden flex-col whitespace-nowrap text-end text-body-2-regular tabular-nums text-text-secondary @3xl:flex">
                       {row.dueText}
+                      {row.lateText ? <span className="text-body-2-medium text-text-error-primary">{row.lateText}</span> : null}
                     </span>
 
                     <span className="inline-flex items-center gap-1 justify-self-end text-body-2-medium text-accent-700">

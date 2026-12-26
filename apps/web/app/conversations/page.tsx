@@ -3,7 +3,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { PurchasesWorkspace, type PurchaseRowItem } from "@/components/zeke/purchases-workspace";
 import { getState } from "@/lib/zeke/server";
-import { formatDeadline, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, purchaseCounts, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
+import { daysLate, formatDeadlineShort, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, purchaseCounts, lateLabel, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
 
 export const metadata: Metadata = { title: "Purchases" };
 
@@ -38,6 +38,7 @@ export default async function ConversationsPage() {
         : (STATUS_LABEL[r.status] ?? { label: r.status, tone: "neutral" as const });
     const needsAction = needsBuyer(r);
     const failedSend = decisions.some((d) => d.kind === "retry");
+    const late = daysLate(r);
     const quotes = quoteCounts(r);
     const steps = purchaseProgress(state, r);
     const activeIdx = steps.findIndex((s) => s.state !== "done");
@@ -70,7 +71,7 @@ export default async function ConversationsPage() {
         : quotes.failed
           ? `${quotes.failed} failed`
           : r.status === "sent"
-            ? "No quotes on record"
+            ? "No quotes"
             : r.status === "skipped"
               ? "Not asked"
               : "Not asked yet",
@@ -84,7 +85,13 @@ export default async function ConversationsPage() {
             : r.estimate > 0
               ? `~AED ${formatMoney(r.estimate)}`
               : "After quotes",
-      dueText: r.status === "sent" || r.status === "skipped" ? "—" : formatDeadline(r.deadline, r.createdAt),
+      dueText:
+        r.status === "sent" && r.po && !r.delivery
+          ? formatDeadlineShort(r.po.deliverBy, r.po.draftedAt)
+          : r.status === "sent" || r.status === "skipped"
+            ? "—"
+            : formatDeadlineShort(r.deadline, r.createdAt),
+      lateText: late ? lateLabel(late) : undefined,
       channels,
       actionLabel: needsAction ? "Review" : "Open",
     };
@@ -98,7 +105,7 @@ export default async function ConversationsPage() {
             {counts.needsYou} need{counts.needsYou === 1 ? "s" : ""} you
           </ReviewBadge>
         ) : null}
-        <span className="text-body-2-regular text-text-secondary">
+        <span className="text-body-2-regular text-text-secondary max-md:hidden">
           Track every purchase step-by-step across email, WhatsApp, and phone
         </span>
       </PageHeader>

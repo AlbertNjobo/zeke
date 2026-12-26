@@ -412,7 +412,7 @@ export function AppRail(props: AppRailProps) {
             {!collapsed ? (
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-body-2-medium text-text-primary">{companyName}</span>
-                <span className="truncate text-caption-2-regular tabular-nums text-text-tertiary">
+                <span className="truncate text-caption-1-regular tabular-nums text-text-tertiary">
                   {orderLimitLabel}
                 </span>
               </div>

@@ -119,6 +119,7 @@ export function RecordHeader({
   status,
   due,
   estCompletion,
+  late,
   aside,
 }: {
   backHref: string;
@@ -129,6 +130,8 @@ export function RecordHeader({
   due?: string;
   /** Omnea's "Est. completion": when the goods should arrive. */
   estCompletion?: string;
+  /** "13 days late", when the date has passed. */
+  late?: string;
   aside?: ReactNode;
 }) {
   return (
@@ -156,8 +159,9 @@ export function RecordHeader({
         </span>
         {due ? <span className="text-body-2-regular text-text-secondary">Due {due}</span> : null}
         {estCompletion && estCompletion !== due ? (
-          <span className="text-body-2-regular text-text-secondary">Est. completion {estCompletion}</span>
+          <span className="text-body-2-regular text-text-secondary">{due ? "Est. completion" : "Due by"} {estCompletion}</span>
         ) : null}
+        {late ? <span className="text-body-2-medium text-text-error-primary">{late}</span> : null}
         <div className="ms-auto flex items-center gap-2">
           {aside}
           <HeaderAskZeke />
@@ -187,7 +191,7 @@ export function ActionBanner({ text, href }: { text: string; href: string }) {
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-caption-1-regular text-text-tertiary">{label}</dt>
+      <dt className="text-body-2-regular text-text-tertiary">{label}</dt>
       <dd className="text-body-2-medium text-text-primary">{children}</dd>
     </div>
   );

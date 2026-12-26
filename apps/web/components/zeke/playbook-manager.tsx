@@ -1,6 +1,6 @@
 "use client";
 
-import { RiAddLine, RiDeleteBinLine, RiSparkling2Line } from "@remixicon/react";
+import { RiAddLine, RiDeleteBinLine } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { addPlaybookLesson, deletePlaybookLesson } from "@/app/actions";
@@ -70,7 +70,6 @@ export function PlaybookManager({
         className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card"
       >
         <div className="flex items-center gap-2">
-          <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
           <h3 className="text-headline-medium text-text-primary">Add a rule</h3>
         </div>
 

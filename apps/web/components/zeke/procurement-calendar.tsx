@@ -223,7 +223,7 @@ export function ProcurementCalendar({
                         href={ev.href}
                         title={`${ev.title} — ${ev.subtitle}`}
                         className={cx(
-                          "flex items-center gap-1.5 truncate rounded-md border px-1.5 py-1 text-caption-2-medium outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                          "flex items-center gap-1.5 truncate rounded-md border px-1.5 py-1 text-caption-1-medium outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
                           meta.pill,
                         )}
                       >
@@ -233,7 +233,7 @@ export function ProcurementCalendar({
                     );
                   })}
                   {dayEvents.length > 3 ? (
-                    <span className="px-1 text-caption-2-regular text-text-tertiary">
+                    <span className="px-1 text-caption-1-regular text-text-tertiary">
                       +{dayEvents.length - 3} more
                     </span>
                   ) : null}
@@ -263,7 +263,7 @@ export function ProcurementCalendar({
                       href={ev.href}
                       className="flex flex-wrap items-center gap-3 px-4.5 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
                     >
-                      <span className={cx("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-caption-2-medium", meta.pill)}>
+                      <span className={cx("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-caption-1-medium", meta.pill)}>
                         <Icon className="size-3" aria-hidden />
                         {meta.label}
                       </span>

@@ -6,7 +6,7 @@ import { AppShell, DetailHeader } from "@/components/zeke/app-shell";
 import { Fact } from "@/components/zeke/conversation-parts";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { getState } from "@/lib/zeke/server";
-import { formatDeadline, formatMoney, itemById, longTime, pendingDecisions, poTotals, supplierById } from "@/lib/zeke/views";
+import { daysLate, formatDeadline, formatMoney, itemById, lateLabel, longTime, pendingDecisions, poTotals, supplierById } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }): Promise<Metadata> {
@@ -43,6 +43,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const po = r?.po;
   if (!r || !po) notFound();
   const supplier = supplierById(state, po.supplierId);
+  const late = r.status === "sent" ? daysLate(r) : undefined;
   const totals = poTotals(po, state.company.vatRate);
   const status = STATUS[po.status] ?? { label: po.status, tone: "neutral" as const };
   const item = itemById(state, r.itemId);
@@ -116,8 +117,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   <dd className="text-title-3-semibold text-text-primary">{po.sentAt ? longTime(po.sentAt) : "Not yet"}</dd>
                 </div>
                 <div className="flex flex-col gap-1 rounded-lg bg-background-secondary-default p-3.5">
-                  <dt className="text-caption-1-regular text-text-secondary">Delivered by</dt>
+                  <dt className="text-caption-1-regular text-text-secondary">Due by</dt>
                   <dd className="text-title-3-semibold text-text-primary">{formatDeadline(po.deliverBy, po.draftedAt)}</dd>
+                  {late ? <dd className="text-body-2-medium text-text-error-primary">{lateLabel(late)}, not marked received</dd> : null}
                 </div>
               </dl>
               <div className="flex flex-col gap-2">

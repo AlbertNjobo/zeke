@@ -4,7 +4,7 @@ import type { Channel, Restock, ZekeState } from "@zeke/types";
 
 export type { Channel, Company, PurchaseOrder, Question, Quote, QuoteSource, Restock, StockItem, Supplier, SupplierEvent, ZekeState } from "@zeke/types";
 export { allPendingDecisions, askedRfqs, failedRfqs, failureText, formatMoney, isLow, itemById, needsBuyer, openQuestions, pendingDecisions, poTotals, purchaseCounts, quoteCounts, supplierById, type Decision } from "@zeke/logic";
-export { deadlineIsStale, formatDeadline, humanizeDates, purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
+export { daysLate, deadlineIsStale, formatDeadline, formatDeadlineShort, lateLabel, humanizeDates, purchaseRisk, purchaseTimeline, statusLine, type PurchaseTimeline, type Risk, type StatusLine } from "@zeke/timeline";
 export { discoveryIsSlow, discoveryIsStale, purchaseProgress, type ProgressStep, type StepState } from "@zeke/progress";
 export type { DeliveryPlan, ZekeIdentity } from "@zeke/outbound";
 

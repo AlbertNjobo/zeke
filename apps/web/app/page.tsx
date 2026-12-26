@@ -8,10 +8,11 @@ import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { SpendActivityCard, type SupplierSpendItem } from "@/components/zeke/spend-activity-card";
+import { SpendActivityCard } from "@/components/zeke/spend-activity-card";
 import { TaskList, type TaskRow } from "@/components/zeke/task-list";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
+import { spendSummary } from "@/lib/zeke/spend";
 import {
   appMood,
   characterExpression,
@@ -19,7 +20,9 @@ import {
   failureText,
   purchaseCounts,
   quoteCounts,
-  formatDeadline,
+  daysLate,
+  formatDeadlineShort,
+  lateLabel,
   formatMoney,
   isLow,
   itemById,
@@ -51,26 +54,7 @@ export default async function HomePage() {
   const stocked = state.items.filter((i) => i.tracked !== false);
   const lowItems = stocked.filter(isLow);
   const lowNotOrdered = lowItems.filter((i) => !open.some((r) => r.itemId === i.id));
-  const sentRestocks = state.restocks.filter((r) => r.po?.status === "sent");
-  const spent = sentRestocks.reduce((sum, r) => sum + poTotals(r.po!, state.company.vatRate).total, 0);
-  const supplierSpendMap = new Map<string, SupplierSpendItem>();
-  for (const r of sentRestocks) {
-    const id = r.po!.supplierId;
-    const orderTotal = poTotals(r.po!, state.company.vatRate).total;
-    const prev = supplierSpendMap.get(id);
-    if (prev) {
-      prev.spent += orderTotal;
-      prev.orderCount += 1;
-    } else {
-      supplierSpendMap.set(id, {
-        id,
-        name: supplierById(state, id)?.name ?? "Unknown supplier",
-        spent: orderTotal,
-        orderCount: 1,
-      });
-    }
-  }
-  const topSuppliers = [...supplierSpendMap.values()].sort((a, b) => b.spent - a.spent).slice(0, 5);
+  const spend = spendSummary(state);
   const counts = purchaseCounts(state);
   const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
   const mood = appMood(state);
@@ -96,7 +80,7 @@ export default async function HomePage() {
                   <LocalGreeting />. What do you need?
                 </h2>
                 <p className="text-body-2-regular text-text-secondary">
-                  Ask Zeke in plain English — nothing is sent to a supplier until you approve.
+                  Ask Zeke in plain English. Nothing is sent to a supplier until you approve.
                 </p>
               </div>
             </div>
@@ -121,11 +105,11 @@ export default async function HomePage() {
 
         <SpendActivityCard
           currency={state.company.currency}
-          spent={spent}
+          spent={spend.spent}
           openCount={counts.open}
           riskyCount={risky}
           lowStockCount={lowItems.length}
-          suppliers={topSuppliers}
+          suppliers={spend.suppliers.slice(0, 5)}
         />
 
         <Section
@@ -157,6 +141,11 @@ export default async function HomePage() {
 
 type DecisionRowData = TaskRow;
 
+function lateText(r: Restock): string | undefined {
+  const late = daysLate(r);
+  return late ? lateLabel(late) : undefined;
+}
+
 const DECISION_GROUP: Record<string, string> = {
   confirm: "Requests and restocks to approve",
   shortlist: "Suppliers to approve",
@@ -182,7 +171,8 @@ function workingRow(state: ZekeState, r: Restock): TaskRow {
     title: r.request?.need ?? item?.name ?? "Item",
     line: step?.label ?? "With Zeke",
     amount: r.estimate > 0 ? `~AED ${formatMoney(r.estimate)}` : undefined,
-    due: formatDeadline(r.deadline, r.createdAt),
+    due: formatDeadlineShort(r.deadline, r.createdAt),
+    late: lateText(r),
     action: "Open",
   };
 }
@@ -199,6 +189,8 @@ function doneRow(state: ZekeState, r: Restock): TaskRow {
     title: r.request?.need ?? item?.name ?? "Item",
     line: sent ? `${r.po!.number} to ${supplierById(state, r.po!.supplierId)?.name ?? "Unknown supplier"}${r.po!.simulated ? " · simulated" : ""}` : "Nothing was sent",
     amount: sent ? `AED ${formatMoney(poTotals(r.po!, state.company.vatRate).total)}` : undefined,
+    due: sent && !r.delivery ? formatDeadlineShort(r.po!.deliverBy, r.po!.draftedAt) : undefined,
+    late: lateText(r),
     action: sent ? "View" : "Open",
   };
 }
@@ -211,11 +203,14 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
   const item = itemById(state, r.itemId);
   const name = r.request?.need ?? item?.name ?? "Item";
   const unit = r.request?.unit ?? item?.unit ?? "units";
-  const due = formatDeadline(r.deadline, r.createdAt);
+  const due = formatDeadlineShort(r.deadline, r.createdAt);
   const href = `/conversations/${r.id}`;
   // One row per purchase: the decision due first. The rest show on the purchase once this one is done,
   // so the Tasks count and the Purchases card always agree.
-  return pendingDecisions(r).slice(0, 1).map((d): DecisionRowData => {
+  const late = lateText(r);
+  return pendingDecisions(r).slice(0, 1).map((d): DecisionRowData => ({ ...decisionRow(d), late }));
+
+  function decisionRow(d: ReturnType<typeof pendingDecisions>[number]): DecisionRowData {
     const group = DECISION_GROUP[d.kind];
     switch (d.kind) {
       case "confirm":
@@ -251,7 +246,7 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
           title: name,
           line: `${r.po?.number ?? "PO"} to ${winner}, best of ${r.quotes.length} quote${r.quotes.length === 1 ? "" : "s"}`,
           amount: r.po ? `AED ${formatMoney(poTotals(r.po, state.company.vatRate).total)}` : undefined,
-          due: r.po ? formatDeadline(r.po.deliverBy, r.po.draftedAt) : due,
+          due: r.po ? formatDeadlineShort(r.po.deliverBy, r.po.draftedAt) : due,
           action: "Review PO",
         };
       }
@@ -272,7 +267,7 @@ function decisionRows(state: ZekeState, r: Restock): DecisionRowData[] {
         return { key: d.questionId ?? `${r.id}-q`, href, group, chip: "Question", title: name, line: q?.text ?? "A supplier reply needs your answer", due, action: "Answer" };
       }
     }
-  });
+  }
 }
 
 function QuickChip({ href, icon: Icon, children }: { href: string; icon: typeof RiRepeatLine; children: ReactNode }) {

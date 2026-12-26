@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { InsightsWorkspace } from "@/components/zeke/insights-workspace";
+import { SpendOverview } from "@/components/zeke/spend-overview";
 import { getState } from "@/lib/zeke/server";
+import { spendSummary } from "@/lib/zeke/spend";
+import { daysLate, purchaseCounts } from "@/lib/zeke/views";
 
 export const metadata: Metadata = { title: "Insights" };
 
@@ -13,14 +16,16 @@ export default async function InsightsPage() {
 
   return (
     <AppShell live={false}>
-      <PageHeader>
-        <h1 className="text-title-2-semibold tracking-tight text-text-primary">Insights</h1>
-        <span className="text-body-2-regular text-text-secondary">
-          Live charts, spend breakdowns, and supplier comparisons generated from Zeke&apos;s data
-        </span>
-      </PageHeader>
+      <PageHeader title="Insights" />
 
-      <div className="flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
+        <SpendOverview
+          spend={spendSummary(state)}
+          currency={state.company.currency}
+          open={purchaseCounts(state).open}
+          overCap={state.restocks.filter((r) => r.status === "blocked").length}
+          late={state.restocks.filter((r) => daysLate(r)).length}
+        />
         <InsightsWorkspace hasApiKey={hasApiKey} companyName={state.company.name} />
       </div>
     </AppShell>

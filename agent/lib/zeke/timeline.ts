@@ -32,6 +32,28 @@ export function supplierDeadline(words: string, from: string | number): string {
   return dueAt === undefined ? words : formatDay(dueAt);
 }
 
+/**
+ * How many days past its date a purchase is, for a plain "13 days late" beside that date. An open
+ * purchase is measured against its deadline; a sent order against its delivery date, until it is
+ * marked received. This is only the calendar fact: `purchaseRisk` still decides what raises an alarm.
+ */
+export function daysLate(r: Pick<Restock, "status" | "deadline" | "createdAt" | "po" | "delivery">, now = Date.now()): number | undefined {
+  if (r.status === "skipped" || r.delivery) return undefined;
+  if (r.status !== "sent" && deadlineIsStale(r)) return undefined;
+  const dueAt = r.status === "sent" ? (r.po ? resolveDeadline(r.po.deliverBy, r.po.draftedAt) : undefined) : resolveDeadline(r.deadline, r.createdAt);
+  if (dueAt === undefined || now <= dueAt) return undefined;
+  return Math.ceil((now - dueAt) / DAY);
+}
+
+export function lateLabel(days: number): string {
+  return `${days} day${days === 1 ? "" : "s"} late`;
+}
+
+/** A deadline for lists: "Sun, 13 Dec". The year shows only when it isn't this one. */
+export function formatDeadlineShort(words: string, from: string | number, now = Date.now()): string {
+  const full = formatDeadline(words, from);
+  return full.replace(` ${dubaiParts(now).year}`, "");
+}
 
 const ISO_IN_TEXT = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g;
 

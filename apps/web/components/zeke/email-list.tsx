@@ -178,7 +178,7 @@ export function EmailList({
                     className="flex items-center gap-2 border-b border-separator-border bg-background-secondary-default px-4 py-2 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
                   >
                     <span className="min-w-0 flex-1 truncate text-caption-1-medium text-text-primary">{header.title}</span>
-                    <span className={cx("text-caption-2-medium", header.needsYou ? "text-accent-700" : "text-text-secondary")}>{header.stage}</span>
+                    <span className={cx("text-caption-1-medium", header.needsYou ? "text-accent-700" : "text-text-secondary")}>{header.stage}</span>
                   </Link>
                 ) : null}
                 <Link
@@ -201,7 +201,7 @@ export function EmailList({
                   </span>
                   <span className="truncate text-body-2-medium">{thread.subject}</span>
                   <span className="truncate text-body-2-regular text-text-secondary">{thread.preview}</span>
-                  <span className="flex flex-wrap items-center gap-2 text-caption-1-regular text-text-tertiary">
+                  <span className="flex flex-wrap items-center gap-2 text-body-2-regular text-text-tertiary">
                     <ThreadChip thread={thread} />
                     <span className="inline-flex items-center gap-1 text-text-secondary">
                       <PrimaryIcon className="size-3.5" aria-hidden />
@@ -240,5 +240,5 @@ function threadStatus(thread: EmailThreadView): { label: string; className: stri
 
 function ThreadChip({ thread }: { thread: EmailThreadView }) {
   const status = threadStatus(thread);
-  return <span className={cx("rounded-md px-2 py-0.5 text-caption-2-medium", status.className)}>{status.label}</span>;
+  return <span className={cx("rounded-md px-2 py-0.5 text-caption-1-medium", status.className)}>{status.label}</span>;
 }

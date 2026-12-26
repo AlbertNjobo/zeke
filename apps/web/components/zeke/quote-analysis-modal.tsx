@@ -5,7 +5,6 @@ import {
   RiCheckLine,
   RiExternalLinkLine,
   RiFileSearchLine,
-  RiSparkling2Line,
 } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -233,7 +232,6 @@ export function QuoteAnalysisModal({
                   <div className="flex flex-col gap-3.5">
                     <div className="flex flex-col gap-1.5 rounded-xl border border-border-button-default bg-background-secondary-default/40 p-3.5">
                       <div className="flex items-center gap-1.5 text-caption-1-semibold text-accent-700">
-                        <RiSparkling2Line className="size-3.5" aria-hidden />
                         Price benchmark
                       </div>
                       <p className="text-body-2-medium text-text-primary">{verdict.label}</p>

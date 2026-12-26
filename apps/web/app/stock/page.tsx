@@ -38,7 +38,7 @@ export default async function StockPage() {
         ) : (
           <ReviewBadge tone="success">All stocked</ReviewBadge>
         )}
-        <span className="text-body-2-regular text-text-secondary">Checked daily at 06:00 Dubai time</span>
+        <span className="text-body-2-regular text-text-secondary max-md:hidden">Checked daily at 06:00 Dubai time</span>
       </PageHeader>
 
       <div className="mx-auto flex w-full max-w-320 flex-col gap-5 px-5 py-6 md:px-8">

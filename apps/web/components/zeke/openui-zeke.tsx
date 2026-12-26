@@ -1,6 +1,6 @@
 "use client";
 
-import { RiAlertLine, RiArrowRightLine, RiCheckLine, RiLoader4Line, RiSparkling2Line } from "@remixicon/react";
+import { RiAlertLine, RiArrowRightLine, RiCheckLine, RiLoader4Line } from "@remixicon/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -149,7 +149,6 @@ export function Recommendation({ restockId }: { restockId: string }) {
   const rec = view.recommendation;
   return (
     <aside className="flex gap-3 rounded-lg bg-badge-new-background px-4 py-3">
-      <RiSparkling2Line className="mt-0.5 size-4 shrink-0 text-badge-new-text" aria-hidden />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-caption-1-semibold text-badge-new-text">Zeke recommends</span>
         {rec ? (

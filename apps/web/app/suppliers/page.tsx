@@ -73,7 +73,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           </>
         }
       >
-        <span className="text-body-2-regular text-text-secondary">Zeke reaches them by email, WhatsApp and phone. No supplier login needed.</span>
+        <span className="text-body-2-regular text-text-secondary max-md:hidden">Zeke reaches them by email, WhatsApp and phone. No supplier login needed.</span>
       </PageHeader>
       <nav aria-label="Supplier views" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-5 md:px-8">
         {TABS.map((t) => (

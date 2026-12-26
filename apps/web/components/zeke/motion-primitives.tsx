@@ -181,7 +181,7 @@ export function SpendCapBar({
           aria-hidden
         />
       </div>
-      <div className="flex items-center justify-between gap-2 text-caption-2-medium tabular-nums">
+      <div className="flex items-center justify-between gap-2 text-body-2-medium tabular-nums">
         <span className={statusTone}>{statusText}</span>
         <span className="text-text-tertiary">Cap {currency} {formatMoney(cap)}</span>
       </div>
