@@ -39,9 +39,11 @@ export default defineTool({
         rejected: comparison.assessed
           .filter((a) => !a.eligible)
           .map((a) => ({ supplier: supplierById(state, a.supplierId)?.name ?? a.supplierId, reasons: a.reasons })),
-        next: winner
-          ? "Call draft_po with the winning supplierId, unless the order is over the limit."
-          : "Ask the buyer what to change; do not draft a PO from an ineligible quote.",
+        next: comparison.overLimit
+          ? "Don't call draft_po. Tell the buyer first that the best quote is over their spend limit and by how much, then offer the options above."
+          : winner
+            ? "Call draft_po with the winning supplierId."
+            : "Ask the buyer what to change; do not draft a PO from an ineligible quote.",
       };
     });
   },

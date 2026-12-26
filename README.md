@@ -53,7 +53,7 @@ With no environment variables set, Zeke uses a local state file and simulates ev
 | `ZEKE_WHATSAPP_ENABLED=1`, `WHATSAPP_*` | WhatsApp ([setup](docs/whatsapp-setup.md)) |
 | `ZEKE_PHONE_ENABLED=1`, `TWILIO_*` | SMS and calls ([setup](docs/voice-setup.md)) |
 | `GOOGLE_PLACES_API_KEY` | Supplier discovery near the business |
-| `THESYS_API_KEY` | A stronger model for chat blocks (optional) |
+| `THESYS_API_KEY` | Backup model for chat and Insights when no Google key is set (optional) |
 | `ZEKE_VOICE_ENABLED=1` | Paid GPT-Live voice instead of free browser voice (optional) |
 
 ## Checks

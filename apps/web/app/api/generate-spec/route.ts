@@ -1,6 +1,6 @@
 import { readState } from "@zeke/store";
 import { relevantPlaybook } from "@zeke/playbook";
-import OpenAI from "openai";
+import { aiProvider } from "@/lib/zeke/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -72,17 +72,11 @@ export async function POST(request: Request) {
   const state = await readState();
   const playbook = relevantPlaybook(state, { itemName: need, limit: 3 });
 
-  const thesysKey = process.env.THESYS_API_KEY;
-  const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const ai = aiProvider();
 
-  if (thesysKey || geminiKey) {
+  if (ai) {
     try {
-      const client = thesysKey
-        ? new OpenAI({ apiKey: thesysKey, baseURL: "https://api.thesys.dev/v1" })
-        : new OpenAI({ apiKey: geminiKey, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/" });
-      const model = thesysKey
-        ? process.env.OPENUI_MODEL ?? "google/gemini-4-neon-free"
-        : "gemini-2.5-flash";
+      const { client, model } = ai;
 
       const playbookNote = playbook.length
         ? `\nCompany playbook rules to respect:\n${playbook.map((l) => `- ${l.rule}`).join("\n")}`
@@ -122,7 +116,8 @@ export async function POST(request: Request) {
           });
         }
       }
-    } catch {
+    } catch (error) {
+      console.error("generate-spec: the model call failed, using the template", error);
       // Fall through cleanly to deterministic procurement spec template
     }
   }
