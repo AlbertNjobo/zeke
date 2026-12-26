@@ -178,6 +178,9 @@ export async function approvePo(restockId: string): Promise<TellResult> {
       }
       const blockers = poBlockers(s.company, r.po, senderAddress(s.company));
       if (blockers.length) throw new Error(`Can't approve yet. ${blockers.join(" ")}`);
+      if (poTotals(r.po, s.company.vatRate).total > s.company.orderLimit) {
+        throw new Error(`Can't approve: this order is over your ${s.company.currency} ${s.company.orderLimit.toLocaleString("en-US")} cap. Lower the quantity or raise the cap in Settings.`);
+      }
       const at = nowIso();
       r.po.status = "approved";
       r.po.approvedAt = at;
@@ -1586,7 +1589,8 @@ export async function updateSupplierMetadata(
   supplierId: string,
   patch: {
     preferred?: boolean;
-    riskTier?: "low" | "moderate" | "high";
+    /** `null` clears it: nobody has assessed this supplier. */
+    riskTier?: "low" | "moderate" | "high" | null;
     paymentTerms?: string;
     leadTimeSla?: string;
     tags?: string[];
@@ -1599,7 +1603,7 @@ export async function updateSupplierMetadata(
     if (!sup) return;
     found = true;
     if (patch.preferred !== undefined) sup.preferred = patch.preferred;
-    if (patch.riskTier !== undefined) sup.riskTier = patch.riskTier;
+    if (patch.riskTier !== undefined) sup.riskTier = patch.riskTier ?? undefined;
     if (patch.paymentTerms !== undefined) sup.paymentTerms = patch.paymentTerms.trim() || undefined;
     if (patch.leadTimeSla !== undefined) sup.leadTimeSla = patch.leadTimeSla.trim() || undefined;
     if (patch.tags !== undefined) sup.tags = patch.tags.map((t) => t.trim()).filter(Boolean);
@@ -1610,7 +1614,7 @@ export async function updateSupplierMetadata(
     }
     appendAudit(s, {
       actor: "buyer",
-      action: "Updated supplier metadata",
+      action: "Updated supplier terms",
       detail: `${sup.name}${sup.preferred ? " · Preferred" : ""}${sup.riskTier ? ` · Risk: ${sup.riskTier}` : ""}`,
       supplierId,
     });
@@ -1713,6 +1717,9 @@ export async function approvePoRole(
       }
       const blockers = poBlockers(s.company, r.po, senderAddress(s.company));
       if (blockers.length) throw new Error(`Can't approve yet. ${blockers.join(" ")}`);
+      if (poTotals(r.po, s.company.vatRate).total > s.company.orderLimit) {
+        throw new Error(`Can't approve: this order is over your ${s.company.currency} ${s.company.orderLimit.toLocaleString("en-US")} cap. Lower the quantity or raise the cap in Settings.`);
+      }
 
       const at = nowIso();
       const total = poTotals(r.po, s.company.vatRate).total;

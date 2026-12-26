@@ -60,6 +60,11 @@ function kindMeta(kind: CalendarEventItem["kind"]) {
   }
 }
 
+/** "2026-12-24" as "24 Dec". Noon keeps the day the same in every time zone. */
+function shortDay(date: string) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" }).format(new Date(`${date}T12:00:00+04:00`));
+}
+
 export function ProcurementCalendar({
   events,
   todayIso,
@@ -262,12 +267,12 @@ export function ProcurementCalendar({
                         <Icon className="size-3" aria-hidden />
                         {meta.label}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-body-2-medium text-text-primary">
+                      <span className="min-w-0 flex-1 basis-full truncate text-body-2-medium sm:basis-0 text-text-primary">
                         {ev.title}
                       </span>
                       <span className="text-caption-1-regular text-text-secondary">{ev.subtitle}</span>
-                      <span className="font-mono text-caption-1-regular tabular-nums text-text-tertiary">
-                        {ev.date}
+                      <span className="text-caption-1-regular tabular-nums text-text-tertiary">
+                        {shortDay(ev.date)}
                       </span>
                     </Link>
                   </li>

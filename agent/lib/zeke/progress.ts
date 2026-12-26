@@ -131,7 +131,10 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
           }
         : readyToAsk && r.status === "approved"
           ? { id: "rfqs", label: "Sending quote requests", state: "active", detail: `To ${expected} supplier${expected === 1 ? "" : "s"}` }
-          : { id: "rfqs", label: "Send quote requests", state: "todo" },
+          : r.status === "sent"
+            ? // Ordered with no request on file (an older or imported order): finished, not still to do.
+              { id: "rfqs", label: "No quote requests on record", state: "done" }
+            : { id: "rfqs", label: "Send quote requests", state: "todo" },
   );
 
   // A closed purchase has nothing left to answer, even if a question was never picked up.
@@ -140,8 +143,8 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   steps.push(
     questions > 0
       ? { id: "quotes", label: "A supplier reply needs your answer", state: "needs-you" }
-      : allIn || r.recommendation || r.po || r.status === "blocked"
-        ? { id: "quotes", label: "Quotes in", state: "done", detail: `${quoted} of ${asked || quoted}` }
+      : allIn || r.status === "sent" || r.recommendation || r.po || r.status === "blocked"
+        ? { id: "quotes", label: asked || quoted ? "Quotes in" : "No quotes on record", state: "done", detail: asked || quoted ? `${quoted} of ${asked || quoted}` : undefined }
         : asked > 0
           ? { id: "quotes", label: "Collecting quotes", state: "active", detail: `${quoted} of ${asked} in` }
           : { id: "quotes", label: "Collect quotes", state: "todo" },
@@ -150,7 +153,7 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   const cap = `AED ${formatMoney(state.company.orderLimit)}`;
   steps.push(
     r.status === "blocked"
-      ? { id: "cap", label: "Over your spend cap", state: "needs-you", detail: `Best quote AED ${formatMoney(r.block?.total ?? 0)} vs ${cap} cap. Nothing sent.` }
+      ? { id: "cap", label: "Over your spend cap", state: "needs-you" }
       : r.recommendation || r.po
         ? { id: "cap", label: "Picked the best quote, inside your cap", state: "done", detail: `${cap} per order` }
         : { id: "cap", label: "Pick the best quote, inside your cap", state: "todo", detail: `${cap} per order` },
@@ -159,8 +162,10 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   steps.push(
     r.status === "sent"
       ? { id: "po", label: `${r.po?.number ?? "PO"} sent`, state: "done", detail: r.po?.simulated ? "Test mode: not really sent" : undefined }
+      : r.po?.status === "approved"
+        ? { id: "po", label: `Send ${r.po.number}`, state: "needs-you", detail: "Approved, not sent yet" }
       : r.status === "po-review"
-        ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
+        ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: questions > 0 ? "todo" : "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
         : { id: "po", label: "Approve the purchase order", state: "todo" },
   );
 

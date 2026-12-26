@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { approvePo, approvePoRole, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
+import { approvePo, approvePoRole, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, sendApprovedPo, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
 import { matchApprovalRule } from "@zeke/policies";
 import { PostPoPanel } from "@/components/zeke/post-po-panel";
 import { Button } from "@/components/base/buttons/button";
@@ -17,6 +17,7 @@ import { Textarea } from "@/components/base/textarea/textarea";
 import { channelLabel } from "@/components/zeke/channel";
 import { Fact, LetteredOptions, RecordHeader, ZekeSays } from "@/components/zeke/conversation-parts";
 import { cx } from "@/utils/cx";
+import { onTabListKeyDown } from "@/utils/tab-keys";
 import { FailedSends } from "@/components/zeke/failed-sends";
 import { PoBlockers } from "@/components/zeke/po-blockers";
 import { ShortlistPicker } from "@/components/zeke/shortlist-picker";
@@ -28,6 +29,7 @@ import { RequestForm } from "@/components/zeke/request-form";
 import { PurchaseOrderView } from "@/components/zeke/restock-parts";
 import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ActionNotice, useActionRunner } from "@/components/zeke/action-runner";
+import { PoSentCard } from "@/components/zeke/po-sent-card";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
@@ -74,6 +76,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const reduced = useReducedMotion();
   const { pending, running, run, notice, dismiss } = useActionRunner();
   const [justUpdated, setJustUpdated] = useState(false);
+  // What was already here when the page opened: only what changes after that gets an entrance.
+  const [openedSent] = useState(r.status === "sent");
+  const [openedQuotes] = useState(() => new Set(r.quotes.map((q) => q.supplierId)));
   const [confirmWaveOpen, setConfirmWaveOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"all" | "timeline" | "replies" | "history">("all");
@@ -205,11 +210,30 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </div>
         }
       />
-      <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 md:px-7">
+      <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 transition-opacity duration-150 ease-out starting:opacity-0 md:px-7">
         {/* 0. What is due. */}
-        <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
+        {/* Left out where the card just below already says it: approvals, questions and sent orders. */}
+        {view.poAwaitingSend && !decision ? (
+          <section
+            aria-label="Purchase order not sent"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-accent-200 bg-accent-50/60 px-4 py-3 shadow-card"
+          >
+            <span className="min-w-0 flex-1 basis-60 text-body-2-regular text-text-primary">
+              {view.poAwaitingSend} is approved but not sent yet.
+            </span>
+            <Button
+              disabled={pending}
+              isLoading={running === "send-po"}
+              onClick={() => run("send-po", () => sendApprovedPo(r.id), `${view.poAwaitingSend} sent.`)}
+            >
+              {running === "send-po" ? "Sending…" : "Send now"}
+            </Button>
+          </section>
+        ) : r.status !== "sent" && (!decision || decision.kind === "blocked" || decision.kind === "retry") ? (
+          <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
+        ) : null}
 
-        <div className="grid w-full flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid w-full flex-1 items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="relative flex min-w-0 flex-col gap-4.5">
         {/* 1. The one thing due now: a decision for the owner, or what Zeke is doing. The old stage
             pops out of flow and fades over the new one, so nothing below waits on an empty gap. */}
@@ -434,15 +458,15 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-caption-1-semibold text-text-primary">
                       <RiShieldCheckLine className="size-3.5 text-accent-600" aria-hidden />
-                      Approval policy · {matchedPolicy.name}
+                      Suggested sign-offs · {matchedPolicy.name}
                     </span>
                     {matchedPolicy.autoApprove ? (
                       <span className="rounded-md bg-state-success-base px-2 py-0.5 text-caption-2-medium text-state-success-text">
-                        Fast-track auto-approve
+                        No extra sign-off needed
                       </span>
                     ) : (
                       <span className="text-caption-1-regular text-text-tertiary">
-                        {approvals.length}/{matchedPolicy.approvers.length} role sign-off{matchedPolicy.approvers.length === 1 ? "" : "s"}
+                        {approvals.length} of {matchedPolicy.approvers.length} · optional
                       </span>
                     )}
                   </div>
@@ -473,7 +497,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                               )
                             }
                           >
-                            {running === `sign:${role}` ? "Signing off…" : `Sign off as ${role}`}
+                            {running === `sign:${role}` ? "Signing off…" : matchedPolicy.approvers.every((x) => x === role || signedByRole.has(x.toLowerCase())) ? `Sign off as ${role} and send` : `Sign off as ${role}`}
                           </Button>
                         );
                       })}
@@ -486,7 +510,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               <Button
                 disabled={pending || view.poBlockers.length > 0}
                 isLoading={running === "approve-po"}
-                onClick={() => run("approve-po", () => approvePo(r.id), "Approved. Zeke is sending it.")}
+                onClick={() => run("approve-po", () => approvePo(r.id), "Approved.")}
               >
                 {running === "approve-po" ? "Approving…" : "Approve and send"}
               </Button>
@@ -504,7 +528,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                           disabled={pending || view.poBlockers.length > 0}
                           onClick={() => {
                             close();
-                            run("approve-po", () => approvePo(r.id), "Approved. Zeke is sending it.");
+                            run("approve-po", () => approvePo(r.id), "Approved.");
                           }}
                         >
                           Approve and send
@@ -518,9 +542,6 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                   )}
                 </Drawer>
               </DrawerTrigger>
-              <Link href={`/orders/${r.po.number}`} className="inline-flex h-9 items-center rounded-md px-2 text-body-2-medium text-accent-700 hover:underline">
-                Open {r.po.number}
-              </Link>
               {r.po.status === "draft" ? (
                 <Button variant="secondary" disabled={pending} isLoading={running === "hold-po"} onClick={() => run("hold-po", () => holdPo(r.id), "Held. Nothing was sent.")}>
                   {running === "hold-po" ? "Holding…" : <>Don&apos;t send</>}
@@ -533,13 +554,24 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         {decision?.kind === "blocked" && r.block ? <Blocked restock={r} company={company} unit={unit} supplierName={supplierName} pending={pending} onChoose={(choice) => run(`block:${choice}`, () => resolveBlock(r.id, choice), choice === "cut" ? "Done. The new PO is ready to review." : "Done. Approve the new shortlist to ask them.")} onOpen={(href) => router.push(href)} /> : null}
 
         {r.status === "sent" && r.po ? (
-          <ZekeSays state="done">
-            <p role="status">
-              {r.po.number} went to {poSupplier?.name} from <bdi dir="ltr">{company.zekeEmail}</bdi>
-              {r.po.sentAt ? ` at ${shortTime(r.po.sentAt)}` : ""}.
-            </p>
-            {r.po.simulated ? <p className="text-body-2-regular text-text-secondary">Test mode: not really sent.</p> : null}
-            <div className="flex flex-wrap items-center gap-3">
+          <>
+            <PoSentCard
+              number={r.po.number}
+              supplier={poSupplier?.name ?? "the supplier"}
+              detail={
+                <>
+                  From <bdi dir="ltr">{company.zekeEmail}</bdi>
+                  {r.po.sentAt ? `, ${longTime(r.po.sentAt)}` : ""}
+                </>
+              }
+              note={r.po.simulated ? "Test mode: not really sent." : undefined}
+              facts={[
+                { label: "Total incl. VAT", value: `AED ${formatMoney(poTotal)}` },
+                { label: "Quantity", value: `${r.po.quantity} ${unit}` },
+                { label: "Delivered by", value: formatDeadline(r.po.deliverBy, r.po.draftedAt) },
+              ]}
+              justSent={!openedSent}
+            >
               <Link href={`/orders/${r.po.number}`} className="w-fit text-body-2-medium text-accent-700 hover:underline">
                 Open {r.po.number}
               </Link>
@@ -559,7 +591,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               >
                 {running === "again" ? "Starting…" : "Request again"}
               </Button>
-            </div>
+            </PoSentCard>
             <PostPoPanel
               restockId={r.id}
               po={r.po}
@@ -570,7 +602,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               delivery={r.delivery}
               invoice={r.invoice}
             />
-          </ZekeSays>
+          </>
         ) : null}
 
         {r.status === "skipped" ? (
@@ -673,12 +705,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             unit={unit}
             chosen={r.po?.supplierId}
             pending={pending}
+            isFresh={(supplierId) => !openedQuotes.has(supplierId)}
             onConfirm={(supplierId) => run(`confirm-quote:${supplierId}`, () => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
-            footer={
-              view.recommendation?.overCap ? (
-                <p className="text-body-2-regular text-text-error-primary">The best quote is over your AED {formatMoney(company.orderLimit)} cap, so nothing will be sent.</p>
-              ) : null
-            }
           />
         ) : null}
 
@@ -695,7 +723,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </button>
           <AnimatedCollapse open={detailsOpen}>
             <div className="flex flex-col gap-5 border-t border-separator-border px-4.5 py-4">
-              <div role="tablist" aria-label="Record sections" className="flex gap-1 overflow-x-auto border-b border-separator-border">
+              <div role="tablist" aria-label="Record sections" onKeyDown={onTabListKeyDown} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border">
                 {(
                   [
                     { id: "all", label: "All" },
@@ -711,6 +739,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       onClick={() => setDetailsTab(t.id)}
                       className={cx(
                         "relative whitespace-nowrap px-2.5 py-2 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
@@ -790,26 +819,22 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         </section>
         </div>
 
-        <aside aria-label="Purchase details" className="flex flex-col gap-4 xl:sticky xl:top-4">
+        <aside aria-label="Purchase details" className="flex flex-col gap-4 @5xl:sticky @5xl:top-4">
           {r.status !== "skipped" ? (
             <ZekeAtWork
               view={view}
-              findings={[
-                { label: "Suppliers checked", value: view.sourcesChecked },
-                { label: "Quotes in", value: view.quotesExpected ? `${view.quotesIn} of ${view.quotesExpected}` : view.quotesIn },
-              ]}
               footer={workFooter}
             />
           ) : null}
           {contextLessons.length > 0 ? (
             <section
-              aria-label="Context memory"
+              aria-label="What Zeke has learned"
               className="flex flex-col gap-2.5 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-body-2-semibold text-text-primary">
                   <RiSparkling2Line className="size-3.5 text-accent-600" aria-hidden />
-                  Context memory
+                  What Zeke has learned
                 </span>
                 <Link
                   href="/settings/playbook"
@@ -833,23 +858,19 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               </ul>
             </section>
           ) : null}
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-xl border border-border-button-default bg-background-primary-default px-4.5 py-4 shadow-card md:grid-cols-3 xl:grid-cols-1">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-xl border border-border-button-default bg-background-primary-default px-4.5 py-4 shadow-card md:grid-cols-3 @5xl:grid-cols-1">
             <Fact label="Quantity">{r.quantity} {unit}</Fact>
             <Fact label="Due">{deadline}</Fact>
-            <Fact label={r.po ? "PO total" : "Estimate"}>
-              {r.po ? `AED ${formatMoney(poTotal)} incl. VAT` : r.estimate > 0 ? `About AED ${formatMoney(r.estimate)} incl. VAT` : "After quotes"}
+            <Fact label={r.status === "blocked" && r.block ? "Best quote" : r.po ? "PO total" : "Estimate"}>
+              {r.status === "blocked" && r.block ? `AED ${formatMoney(r.block.total)} incl. VAT` : r.po ? `AED ${formatMoney(poTotal)} incl. VAT` : r.estimate > 0 ? `About AED ${formatMoney(r.estimate)} incl. VAT` : "After quotes"}
             </Fact>
             <Fact label="Spend cap">
               <span className="tabular-nums">AED {formatMoney(company.orderLimit)} per order</span>
-              {r.status === "blocked" && r.block ? (
-                <span className="block text-caption-1-medium text-text-error-primary">
-                  Over by AED {formatMoney(r.block.total - company.orderLimit)}
-                </span>
-              ) : (r.po && poTotal <= company.orderLimit) || (!r.po && r.estimate > 0 && r.estimate <= company.orderLimit) ? (
+              {r.status !== "blocked" && ((r.po && poTotal <= company.orderLimit) || (!r.po && r.estimate > 0 && r.estimate <= company.orderLimit)) ? (
                 <span className="block text-caption-1-regular text-state-success-text">Within cap</span>
               ) : null}
             </Fact>
-            <div className="col-span-2 flex flex-col gap-1 md:col-span-3 xl:col-span-1">
+            <div className="col-span-2 flex flex-col gap-1 md:col-span-3 @5xl:col-span-1">
               <dt className="text-caption-1-regular text-text-tertiary">Suppliers</dt>
               <dd className="flex flex-col gap-1">
                 {sideSuppliers.length ? (
@@ -900,7 +921,6 @@ function Blocked({
   return (
     <>
       <ZekeSays state="blocked">
-        <p>I&apos;ve stopped here. {block.reason} Nothing has been sent.</p>
         <div className="flex flex-col gap-3 rounded-lg border border-border-button-default bg-background-primary-default p-4">
           <div className="flex justify-between text-body-2-regular text-text-secondary">
             <span>This order</span>

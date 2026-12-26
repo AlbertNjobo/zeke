@@ -7,6 +7,7 @@ import {
   RiTaskLine,
 } from "@remixicon/react";
 import Link from "next/link";
+import { LinkIcon } from "@/components/zeke/link-pending";
 import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import type { ChatSessionView } from "@/lib/zeke/chat-sessions";
@@ -45,7 +46,7 @@ export function ChatStartFooter({ recent }: { recent: ChatSessionView[] }) {
               href={`/s?q=${encodeURIComponent(prompt)}`}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-3 text-body-2-medium text-text-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
-              <Icon className="size-3.5 shrink-0 text-foreground-icon-tertiary" aria-hidden />
+              <LinkIcon><Icon className="size-3.5 text-foreground-icon-tertiary" /></LinkIcon>
               {label}
             </Link>
           </li>

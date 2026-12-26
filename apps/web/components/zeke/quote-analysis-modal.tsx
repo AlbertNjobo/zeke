@@ -102,7 +102,7 @@ export function QuoteAnalysisModal({
           <>
             <ModalHeader
               title={`Quote analysis · ${row.supplier}`}
-              description="Source message and attachment on the left; Zeke's extracted fields on the right. Edit any value to verify and recalculate."
+              description="What the supplier sent, and what Zeke read from it. Correct anything that's wrong."
             />
             <ModalBody className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               {/* Left pane: Source document / message */}

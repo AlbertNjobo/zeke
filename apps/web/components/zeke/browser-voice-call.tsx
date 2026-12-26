@@ -12,7 +12,7 @@ import { VoiceDelegate } from "@/lib/zeke/voice-delegate";
 type Phase = "idle" | "listening" | "thinking" | "speaking" | "muted";
 
 const PHASE_TEXT: Record<Phase, string> = {
-  idle: "Free voice: uses your browser's speech, no account or key needed.",
+  idle: "Uses your browser's microphone and voice.",
   listening: "Listening. Talk naturally and pause when you're done.",
   thinking: "Working on it…",
   speaking: "Zeke is talking. Tap Stop to interrupt.",

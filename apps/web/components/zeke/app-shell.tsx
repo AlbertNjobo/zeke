@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
 import { AppRail, AppRailFallback } from "@/components/zeke/app-rail";
 import { NotificationBell } from "@/components/zeke/notification-bell";
-import { AskZekeButton } from "@/components/zeke/zeke-panel";
+import { HeaderAskZeke } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
 import {
@@ -29,6 +29,8 @@ interface AppShellProps {
   zekeState?: ZekeMood;
   /** Keep re-reading server data so Zeke's background work shows up. */
   live?: boolean;
+  /** Fade the page in as it arrives. Off where the page fades its own body and keeps its header still. */
+  fade?: boolean;
   className?: string;
 }
 
@@ -37,7 +39,7 @@ interface AppShellProps {
  * Suspense boundary, so a layout using the shell (Settings) paints its frame and loading skeleton
  * without waiting on the data the rail counts.
  */
-export async function AppShell({ children, zekeState, live = true, className }: AppShellProps) {
+export async function AppShell({ children, zekeState, live = true, fade = true, className }: AppShellProps) {
   const collapsed = await railCollapsed();
   return (
     <ShellFrame
@@ -47,6 +49,7 @@ export async function AppShell({ children, zekeState, live = true, className }: 
         </Suspense>
       }
       className={className}
+      fade={fade}
       after={live ? <LiveRefresh /> : null}
     >
       {children}
@@ -95,6 +98,7 @@ export function ShellFrame({
   className,
   after,
   busy = false,
+  fade = true,
 }: {
   rail?: ReactNode;
   children: ReactNode;
@@ -102,9 +106,12 @@ export function ShellFrame({
   after?: ReactNode;
   /** Marks the content as loading for assistive technology. */
   busy?: boolean;
+  fade?: boolean;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background-full text-text-primary lg:flex-row">
+    // Clip, not hidden: decorative glows (the Ask Zeke ring) may spill past the edge without making the
+    // page scroll sideways, and clip creates no scroll container, so the sticky rail still sticks.
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background-full text-text-primary lg:flex-row">
       {rail ?? (
         <Suspense fallback={<AppRailFallback />}>
           <RailPlaceholder />
@@ -116,7 +123,7 @@ export function ShellFrame({
         className={cx(
           "@container flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0",
           // New content fades in over 150ms; a refresh of the same page keeps the element, so it doesn't.
-          !busy && "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none",
+          !busy && fade && "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none",
           className,
         )}
       >
@@ -132,7 +139,7 @@ function HeaderActions({ actions }: { actions?: ReactNode }) {
     <div className="flex flex-wrap items-center gap-2">
       {actions}
       <NotificationBell />
-      <AskZekeButton />
+      <HeaderAskZeke />
     </div>
   );
 }
@@ -150,7 +157,8 @@ interface PageHeaderProps {
 export function PageHeader({ title, children, actions }: PageHeaderProps) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-separator-border/70 px-5 py-4 md:px-8">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 text-body-medium">
+      {/* A real basis, so the actions wrap under the title on a phone instead of covering it. */}
+      <div className="flex min-w-0 grow basis-40 flex-wrap items-center gap-2.5 text-body-medium">
         {title !== undefined ? <h1 className={PAGE_TITLE_CLASS}>{title}</h1> : null}
         {children}
       </div>
@@ -188,7 +196,7 @@ export function DetailHeader({ crumbs, crumbLabel, title, badge, subtitle, leadi
         <BreadcrumbItem current>{crumbLabel ?? (typeof title === "string" ? title : null)}</BreadcrumbItem>
       </Breadcrumb>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 grow basis-60 items-center gap-3">
           {leading}
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2.5">

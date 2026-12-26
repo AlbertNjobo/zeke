@@ -140,7 +140,7 @@ export function NotificationBell() {
                   onClick={close}
                   className="text-caption-1-medium text-text-secondary hover:text-text-primary"
                 >
-                  Digests
+                  Settings
                 </Link>
               </div>
             </div>

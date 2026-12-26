@@ -93,8 +93,9 @@ const styles = sortCx({
   // Base shape per size (used when label is present OR medium icon-only).
   size: {
     medium: "h-9 rounded-2lg p-2 text-body-medium",
-    small:  "h-8 rounded-lg px-2 py-1.5 text-body-medium",
-    xs:     "h-6 rounded-sm px-2 text-caption-1-semibold",
+    // Touch screens get a taller box: a finger needs about 40px where a mouse is fine with 32.
+    small:  "h-8 rounded-lg px-2 py-1.5 text-body-medium pointer-coarse:h-10",
+    xs:     "h-6 rounded-sm px-2 text-caption-1-semibold pointer-coarse:h-8",
   },
 
   // Icon-only override:
@@ -105,8 +106,8 @@ const styles = sortCx({
   //            template's edit-icon buttons (timezone/participants/reminder).
   iconOnlySize: {
     medium: "",                // base size already produces 36×36 with a 20px icon
-    small:  "size-8 p-0",      // hard 32×32, content-centered
-    xs:     "size-6 p-0",      // hard 24×24, content-centered
+    small:  "size-8 p-0 pointer-coarse:size-10",      // hard 32×32, content-centered
+    xs:     "size-6 p-0 pointer-coarse:size-8",      // hard 24×24, content-centered
   },
 
   icon: {

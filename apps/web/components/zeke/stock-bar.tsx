@@ -21,7 +21,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3 text-body-medium">
-        {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder at</span> : <span>{item.name}</span>}
+        {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder level</span> : <span>{item.name}</span>}
         <span className={cx("tabular-nums", low ? "text-accent-700" : "text-text-secondary")}>
           {item.onHand} / {item.reorderPoint}
         </span>

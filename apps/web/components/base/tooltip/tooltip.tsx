@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
 import {
   OverlayArrow as AriaOverlayArrow,
   Tooltip as AriaTooltip,
@@ -24,15 +24,16 @@ import { useDirection } from "@/components/foundations/direction/direction";
  * open, Escape closes, positioning + collision flipping, and the
  * `aria-describedby` wiring onto the trigger. We only dress the surface.
  *
- *   <TooltipTrigger delay={0}>
+ *   <TooltipTrigger>
  *     <Button>Hover me</Button>
  *     <Tooltip size="md">Helpful copy</Tooltip>
  *   </TooltipTrigger>
  *
  * The trigger's single child must be focusable (react-aria `Button`, or any
  * component built on `useFocusable`).
- * BoardUI opens and begins closing immediately. The tooltip surface itself is
- * non-interactive, so moving off the trigger never keeps it open and tooltip
+ * The first tooltip waits 300ms, so sweeping the pointer across a toolbar shows
+ * nothing; once one has been open, its neighbours open at once and without
+ * motion. The tooltip surface itself is non-interactive, so moving off the trigger never keeps it open and tooltip
  * copy cannot be selected accidentally.
  */
 
@@ -78,6 +79,7 @@ export interface TooltipProps extends Omit<AriaTooltipProps, "children"> {
 
 export function Tooltip({ children, className, size = "sm", showArrow = true, offset = 10, ...props }: TooltipProps) {
   const direction = useDirection();
+  const instant = useContext(InstantContext);
   return (
     <AriaTooltip
       dir={direction}
@@ -87,13 +89,13 @@ export function Tooltip({ children, className, size = "sm", showArrow = true, of
         cx(
           "pointer-events-none z-120 max-w-[240px] select-none rounded-lg border border-border-button-default bg-background-primary-default text-text-primary shadow-dropdown",
           sizes[size],
-          // Blur + scale in/out. react-aria stamps `data-entering` on mount then
+          // Fade + slight scale in/out. react-aria stamps `data-entering` on mount then
           // removes it (transition to base), and holds the element mounted while
           // `data-exiting` is set so the same transition plays in reverse. The
-          // `transition` utility covers scale, filter (blur) and opacity.
-          "transition duration-200 ease-out",
-          "data-[entering]:scale-90 data-[entering]:opacity-0 data-[entering]:blur-[4px]",
-          "data-[exiting]:scale-90 data-[exiting]:opacity-0 data-[exiting]:blur-[4px]",
+          // `transition` utility covers scale and opacity.
+          instant ? "transition-none" : "transition duration-125 ease-out",
+          "data-[entering]:opacity-0 data-[exiting]:opacity-0",
+          "motion-safe:data-[entering]:scale-95 motion-safe:data-[exiting]:scale-95",
           typeof className === "function" ? className(state) : className,
         )
       }
@@ -125,6 +127,26 @@ export function Tooltip({ children, className, size = "sm", showArrow = true, of
 
 export type TooltipTriggerProps = ComponentProps<typeof AriaTooltipTrigger>;
 
-export function TooltipTrigger({ delay = 0, closeDelay = 0, ...props }: TooltipTriggerProps) {
-  return <AriaTooltipTrigger delay={delay} closeDelay={closeDelay} {...props} />;
+/** True while this tooltip opened right after another one closed: it appears without motion. */
+const InstantContext = createContext(false);
+/** How long after a tooltip closes its neighbours still count as "right after". Matches react-aria's cooldown. */
+const WARM_MS = 500;
+let lastClosedAt = -Infinity;
+
+export function TooltipTrigger({ delay = 300, closeDelay = 0, onOpenChange, ...props }: TooltipTriggerProps) {
+  const [instant, setInstant] = useState(false);
+  return (
+    <InstantContext.Provider value={instant}>
+      <AriaTooltipTrigger
+        delay={delay}
+        closeDelay={closeDelay}
+        onOpenChange={(open) => {
+          if (open) setInstant(performance.now() - lastClosedAt < WARM_MS);
+          else lastClosedAt = performance.now();
+          onOpenChange?.(open);
+        }}
+        {...props}
+      />
+    </InstantContext.Provider>
+  );
 }

@@ -1,12 +1,13 @@
-import { RiBarChartBoxLine, RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
+import { RiFileList3Line, RiRepeatLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LinkIcon } from "@/components/zeke/link-pending";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { SpendActivityCard, type ActivityDayBucket, type SupplierSpendItem } from "@/components/zeke/spend-activity-card";
+import { SpendActivityCard, type SupplierSpendItem } from "@/components/zeke/spend-activity-card";
 import { TaskList, type TaskRow } from "@/components/zeke/task-list";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { getState } from "@/lib/zeke/server";
@@ -26,7 +27,6 @@ import {
   purchaseProgress,
   purchaseRisk,
   supplierById,
-  type Channel,
   type Restock,
   type ZekeState,
 } from "@/lib/zeke/views";
@@ -67,7 +67,6 @@ export default async function HomePage() {
     }
   }
   const topSuppliers = [...supplierSpendMap.values()].sort((a, b) => b.spent - a.spent).slice(0, 5);
-  const activityDays = buildActivityDays(state, 14);
   const counts = purchaseCounts(state);
   const risky = open.filter((r) => purchaseRisk(state, r).atRisk).length;
   const mood = appMood(state);
@@ -111,9 +110,6 @@ export default async function HomePage() {
                 <QuickChip href="/requests/new" icon={RiFileList3Line}>
                   Use a form
                 </QuickChip>
-                <QuickChip href="/insights" icon={RiBarChartBoxLine}>
-                  Spend insights
-                </QuickChip>
               </div>
             </div>
           </div>
@@ -122,11 +118,9 @@ export default async function HomePage() {
         <SpendActivityCard
           currency={state.company.currency}
           spent={spent}
-          orderLimit={state.company.orderLimit}
           openCount={counts.open}
           riskyCount={risky}
           lowStockCount={lowItems.length}
-          days={activityDays}
           suppliers={topSuppliers}
         />
 
@@ -155,36 +149,6 @@ export default async function HomePage() {
       </div>
     </AppShell>
   );
-}
-
-function buildActivityDays(state: ZekeState, count: number): ActivityDayBucket[] {
-  const fmtKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" });
-  const fmtLabel = new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "Asia/Dubai",
-  });
-  const countsByKey = new Map<string, number>();
-  const bump = (iso: string) => {
-    const ms = Date.parse(iso);
-    if (!Number.isFinite(ms)) return;
-    const key = fmtKey.format(new Date(ms));
-    countsByKey.set(key, (countsByKey.get(key) ?? 0) + 1);
-  };
-  for (const a of state.activity) bump(a.at);
-  for (const r of state.restocks) {
-    bump(r.createdAt);
-    for (const t of r.timeline) bump(t.at);
-  }
-  const now = Date.now();
-  const buckets: ActivityDayBucket[] = [];
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now - i * 86_400_000);
-    const key = fmtKey.format(d);
-    buckets.push({ day: fmtLabel.format(d), count: countsByKey.get(key) ?? 0 });
-  }
-  return buckets;
 }
 
 type DecisionRowData = TaskRow;
@@ -311,9 +275,9 @@ function QuickChip({ href, icon: Icon, children }: { href: string; icon: typeof 
   return (
     <Link
       href={href}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-button-default bg-background-primary-default px-3 text-body-2-medium text-text-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md pointer-coarse:h-10 border border-border-button-default bg-background-primary-default px-3 text-body-2-medium text-text-secondary outline-none transition-colors hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
-      <Icon className="size-3.5 text-foreground-icon-tertiary" aria-hidden />
+      <LinkIcon><Icon className="size-3.5 text-foreground-icon-tertiary" /></LinkIcon>
       {children}
     </Link>
   );

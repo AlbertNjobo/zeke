@@ -2,7 +2,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
 import { PurchasesWorkspace, type PurchaseRowItem } from "@/components/zeke/purchases-workspace";
 import { getState } from "@/lib/zeke/server";
-import { formatDeadline, formatMoney, itemById, needsBuyer, pendingDecisions, purchaseCounts, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, purchaseCounts, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +25,16 @@ export default async function ConversationsPage() {
   const rows: PurchaseRowItem[] = purchases.map((r) => {
     const item = itemById(state, r.itemId);
     const risk = purchaseRisk(state, r);
+    const decisions = pendingDecisions(r);
     const baseStatus =
       r.status === "approved" && r.shortlist?.status === "proposed"
         ? { label: "Shortlist ready", tone: "attention" as const }
+        : // An open supplier question comes before the PO, as it does on Overview.
+          decisions[0]?.kind === "question"
+          ? { label: "Question", tone: "attention" as const }
         : (STATUS_LABEL[r.status] ?? { label: r.status, tone: "neutral" as const });
     const needsAction = needsBuyer(r);
-    const failedSend = pendingDecisions(r).some((d) => d.kind === "retry");
+    const failedSend = decisions.some((d) => d.kind === "retry");
     const quotes = quoteCounts(r);
     const steps = purchaseProgress(state, r);
     const activeIdx = steps.findIndex((s) => s.state !== "done");
@@ -57,14 +61,26 @@ export default async function ConversationsPage() {
       bucket,
       statusLabel: failedSend ? "Send failed" : risk.atRisk ? "At risk" : baseStatus.label,
       statusTone: failedSend ? "error" : risk.atRisk ? "attention" : baseStatus.tone,
-      stepText: steps.length > 0 ? `Step ${stepPos}/${steps.length} · ${stepLabel}` : baseStatus.label,
+      stepText: activeIdx < 0 ? (r.status === "skipped" ? "Nothing was sent" : "All steps done") : steps.length > 0 ? `Step ${stepPos}/${steps.length} · ${stepLabel}` : baseStatus.label,
       quotesText: quotes.expected
         ? `${quotes.received}/${quotes.expected} quotes${quotes.failed ? ` · ${quotes.failed} failed` : ""}`
         : quotes.failed
           ? `${quotes.failed} failed`
-          : "Not asked yet",
+          : r.status === "sent"
+            ? "No quotes on record"
+            : r.status === "skipped"
+              ? "Not asked"
+              : "Not asked yet",
       quotesTone: quotes.failed ? "attention" : quotes.received > 0 ? "success" : "neutral",
-      amountText: r.estimate > 0 ? `AED ${formatMoney(r.estimate)}` : "After quotes",
+      // The real figure once there is one; before that, an estimate that says so.
+      amountText:
+        r.status === "blocked" && r.block
+          ? `AED ${formatMoney(r.block.total)}`
+          : r.po
+            ? `AED ${formatMoney(poTotals(r.po, state.company.vatRate).total)}`
+            : r.estimate > 0
+              ? `~AED ${formatMoney(r.estimate)}`
+              : "After quotes",
       dueText: r.status === "sent" || r.status === "skipped" ? "—" : formatDeadline(r.deadline, r.createdAt),
       channels,
       actionLabel: needsAction ? "Review" : "Open",

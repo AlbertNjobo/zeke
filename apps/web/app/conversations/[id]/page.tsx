@@ -75,7 +75,7 @@ export default async function ConversationPage({
   });
 
   return (
-    <AppShell zekeState={threadView(state, restock).face}>
+    <AppShell zekeState={threadView(state, restock).face} fade={false}>
       <RestockConversation
         restock={restock}
         item={itemById(state, restock.itemId)}

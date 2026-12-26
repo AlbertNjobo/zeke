@@ -91,7 +91,7 @@ export function WhatsAppSettings({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="text-headline-semibold text-text-primary">WhatsApp delivery check</h2>
           <p className="text-body-2-regular text-text-secondary">
-            Send a live WhatsApp test message to a supplier number on file to confirm Meta Cloud API permissions and delivery.
+            Send a test WhatsApp to a supplier to check it arrives.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ export function WhatsAppSettings({
             disabled={pending || !whatsappLive}
             onClick={checkTemplate}
           >
-            {pending && activeId === "template" ? "Checking..." : "Check / create zeke_rfq template"}
+            {pending && activeId === "template" ? "Checking..." : "Check message template"}
           </Button>
         </div>
       </div>

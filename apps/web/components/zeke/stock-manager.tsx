@@ -1,6 +1,6 @@
 "use client";
 
-import { RiAddLine, RiArrowRightLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiRepeatLine } from "@remixicon/react";
+import { RiAddLine, RiArrowRightLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiRepeatLine } from "@remixicon/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -8,7 +8,7 @@ import { addStockItem, deleteStockItem, reorderAllLow, reorderItem, updateStockI
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
-import { ReviewBadge, StatRow } from "@/components/zeke/orchestra";
+import { ReviewBadge } from "@/components/zeke/orchestra";
 import { StockBar } from "@/components/zeke/stock-bar";
 import { formatMoney, type ReorderInfo, type StockItem } from "@/lib/zeke/views";
 
@@ -78,17 +78,19 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
             Reorder all low ({lowNotOrdered.length})
           </Button>
         ) : null}
-        <Button
-          size="small"
-          variant="secondary"
-          leadingIcon={adding ? RiCloseLine : RiAddLine}
-          onClick={() => {
-            setAdding((v) => !v);
-            setError(null);
-          }}
-        >
-          {adding ? "Cancel" : "Add stock item"}
-        </Button>
+        {adding ? null : (
+          <Button
+            size="small"
+            variant="secondary"
+            leadingIcon={RiAddLine}
+            onClick={() => {
+              setAdding(true);
+              setError(null);
+            }}
+          >
+            Add stock item
+          </Button>
+        )}
         </div>
       </div>
       {bulkNotice ? (
@@ -288,17 +290,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
               </Button>
             </div>
           </form>
-        ) : (
-          <div className="flex flex-col">
-            <StatRow
-              first
-              label="On hand"
-              value={`${item.onHand} ${item.unit}`}
-              dot={isLow ? "attention" : "success"}
-            />
-            <StatRow label="Reorder level" value={`${item.reorderPoint} ${item.unit}`} />
-          </div>
-        )}
+        ) : null}
       </div>
 
       {!editing && onOrder ? (

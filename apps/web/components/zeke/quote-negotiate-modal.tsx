@@ -213,7 +213,7 @@ export function QuoteNegotiateModal({
                 Cancel
               </Button>
               <Button type="submit" form="negotiate-form" disabled={pending || !message.trim()}>
-                {pending ? "Sending…" : `Send via ${channelLabel[row.channel]}`}
+                {pending ? "Sending…" : row.channel === "phone" ? "Call with this offer" : `Send via ${channelLabel[row.channel]}`}
               </Button>
             </ModalFooter>
           </>

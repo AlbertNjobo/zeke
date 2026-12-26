@@ -1,5 +1,5 @@
 import { effectiveNotificationPrefs } from "@zeke/policies";
-import { isLow, itemById, pendingDecisions, supplierById } from "@zeke/logic";
+import { isLow, itemById, openQuestions, pendingDecisions, supplierById } from "@zeke/logic";
 import { getState } from "@/lib/zeke/server";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     const title = r.request?.need ?? itemById(state, r.itemId)?.name ?? r.itemId;
     const decisions = pendingDecisions(r);
 
-    if (prefs.poReady !== "off" && decisions.some((d) => d.kind === "po") && r.po) {
+    if (prefs.poReady !== "off" && decisions[0]?.kind === "po" && r.po) {
       const sup = supplierById(state, r.po.supplierId)?.name ?? r.po.supplierId;
       const at = r.po.draftedAt;
       items.push({
@@ -55,6 +55,18 @@ export async function GET(request: Request) {
     }
 
     if (prefs.supplierReply !== "off") {
+      const question = openQuestions(r)[0];
+      if (question) {
+        items.push({
+          id: `question-${question.id}`,
+          kind: "supplierReply",
+          title: `Needs your answer · ${title}`,
+          detail: question.text,
+          href: `/conversations/${r.id}#decision-question`,
+          at: question.askedAt,
+          unread: Date.parse(question.askedAt) > readAtMs,
+        });
+      }
       const unreadInbound = r.inbound.filter((m) => !m.readAt);
       for (const msg of unreadInbound.slice(0, 2)) {
         items.push({

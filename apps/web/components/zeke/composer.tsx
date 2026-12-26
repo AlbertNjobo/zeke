@@ -6,7 +6,7 @@ import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { InputBase, TextField } from "@/components/base/input/input";
 import { SpinnerGlyph } from "@/components/base/spinner/spinner";
-import { ZekeBorderBeam, ZekeMetalCircle } from "@/components/zeke/libraries-fx";
+import { ZekeBorderBeam } from "@/components/zeke/libraries-fx";
 import { cx } from "@/utils/cx";
 
 /** The send button's icon while Zeke's page is opening. */
@@ -142,17 +142,14 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
                     disabled={busy}
                     onClick={() => fileInputRef.current?.click()}
                   />
-                  <ZekeMetalCircle preset="silver" strength={0.7}>
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      iconOnly
-                      leadingIcon={navigating ? SendingIcon : RiArrowUpLine}
-                      aria-label={navigating ? "Opening Zeke" : "Send to Zeke"}
-                      disabled={busy}
-                      className="rounded-full text-text-primary hover:bg-transparent active:bg-transparent"
-                    />
-                  </ZekeMetalCircle>
+                  <Button
+                    type="submit"
+                    iconOnly
+                    leadingIcon={navigating ? SendingIcon : RiArrowUpLine}
+                    aria-label={navigating ? "Opening Zeke" : "Send to Zeke"}
+                    disabled={busy}
+                    className="rounded-full"
+                  />
                 </div>
               }
             />

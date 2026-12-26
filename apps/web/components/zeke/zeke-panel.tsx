@@ -20,6 +20,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -116,6 +117,13 @@ function suggestionsFor(pathname: string): { label: string; prompt: string }[] {
   ];
 }
 
+/** Below `md` the panel is full screen. */
+const PHONE = "(max-width: 767px)";
+
+function coversPage() {
+  return window.matchMedia(PHONE).matches;
+}
+
 function pageLabel(pathname: string) {
   if (pathname.startsWith("/conversations/")) return "this purchase";
   if (pathname.startsWith("/conversations")) return "Purchases";
@@ -143,7 +151,8 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     const stored = localStorage.getItem(SESSION_KEY) ?? undefined;
     setSessionId(stored);
     setResumeId(stored);
-    setOpen(localStorage.getItem(OPEN_KEY) === "1");
+    // On a phone the panel covers the page, so it never reopens by itself.
+    setOpen(localStorage.getItem(OPEN_KEY) === "1" && !coversPage());
     setHydrated(true);
   }, []);
 
@@ -237,10 +246,62 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Opening moves focus into the panel (so Escape closes it); closing hands it back to the opener.
+  const panelRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (!hydrated || wasOpen.current === open) return;
+    const first = wasOpen.current === undefined;
+    wasOpen.current = open;
+    if (first) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (open) {
+      openerRef.current = active;
+      panelRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!active || active === document.body || panelRef.current?.contains(active)) {
+      openerRef.current?.focus({ preventScroll: true });
+    }
+    // A chat started in this panel comes back when it reopens, instead of an empty one.
+    if (sessionId && sessionId !== resumeId) {
+      setResumeId(sessionId);
+      setChatKey((k) => k + 1);
+    }
+  }, [open, hydrated, sessionId, resumeId]);
+
+  // On a phone, following a link from the panel shows the page it leads to.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    if (coversPage()) setOpen(false);
+  }, [pathname]);
+
   // The full chat page is already Zeke; the panel would only duplicate it.
   const onChatPage = pathname === "/s" || pathname.startsWith("/s/");
   const showPanel = open && hydrated && !onChatPage;
   const suggestions = suggestionsFor(pathname);
+
+  // Full screen on a phone: the page behind must not scroll with it.
+  useEffect(() => {
+    if (!showPanel) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    // Turning the phone can make the panel a side column, which must let the page scroll again.
+    const phone = window.matchMedia(PHONE);
+    const apply = () => {
+      root.style.overflow = phone.matches ? "hidden" : before;
+    };
+    apply();
+    phone.addEventListener("change", apply);
+    return () => {
+      phone.removeEventListener("change", apply);
+      root.style.overflow = before;
+    };
+  }, [showPanel]);
+
   const reduced = useReducedMotion();
   const direction = useDirection();
   // Slide in from the inline-end edge: the panel sits on the right in LTR and on the left in RTL.
@@ -262,9 +323,14 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>{showPanel ? (
           <motion.aside
             key="zeke-panel"
+            ref={panelRef}
+            tabIndex={-1}
             aria-label="Zeke"
             {...panelMotion}
-            className="fixed inset-0 z-50 flex flex-col bg-background-primary-default md:sticky md:inset-auto md:top-0 md:z-30 md:h-dvh md:w-105 md:shrink-0 md:border-s md:border-separator-border"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.defaultPrevented) setOpen(false);
+            }}
+            className="fixed inset-0 z-50 flex flex-col bg-background-primary-default outline-none md:sticky md:inset-auto md:top-0 md:max-lg:z-50 lg:z-30 md:h-dvh md:w-105 md:shrink-0 md:border-s md:border-separator-border"
           >
             <header className="flex shrink-0 items-center gap-2 border-b border-separator-border px-3 py-2.5">
               <ZekeFace state="idle" size={26} decorative />
@@ -363,28 +429,37 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
   const ctx = useContext(Ctx);
   if (!ctx) return null;
   const { open, toggle } = ctx;
+  const button = (
+    <button
+      type="button"
+      onClick={toggle}
+      onPointerEnter={preloadAgentChat}
+      onFocus={preloadAgentChat}
+      aria-pressed={open}
+      aria-keyshortcuts="Meta+J Control+J"
+      className={cx(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        open
+          ? "border-accent-300 bg-background-secondary-default text-text-primary"
+          : "border-border-button-default bg-background-primary-default text-text-primary hover:bg-background-secondary-hover",
+        className,
+      )}
+    >
+      <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
+      {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
+      {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
+    </button>
+  );
+  // One metallic ring in the app: the header's Ask Zeke. The phone top bar's icon stays plain.
+  return compact ? button : <LazyMetalFrame>{button}</LazyMetalFrame>;
+}
+
+/** Ask Zeke in a page header. Below laptop width the top bar already has it, so the header leaves it out. */
+export function HeaderAskZeke() {
   return (
-    <LazyMetalFrame>
-      <button
-        type="button"
-        onClick={toggle}
-        onPointerEnter={preloadAgentChat}
-        onFocus={preloadAgentChat}
-        aria-pressed={open}
-        aria-keyshortcuts="Meta+J Control+J"
-        className={cx(
-          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-body-2-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-          open
-            ? "border-accent-300 bg-background-secondary-default text-text-primary"
-            : "border-border-button-default bg-background-primary-default text-text-primary hover:bg-background-secondary-hover",
-          className,
-        )}
-      >
-        <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
-        {compact ? <span className="sr-only">Ask Zeke</span> : <span>Ask Zeke</span>}
-        {compact ? null : <kbd className="hidden rounded bg-background-secondary-default px-1 font-mono text-caption-2-medium text-text-secondary lg:inline">⌘J</kbd>}
-      </button>
-    </LazyMetalFrame>
+    <span className="hidden lg:inline-flex">
+      <AskZekeButton />
+    </span>
   );
 }
 

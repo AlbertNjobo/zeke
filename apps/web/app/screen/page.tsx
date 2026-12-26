@@ -1,9 +1,7 @@
 import { RiCheckLine, RiLockLine } from "@remixicon/react";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
-import { CharacterSettings } from "@/components/zeke/character-settings";
 import { channelIcon } from "@/components/zeke/channel";
 import { LiveWave, Wallpaper } from "@/components/zeke/live-screen";
-import { ReviewBadge } from "@/components/zeke/orchestra";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { cx } from "@/utils/cx";
 
@@ -31,16 +29,11 @@ const DOCK_CHANNELS = [
 export default function ScreenPage() {
   return (
     <AppShell zekeState="working">
-      <PageHeader title="Appearance">
-        <ReviewBadge tone="neutral">Call Preview &amp; Character</ReviewBadge>
-      </PageHeader>
+      <PageHeader title="Sample supplier call" />
 
       <div className="mx-auto flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
-        <CharacterSettings />
-
         <section className="flex flex-col gap-2.5" aria-label="Supplier call preview">
           <div className="flex items-center gap-2">
-            <h2 className="text-headline-semibold text-text-primary">Supplier call preview</h2>
             <span className="text-body-2-regular text-text-secondary">
               Illustration of how Zeke captures quotes without agreeing to terms
             </span>

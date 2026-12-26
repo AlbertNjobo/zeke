@@ -5,7 +5,7 @@ import { AppShell, DetailHeader } from "@/components/zeke/app-shell";
 import { Fact } from "@/components/zeke/conversation-parts";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { getState } from "@/lib/zeke/server";
-import { formatDeadline, formatMoney, itemById, longTime, poTotals, supplierById } from "@/lib/zeke/views";
+import { formatDeadline, formatMoney, itemById, longTime, pendingDecisions, poTotals, supplierById } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 export const dynamic = "force-dynamic";
@@ -72,13 +72,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               href={`/conversations/${r.id}?tab=tasks`}
               className="inline-flex h-9 items-center rounded-2lg border border-border-button-default bg-background-primary-default px-3 text-body-medium text-text-primary shadow-xs outline-none hover:border-border-button-hover hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
             >
-              {po.status === "approved" ? "Send from the purchase" : "Review and approve"}
+              {po.status === "approved" ? "Send from the purchase" : pendingDecisions(r)[0]?.kind === "question" ? "Answer the supplier first" : "Review and approve"}
             </Link>
           ) : null
         }
       />
 
-      <nav aria-label="Purchase order sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-8">
+      <nav aria-label="Purchase order sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-5 md:px-8">
         {TABS.map((t) => (
           <Link
             key={t.id}

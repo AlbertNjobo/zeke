@@ -1,6 +1,5 @@
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { InsightsWorkspace } from "@/components/zeke/insights-workspace";
-import { ReviewBadge } from "@/components/zeke/orchestra";
 import { getState } from "@/lib/zeke/server";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +12,6 @@ export default async function InsightsPage() {
     <AppShell live={false}>
       <PageHeader>
         <h1 className="text-title-2-semibold tracking-tight text-text-primary">Insights</h1>
-        <ReviewBadge tone="neutral">OpenUI</ReviewBadge>
         <span className="text-body-2-regular text-text-secondary">
           Live charts, spend breakdowns, and supplier comparisons generated from Zeke&apos;s data
         </span>

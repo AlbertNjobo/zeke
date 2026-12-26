@@ -5,8 +5,9 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
+import { HandoffTitle } from "@/components/zeke/title-handoff";
 import { ZekeFace } from "@/components/zeke/zeke-face";
-import { AskZekeButton } from "@/components/zeke/zeke-panel";
+import { HeaderAskZeke } from "@/components/zeke/zeke-panel";
 import type { ZekeMood as ZekeState } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -140,9 +141,7 @@ export function RecordHeader({
         {backLabel}
       </Link>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="min-w-0 text-title-2-semibold tracking-tight text-text-primary">
-          <bdi dir="auto">{title}</bdi>
-        </h1>
+        <HandoffTitle title={title} className="text-title-2-semibold tracking-tight text-text-primary" />
         {id ? <span className="font-mono text-caption-1-medium text-text-tertiary">{id}</span> : null}
         <span
           className={cx(
@@ -161,7 +160,7 @@ export function RecordHeader({
         ) : null}
         <div className="ms-auto flex items-center gap-2">
           {aside}
-          <AskZekeButton />
+          <HeaderAskZeke />
         </div>
       </div>
     </header>
@@ -216,7 +215,7 @@ export function RecordTabs({
 }) {
   const reduced = useReducedMotion();
   return (
-    <nav aria-label="Purchase sections" className="flex gap-1 overflow-x-auto border-b border-separator-border px-5 md:px-7">
+    <nav aria-label="Purchase sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-separator-border px-5 md:px-7">
       {RECORD_TABS.map((t) => {
         const on = t.id === active;
         const count = counts[t.id];
