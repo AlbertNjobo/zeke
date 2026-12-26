@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { approvePo, approvePoRole, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
+import { approvePo, approvePoRole, approveRestock, approveShortlist, answerQuestion, compareNow, confirmQuote, deletePurchase, requestAgain, deliverDemoReplies, holdPo, rejectShortlist, resolveBlock, retryDiscovery, retryFailedRfqs, dropFailedRfqs, sendApprovedPo, skipRestock, stopDiscovery, updatePurchaseDetails } from "@/app/actions";
 import { matchApprovalRule } from "@zeke/policies";
 import { PostPoPanel } from "@/components/zeke/post-po-panel";
 import { Button } from "@/components/base/buttons/button";
@@ -213,7 +213,23 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
       <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 transition-opacity duration-150 ease-out starting:opacity-0 md:px-7">
         {/* 0. What is due. */}
         {/* Left out where the card just below already says it: approvals, questions and sent orders. */}
-        {r.status !== "sent" && (!decision || decision.kind === "blocked" || decision.kind === "retry") ? (
+        {view.poAwaitingSend && !decision ? (
+          <section
+            aria-label="Purchase order not sent"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-accent-200 bg-accent-50/60 px-4 py-3 shadow-card"
+          >
+            <span className="min-w-0 flex-1 basis-60 text-body-2-regular text-text-primary">
+              {view.poAwaitingSend} is approved but not sent yet.
+            </span>
+            <Button
+              disabled={pending}
+              isLoading={running === "send-po"}
+              onClick={() => run("send-po", () => sendApprovedPo(r.id), `${view.poAwaitingSend} sent.`)}
+            >
+              {running === "send-po" ? "Sending…" : "Send now"}
+            </Button>
+          </section>
+        ) : r.status !== "sent" && (!decision || decision.kind === "blocked" || decision.kind === "retry") ? (
           <DueBanner view={view} href={decision ? `#decision-${decision.kind}` : undefined} />
         ) : null}
 

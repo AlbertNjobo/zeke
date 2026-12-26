@@ -162,6 +162,8 @@ export function purchaseProgress(state: ZekeState, r: Restock, now = Date.now())
   steps.push(
     r.status === "sent"
       ? { id: "po", label: `${r.po?.number ?? "PO"} sent`, state: "done", detail: r.po?.simulated ? "Test mode: not really sent" : undefined }
+      : r.po?.status === "approved"
+        ? { id: "po", label: `Send ${r.po.number}`, state: "needs-you", detail: "Approved, not sent yet" }
       : r.status === "po-review"
         ? { id: "po", label: `Approve ${r.po?.number ?? "the PO"}`, state: questions > 0 ? "todo" : "needs-you", detail: r.po?.status === "held" ? "Held, not sent" : undefined }
         : { id: "po", label: "Approve the purchase order", state: "todo" },

@@ -407,9 +407,9 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                   <Link
                     href={row.href}
                     onClick={recordTitleHandoff}
-                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring lg:grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_7rem_6rem_auto]"
+                    className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @3xl:grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_7rem_6rem_auto]"
                   >
-                    <ReviewBadge tone={row.statusTone} className="hidden justify-self-start lg:inline-flex">
+                    <ReviewBadge tone={row.statusTone} className="hidden justify-self-start @3xl:inline-flex">
                       {row.statusLabel}
                     </ReviewBadge>
 
@@ -418,7 +418,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                         <span data-handoff-title className="truncate text-body-medium text-text-primary">
                           <bdi dir="auto">{row.title}</bdi>
                         </span>
-                        <ReviewBadge tone={row.statusTone} className="lg:hidden">
+                        <ReviewBadge tone={row.statusTone} className="@3xl:hidden">
                           {row.statusLabel}
                         </ReviewBadge>
                       </div>
@@ -427,7 +427,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                       </span>
                     </div>
 
-                    <div className="hidden min-w-0 items-center gap-2 lg:flex">
+                    <div className="hidden min-w-0 items-center gap-2 @3xl:flex">
                       <span
                         className={cx(
                           "size-1.5 shrink-0 rounded-full",
@@ -454,11 +454,11 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                       ) : null}
                     </div>
 
-                    <span className="hidden text-end text-body-2-medium tabular-nums text-text-primary lg:block">
+                    <span className="hidden text-end text-body-2-medium tabular-nums text-text-primary @3xl:block">
                       {row.amountText}
                     </span>
 
-                    <span className="hidden text-end text-caption-1-regular text-text-secondary lg:block">
+                    <span className="hidden text-end text-caption-1-regular text-text-secondary @3xl:block">
                       {row.dueText}
                     </span>
 

@@ -118,8 +118,10 @@ function suggestionsFor(pathname: string): { label: string; prompt: string }[] {
 }
 
 /** Below `md` the panel is full screen. */
+const PHONE = "(max-width: 767px)";
+
 function coversPage() {
-  return window.matchMedia("(max-width: 767px)").matches;
+  return window.matchMedia(PHONE).matches;
 }
 
 function pageLabel(pathname: string) {
@@ -257,10 +259,17 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     if (open) {
       openerRef.current = active;
       panelRef.current?.focus({ preventScroll: true });
-    } else if (!active || active === document.body || panelRef.current?.contains(active)) {
+      return;
+    }
+    if (!active || active === document.body || panelRef.current?.contains(active)) {
       openerRef.current?.focus({ preventScroll: true });
     }
-  }, [open, hydrated]);
+    // A chat started in this panel comes back when it reopens, instead of an empty one.
+    if (sessionId && sessionId !== resumeId) {
+      setResumeId(sessionId);
+      setChatKey((k) => k + 1);
+    }
+  }, [open, hydrated, sessionId, resumeId]);
 
   // On a phone, following a link from the panel shows the page it leads to.
   const lastPath = useRef(pathname);
@@ -277,11 +286,18 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
 
   // Full screen on a phone: the page behind must not scroll with it.
   useEffect(() => {
-    if (!showPanel || !coversPage()) return;
+    if (!showPanel) return;
     const root = document.documentElement;
     const before = root.style.overflow;
-    root.style.overflow = "hidden";
+    // Turning the phone can make the panel a side column, which must let the page scroll again.
+    const phone = window.matchMedia(PHONE);
+    const apply = () => {
+      root.style.overflow = phone.matches ? "hidden" : before;
+    };
+    apply();
+    phone.addEventListener("change", apply);
     return () => {
+      phone.removeEventListener("change", apply);
       root.style.overflow = before;
     };
   }, [showPanel]);
