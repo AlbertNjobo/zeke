@@ -1,6 +1,6 @@
 "use client";
 
-import { RiAlertLine, RiArrowDownSLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiInboxArchiveLine, RiRepeatLine, RiShieldCheckLine, RiSparkling2Line } from "@remixicon/react";
+import { RiAlertLine, RiArrowDownSLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiInboxArchiveLine, RiRepeatLine, RiShieldCheckLine } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { blockOptions, type BlockChoice } from "@/lib/zeke/block-choices";
@@ -34,7 +34,9 @@ import { ReviewBadge } from "@/components/zeke/orchestra";
 import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { DueBanner, EmailPreview, QuoteCompare, ZekeAtWork, priceVerdictText } from "@/components/zeke/purchase-sections";
 import {
+  daysLate,
   formatDeadline,
+  lateLabel,
   formatMoney,
   longTime,
   openQuestions,
@@ -97,6 +99,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const poSupplier = r.po ? suppliers.find((s) => s.id === r.po?.supplierId) : undefined;
   const poTotal = r.po ? poTotals(r.po, company.vatRate).total : 0;
   const deadline = formatDeadline(r.deadline, r.createdAt);
+  const late = daysLate(r);
   const title = r.request?.need ?? item?.name ?? r.itemId;
   const recordId = r.po?.number ?? `${r.origin === "request" ? "REQ" : "RST"}-${r.id.slice(-4).toUpperCase()}`;
   const decision = pendingDecisions(r)[0];
@@ -197,7 +200,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         id={recordId}
         status={statusChip}
         due={r.status === "sent" || r.status === "skipped" ? undefined : deadline}
-        estCompletion={view.estCompletion}
+        estCompletion={r.delivery ? undefined : view.estCompletion}
+        late={late ? lateLabel(late) : undefined}
         aside={
           <div className="flex items-center gap-2">
             <JustNowBadge show={justUpdated} />
@@ -436,7 +440,6 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
         {decision?.kind === "po" && r.po ? (
           <Indented id="decision-po" className="flex flex-col gap-3.5 rounded-xl border border-accent-200 bg-background-primary-default p-4">
             <span className="flex items-center gap-1.5 text-caption-1-medium text-accent-700">
-              <RiSparkling2Line className="size-3.5" aria-hidden />
               Drafted by Zeke · the best quote, inside your cap
             </span>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -460,7 +463,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               <Fact label="Quantity">
                 <span className="text-headline-medium tabular-nums">{r.po.quantity}</span> {unit}
               </Fact>
-              <Fact label="Delivered by">
+              <Fact label="Due by">
                 <span className="text-headline-medium">{formatDeadline(r.po.deliverBy, r.po.draftedAt)}</span>
               </Fact>
             </dl>
@@ -586,7 +589,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               facts={[
                 { label: "Total incl. VAT", value: `AED ${formatMoney(poTotal)}` },
                 { label: "Quantity", value: `${r.po.quantity} ${unit}` },
-                { label: "Delivered by", value: formatDeadline(r.po.deliverBy, r.po.draftedAt) },
+                { label: "Due by", value: formatDeadline(r.po.deliverBy, r.po.draftedAt) },
               ]}
               justSent={!openedSent}
             >
@@ -619,6 +622,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
               itemName={item?.name}
               delivery={r.delivery}
               invoice={r.invoice}
+              daysLate={late}
             />
           </>
         ) : null}
@@ -722,6 +726,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             quantity={r.quantity}
             unit={unit}
             chosen={r.po?.supplierId}
+            settled={r.status === "sent"}
             pending={pending}
             isFresh={(supplierId) => !openedQuotes.has(supplierId)}
             onConfirm={(supplierId) => run(`confirm-quote:${supplierId}`, () => confirmQuote(r.id, supplierId), "Confirmed. Zeke will compare again.")}
@@ -851,7 +856,6 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-body-2-semibold text-text-primary">
-                  <RiSparkling2Line className="size-3.5 text-accent-600" aria-hidden />
                   What Zeke has learned
                 </span>
                 <Link
@@ -865,9 +869,9 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 {contextLessons.map((lesson) => (
                   <li
                     key={lesson.id}
-                    className="rounded-lg bg-background-secondary-default/70 px-3 py-2 text-caption-1-regular text-text-secondary"
+                    className="rounded-lg bg-background-secondary-default/70 px-3 py-2 text-body-2-regular text-text-secondary"
                   >
-                    <span className="me-1.5 text-caption-1-medium text-text-primary">
+                    <span className="me-1.5 text-body-2-medium text-text-primary">
                       {lesson.source === "manual" ? "Rule:" : "Learned:"}
                     </span>
                     {lesson.rule}
@@ -877,11 +881,16 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
             </section>
           ) : null}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-xl border border-border-button-default bg-background-primary-default px-4.5 py-4 shadow-card md:grid-cols-3 @5xl:grid-cols-1">
-            <Fact label="Quantity">{r.quantity} {unit}</Fact>
-            <Fact label="Due">{deadline}</Fact>
-            <Fact label={r.status === "blocked" && r.block ? "Best quote" : r.po ? "PO total" : "Estimate"}>
-              {r.status === "blocked" && r.block ? `AED ${formatMoney(r.block.total)} incl. VAT` : r.po ? `AED ${formatMoney(poTotal)} incl. VAT` : r.estimate > 0 ? `About AED ${formatMoney(r.estimate)} incl. VAT` : "After quotes"}
-            </Fact>
+            {/* A sent order says these three on its own card, so they aren't repeated here. */}
+            {r.status !== "sent" ? (
+              <>
+                <Fact label="Quantity">{r.quantity} {unit}</Fact>
+                <Fact label="Due">{deadline}</Fact>
+                <Fact label={r.status === "blocked" && r.block ? "Best quote" : r.po ? "PO total" : "Estimate"}>
+                  {r.status === "blocked" && r.block ? `AED ${formatMoney(r.block.total)} incl. VAT` : r.po ? `AED ${formatMoney(poTotal)} incl. VAT` : r.estimate > 0 ? `About AED ${formatMoney(r.estimate)} incl. VAT` : "After quotes"}
+                </Fact>
+              </>
+            ) : null}
             <Fact label="Spend cap">
               <span className="tabular-nums">AED {formatMoney(company.orderLimit)} per order</span>
               {r.status !== "blocked" && ((r.po && poTotal <= company.orderLimit) || (!r.po && r.estimate > 0 && r.estimate <= company.orderLimit)) ? (

@@ -6,7 +6,7 @@ import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { Fact } from "@/components/zeke/conversation-parts";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { formatDeadline, type Restock, type Supplier } from "@/lib/zeke/views";
+import { daysLate, formatDeadline, lateLabel, type Restock, type Supplier } from "@/lib/zeke/views";
 
 /**
  * The record a thread belongs to, beside the conversation (Front, Missive, HubSpot): who the
@@ -28,6 +28,7 @@ export function InboxContext({
 }) {
   const Icon = supplier ? channelIcon[supplier.preferredChannel] : null;
   const fade = useScrollFade();
+  const late = restock ? daysLate(restock) : undefined;
   return (
     <aside aria-label="About this conversation" className="relative hidden w-80 shrink-0 border-s border-separator-border xl:flex">
       <div onScroll={fade.onScroll} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
@@ -63,7 +64,10 @@ export function InboxContext({
           <span className="text-headline-medium"><bdi dir="auto">{itemName ?? "Item"}</bdi></span>
           <dl className="grid grid-cols-2 gap-3">
             <Fact label="Quantity">{restock.quantity}</Fact>
-            <Fact label="Due">{formatDeadline(restock.deadline, restock.createdAt)}</Fact>
+            <Fact label="Due">
+              {formatDeadline(restock.deadline, restock.createdAt)}
+              {late ? <span className="block text-body-2-medium text-text-error-primary">{lateLabel(late)}</span> : null}
+            </Fact>
           </dl>
           {step ? <p className="text-body-2-regular text-text-secondary">Now: {step}</p> : null}
           <Link href={`/conversations/${restock.id}`} className="inline-flex items-center gap-1 text-body-2-medium text-accent-700 hover:underline">

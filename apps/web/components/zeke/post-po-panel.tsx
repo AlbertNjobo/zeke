@@ -11,9 +11,9 @@ import { useState, useTransition } from "react";
 import { checkOrderInvoice, markOrderReceived } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
-import { Switch } from "@/components/base/switch/switch";
+import { Radio, RadioGroup } from "@/components/base/radio/radio";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { formatMoney, longTime } from "@/lib/zeke/views";
+import { formatMoney, lateLabel, longTime } from "@/lib/zeke/views";
 import type { DeliveryReceipt, InvoiceCheck, PurchaseOrder } from "@zeke/types";
 
 interface PostPoPanelProps {
@@ -25,6 +25,8 @@ interface PostPoPanelProps {
   itemName?: string;
   delivery?: DeliveryReceipt;
   invoice?: InvoiceCheck;
+  /** Days past the delivery date, while it hasn't been marked received. */
+  daysLate?: number;
 }
 
 export function PostPoPanel({
@@ -36,17 +38,19 @@ export function PostPoPanel({
   itemName,
   delivery,
   invoice,
+  daysLate,
 }: PostPoPanelProps) {
   const router = useRouter();
-  const [qtyReceived, setQtyReceived] = useState(String(delivery?.quantityReceived ?? po.quantity));
-  const [onTime, setOnTime] = useState(delivery?.onTime ?? true);
+  const [qtyReceived, setQtyReceived] = useState(delivery ? String(delivery.quantityReceived) : "");
+  // Nothing is answered in advance: what arrived, when, and what was billed are for the buyer to read off.
+  const [arrival, setArrival] = useState<"on-time" | "late" | null>(null);
   const [conditionNote, setConditionNote] = useState(delivery?.conditionNote ?? "");
   const [deliveryPending, startDelivery] = useTransition();
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
 
   const [invoiceNumber, setInvoiceNumber] = useState(invoice?.number ?? "");
   const [invoiceTotal, setInvoiceTotal] = useState(
-    invoice ? String(invoice.amountInclVat) : poTotal.toFixed(2),
+    invoice ? String(invoice.amountInclVat) : "",
   );
   const [invoiceNote, setInvoiceNote] = useState(invoice?.note ?? "");
   const [recheckInvoice, setRecheckInvoice] = useState(false);
@@ -56,10 +60,18 @@ export function PostPoPanel({
   function handleMarkReceived(event: React.FormEvent) {
     event.preventDefault();
     setDeliveryError(null);
+    if (!qtyReceived.trim()) {
+      setDeliveryError("Enter how many arrived.");
+      return;
+    }
+    if (!arrival) {
+      setDeliveryError("Choose whether it arrived on time or late.");
+      return;
+    }
     startDelivery(async () => {
       const res = await markOrderReceived(restockId, {
         quantityReceived: Number(qtyReceived),
-        onTime,
+        onTime: arrival === "on-time",
         conditionNote,
       });
       if (!res.ok) {
@@ -105,7 +117,7 @@ export function PostPoPanel({
               {delivery.onTime ? "Received on time" : "Received late"}
             </ReviewBadge>
           ) : (
-            <ReviewBadge tone="neutral">Awaiting delivery</ReviewBadge>
+            <ReviewBadge tone={daysLate ? "error" : "neutral"}>{daysLate ? lateLabel(daysLate) : "Awaiting delivery"}</ReviewBadge>
           )}
         </div>
 
@@ -130,28 +142,31 @@ export function PostPoPanel({
           </div>
         ) : (
           <form onSubmit={handleMarkReceived} className="flex flex-col gap-3" noValidate>
-            <p className="text-caption-1-regular text-text-secondary">
-              Confirm arrival to add {po.quantity} {unit} back to stock and update supplier reliability.
+            <p className="text-body-2-regular text-text-secondary">
+              Count what arrived. It goes into stock and counts towards the supplier&apos;s on-time record.
             </p>
-            <div className="flex flex-wrap items-end gap-3">
-              <Input
-                label={`Quantity received (${unit})`}
+            <Input
+                label="Quantity received"
+                hint={`You ordered ${po.quantity} ${unit}`}
                 type="number"
                 inputMode="numeric"
                 size="small"
                 value={qtyReceived}
                 onChange={setQtyReceived}
-                className="w-36"
                 isRequired
               />
-              <div className="pb-1.5">
-                <Switch isSelected={onTime} onChange={setOnTime}>
-                  Delivered on time
-                </Switch>
-              </div>
-            </div>
+            <RadioGroup
+              aria-label="Did it arrive on time?"
+              value={arrival}
+              onChange={(v) => setArrival(v === "late" ? "late" : "on-time")}
+              orientation="horizontal"
+              className="flex flex-row flex-wrap gap-x-5 gap-y-2"
+            >
+              <Radio value="on-time" size="sm">Arrived on time</Radio>
+              <Radio value="late" size="sm">Arrived late</Radio>
+            </RadioGroup>
             <Input
-              label="Condition / receipt note (optional)"
+              label="Note (optional)"
               size="small"
               placeholder="Intact, signed by clinic storekeeper…"
               value={conditionNote}
@@ -220,10 +235,10 @@ export function PostPoPanel({
           </div>
         ) : (
           <form onSubmit={handleCheckInvoice} className="flex flex-col gap-3" noValidate>
-            <p className="text-caption-1-regular text-text-secondary">
-              Compare supplier invoice against {po.number} ({currency} {formatMoney(poTotal)} incl. VAT).
+            <p className="text-body-2-regular text-text-secondary">
+              Type the figures from the supplier&apos;s invoice. Zeke compares them with {po.number}, {currency} {formatMoney(poTotal, 2)} incl. VAT.
             </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="flex flex-col gap-3">
               <Input
                 label="Invoice number"
                 size="small"
@@ -234,6 +249,7 @@ export function PostPoPanel({
               />
               <Input
                 label={`Invoice total (${currency} incl. VAT)`}
+                placeholder="0.00"
                 type="number"
                 inputMode="decimal"
                 size="small"

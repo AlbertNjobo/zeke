@@ -2,12 +2,12 @@
 
 import {
   RiAlertLine,
+  RiArrowDownSLine,
   RiCheckLine,
   RiDoubleQuotesL,
   RiErrorWarningLine,
   RiLoader4Line,
   RiMailLine,
-  RiSparkling2Line,
   RiTimeLine,
 } from "@remixicon/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -15,7 +15,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
-import { AnimatedCollapse, BarFill, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING, SOFT_SPRING, SpendCapBar, ValueSwap } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, SNAP_SPRING, SOFT_SPRING, SpendCapBar, ValueSwap } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
 import { formatMoney } from "@/lib/zeke/views";
@@ -102,7 +102,6 @@ export function ZekeAtWork({ view, footer }: { view: PurchaseView; footer?: Reac
     <ZekeBorderBeam size="sm" colorVariant="sunset" strength={0.35} active={isWorking} borderRadius={12}>
       <section aria-label="What Zeke is doing" className="flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
       <header className="flex items-center gap-2 border-b border-separator-border px-4 py-3">
-        <RiSparkling2Line className="size-4 text-accent-600" aria-hidden />
         <h2 className="text-body-semibold text-text-primary">Zeke at work</h2>
         <span className="ms-auto rounded-md bg-background-secondary-default px-2 py-0.5 text-caption-1-medium text-text-secondary">{view.agent}</span>
       </header>
@@ -139,10 +138,10 @@ export function ZekeAtWork({ view, footer }: { view: PurchaseView; footer?: Reac
               <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
                 <div className="flex items-baseline gap-2">
                   <span className={cx("text-body-2-medium", s.state === "todo" ? "text-text-tertiary" : "text-text-primary")}>{s.label}</span>
-                  <span className="ms-auto shrink-0 text-caption-1-regular text-text-tertiary">{s.owner}</span>
+                  <span className="ms-auto shrink-0 text-body-2-regular text-text-tertiary">{s.owner}</span>
                 </div>
                 <AnimatedCollapse open={Boolean(isCurrent && s.detail)}>
-                  <p className="pt-0.5 text-caption-1-regular text-text-secondary">{s.detail}</p>
+                  <p className="pt-0.5 text-body-2-regular text-text-secondary">{s.detail}</p>
                 </AnimatedCollapse>
               </div>
             </li>
@@ -195,40 +194,41 @@ export function priceVerdictText(row: QuoteRow, currency: string): { label: stri
   const ref = `${currency} ${formatMoney(p.usual, 2)} (${p.usualFrom})`;
   if (p.verdict === "high") return { label: `High · ${pct}% over usual`, tone: "high", detail: `${currency} ${diff} a unit more than ${ref}.` };
   if (p.verdict === "good") return { label: `Good price · ${pct}% under`, tone: "good", detail: `${currency} ${diff} a unit less than ${ref}.` };
-  return { label: "Normal price", tone: "normal", detail: `Within ${pct}% of ${ref}.` };
+  return { label: pct === 0 ? "Usual price" : `Normal price · ${pct}% ${(p.diff ?? 0) > 0 ? "over" : "under"}`, tone: "normal", detail: `Within ${pct}% of ${ref}.` };
 }
+
+/** The bar runs from this far under the usual price to this far over it, on every quote. */
+const PRICE_BAR_RANGE = 0.5;
 
 export function PriceBar({ row, currency }: { row: QuoteRow; currency: string }) {
   const reduced = useReducedMotion();
   const p = row.price;
   if (!p) return null;
-  const span = p.max - p.min || p.max || 1;
-  const pos = (n: number) => (p.max === p.min ? 50 : 4 + ((n - p.min) / span) * 92);
   const v = priceVerdictText(row, currency);
+  // The usual price sits in the middle and the scale never changes, so 1% over always looks like 1% over.
+  const pos = p.usual ? Math.min(98, Math.max(2, 50 + ((p.perUnit - p.usual) / p.usual / PRICE_BAR_RANGE) * 50)) : undefined;
+  const tone = v.tone === "high" ? "bg-text-error-primary" : v.tone === "good" ? "bg-state-success-mark" : "bg-text-primary";
   return (
     <div className="flex flex-col gap-1.5">
-      <div
-        className="relative h-1.5 rounded-full bg-chart-track"
-        role="img"
-        aria-label={`This quote ${currency} ${formatMoney(p.perUnit, 2)} a unit${p.usual !== undefined ? `, usual ${currency} ${formatMoney(p.usual, 2)}` : ""}. ${v.label}.`}
-      >
-        <BarFill
-          pct={pos(p.perUnit)}
-          className={v.tone === "high" ? "bg-text-error-primary/70" : v.tone === "good" ? "bg-state-success-mark/70" : "bg-foreground-icon-quaternary"}
-        />
-        {p.usual !== undefined ? (
-          <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-text-primary" style={{ insetInlineStart: `${pos(p.usual)}%` }} title={`Usual ${currency} ${formatMoney(p.usual, 2)}`} />
-        ) : null}
-        <motion.span
-          initial={reduced ? false : { opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={reduced ? INSTANT : SOFT_SPRING}
-          className={cx("absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background-primary-default shadow-sm rtl:translate-x-1/2", v.tone === "high" ? "bg-text-error-primary" : v.tone === "good" ? "bg-state-success-mark" : "bg-text-primary")}
-          style={{ insetInlineStart: `${pos(p.perUnit)}%` }}
-        />
-      </div>
-      <div className="flex items-center justify-between gap-2 text-caption-1-regular">
-        <span className={cx("text-caption-1-medium", v.tone === "high" ? "text-text-error-primary" : v.tone === "good" ? "text-state-success-text" : "text-text-secondary")}>{v.label}</span>
+      {pos !== undefined ? (
+        <div
+          className="relative h-1.5 rounded-full bg-chart-track"
+          role="img"
+          aria-label={`This quote ${currency} ${formatMoney(p.perUnit, 2)} a unit, usual ${currency} ${formatMoney(p.usual ?? 0, 2)}. ${v.label}.`}
+        >
+          <span className={cx("absolute inset-y-0", tone)} style={{ insetInlineStart: `${Math.min(50, pos)}%`, width: `${Math.abs(pos - 50)}%` }} />
+          <span className="absolute -top-1 h-3.5 w-0.5 -translate-x-1/2 rounded-full bg-text-primary rtl:translate-x-1/2" style={{ insetInlineStart: "50%" }} title={`Usual ${currency} ${formatMoney(p.usual ?? 0, 2)}`} />
+          <motion.span
+            initial={reduced ? false : { opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={reduced ? INSTANT : SOFT_SPRING}
+            className={cx("absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background-primary-default shadow-sm rtl:translate-x-1/2", tone)}
+            style={{ insetInlineStart: `${pos}%` }}
+          />
+        </div>
+      ) : null}
+      <div className="flex items-center justify-between gap-2 text-body-2-regular tabular-nums">
+        <span className={cx("text-body-2-medium", v.tone === "high" ? "text-text-error-primary" : v.tone === "good" ? "text-state-success-text" : "text-text-secondary")}>{v.label}</span>
         {p.usual !== undefined ? <span className="text-text-tertiary">Usual {currency} {formatMoney(p.usual, 2)}</span> : null}
       </div>
     </div>
@@ -252,6 +252,7 @@ export function QuoteCompare({
   onConfirm,
   footer,
   isFresh,
+  settled = false,
 }: {
   restockId: string;
   rows: QuoteRow[];
@@ -265,18 +266,15 @@ export function QuoteCompare({
   footer?: ReactNode;
   /** Whether this supplier's quote arrived while the page was open. */
   isFresh?: (supplierId: string) => boolean;
+  /** The order has gone out: one line says who won, and the cards open on request. */
+  settled?: boolean;
 }) {
   const reduced = useReducedMotion();
+  const [open, setOpen] = useState(false);
   const pick = chosen ?? rows.find((r) => r.recommended)?.supplierId;
   const sorted = [...rows].sort((a, b) => Number(b.supplierId === pick) - Number(a.supplierId === pick) || Number(b.eligible) - Number(a.eligible));
-  return (
-    <section aria-label="Quotes" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-headline-medium text-text-primary">Quotes</h2>
-        <span className="text-caption-1-regular text-text-tertiary">
-          <ValueSwap value={rows.length} /> in · {quantity} {unit} · totals incl. VAT
-        </span>
-      </div>
+  const winner = rows.find((r) => r.supplierId === pick);
+  const cards = (
       <div className="flex flex-col gap-3">
         {sorted.map((row) => (
           // A quote that lands while you watch rises into place, and the others make room for it.
@@ -303,6 +301,31 @@ export function QuoteCompare({
           </motion.div>
         ))}
       </div>
+  );
+  return (
+    <section aria-label="Quotes" className="flex flex-col gap-3">
+      {settled ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-button-default bg-background-primary-default px-4.5 py-3.5 text-start text-body-medium shadow-card outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        >
+          <span className="min-w-0">
+            {rows.length === 1 ? "The quote" : `All ${rows.length} quotes`}
+            {winner ? <span className="text-body-2-regular text-text-secondary"> · {winner.supplier} won at {winner.total}</span> : null}
+          </span>
+          <RiArrowDownSLine className={cx("size-4.5 shrink-0 text-foreground-icon-tertiary transition-transform duration-200", open && "rotate-180")} aria-hidden />
+        </button>
+      ) : (
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-headline-medium text-text-primary">Quotes</h2>
+          <span className="text-body-2-regular text-text-tertiary">
+            <ValueSwap value={rows.length} /> in · {quantity} {unit} · totals incl. VAT
+          </span>
+        </div>
+      )}
+      {settled ? <AnimatedCollapse open={open}>{cards}</AnimatedCollapse> : cards}
       {footer}
     </section>
   );
@@ -339,7 +362,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body-semibold text-text-primary">{row.supplier}</span>
-          <span className="flex items-center gap-1 text-caption-1-regular text-text-tertiary">
+          <span className="flex items-center gap-1 text-body-2-regular text-text-tertiary">
             <Icon className="size-3.5" aria-hidden />
             {channelLabel[row.channel]}
             {row.onTime ? ` · ${/^\d+\/\d+$/.test(row.onTime) ? `${row.onTime.replace("/", " of ")} on time` : row.onTime}` : ""}
@@ -348,7 +371,6 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
         {fresh ? <JustIn /> : null}
         {isPick ? (
           <span className="flex shrink-0 items-center gap-1 rounded-md bg-accent-500 px-2 py-0.5 text-caption-1-medium text-text-white">
-            <RiSparkling2Line className="size-3" aria-hidden />
             Zeke&apos;s pick
           </span>
         ) : !row.eligible ? (
@@ -358,15 +380,15 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="flex flex-col gap-0.5">
-          <dt className="text-caption-1-regular text-text-tertiary">Total</dt>
+          <dt className="text-body-2-regular text-text-tertiary">Total</dt>
           <dd className="text-headline-medium tabular-nums text-text-primary">{row.total}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-caption-1-regular text-text-tertiary">Per unit, excl. VAT</dt>
+          <dt className="text-body-2-regular text-text-tertiary">Per unit, excl. VAT</dt>
           <dd className="text-body-medium tabular-nums text-text-primary">{row.perUnit}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-caption-1-regular text-text-tertiary">Delivery</dt>
+          <dt className="text-body-2-regular text-text-tertiary">Delivery</dt>
           <dd className={cx("flex items-center gap-1 text-body-medium", row.meetsDeadline === false ? "text-text-error-primary" : "text-text-primary")}>
             {row.meetsDeadline === true ? <RiCheckLine className="size-4 shrink-0 text-state-success-mark" aria-label="On time" /> : null}
             {row.meetsDeadline === false ? <RiAlertLine className="size-4 shrink-0" aria-label="Late" /> : null}
@@ -374,7 +396,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-caption-1-regular text-text-tertiary">Payment</dt>
+          <dt className="text-body-2-regular text-text-tertiary">Payment</dt>
           <dd className={cx("truncate text-body-medium", row.paymentTerms ? "text-text-primary" : "text-text-tertiary")}>{row.paymentTerms ?? "Not given"}</dd>
         </div>
       </dl>
@@ -394,7 +416,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
       {warnings.length ? (
         <ul className="flex flex-col gap-1">
           {warnings.map((w) => (
-            <li key={w} className="flex items-start gap-1.5 text-caption-1-regular text-text-error-primary">
+            <li key={w} className="flex items-start gap-1.5 text-body-2-regular text-text-error-primary">
               <RiErrorWarningLine className="mt-px size-3.5 shrink-0" aria-hidden />
               {w}
             </li>
@@ -413,7 +435,7 @@ function QuoteCard({ restockId, row, quote, company, quantity, unit, isPick, pen
         </div>
       ) : null}
 
-      <footer className="mt-auto flex items-center justify-between gap-2 border-t border-separator-border pt-2.5 text-caption-1-regular text-text-tertiary">
+      <footer className="mt-auto flex items-center justify-between gap-2 border-t border-separator-border pt-2.5 text-body-2-regular text-text-tertiary">
         <span className="truncate">
           Via {channelLabel[row.channel].toLowerCase()}
           {row.source.file ? ` · ${row.source.file}` : ""}

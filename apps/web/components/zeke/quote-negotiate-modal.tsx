@@ -1,6 +1,6 @@
 "use client";
 
-import { RiChatForwardLine, RiCheckLine, RiSparkling2Line } from "@remixicon/react";
+import { RiChatForwardLine, RiCheckLine } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { sendCounterOffer } from "@/app/actions";
@@ -174,7 +174,6 @@ export function QuoteNegotiateModal({
                   />
                   <div className="flex flex-col justify-center rounded-xl border border-separator-border bg-background-secondary-default/50 px-3.5 py-2.5">
                     <span className="flex items-center gap-1 text-caption-1-medium text-accent-700">
-                      <RiSparkling2Line className="size-3.5" aria-hidden />
                       Target savings (incl. VAT)
                     </span>
                     <span className="text-headline-semibold tabular-nums text-text-primary">

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { RiArrowLeftLine } from "@remixicon/react";
+import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { EmailList } from "@/components/zeke/email-list";
 import { EmailThreadView } from "@/components/zeke/email-thread-view";
@@ -9,6 +11,7 @@ import { InboxContext } from "@/components/zeke/inbox-context";
 import { getState } from "@/lib/zeke/server";
 import { pendingDecisions, purchaseProgress, type Channel } from "@/lib/zeke/views";
 import { windowOpen } from "@zeke/timeline";
+import { cx } from "@/utils/cx";
 
 export const metadata: Metadata = { title: "Inbox" };
 
@@ -22,9 +25,9 @@ function parseChannel(value?: string): Channel | "all" {
 export default async function InboxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ t?: string; q?: string; c?: string }>;
+  searchParams: Promise<{ t?: string; q?: string; c?: string; s?: string }>;
 }) {
-  const { t, q, c } = await searchParams;
+  const { t, q, c, s } = await searchParams;
   const channelFilter = parseChannel(c);
   const state = await getState();
   const needle = (q ?? "").trim().toLowerCase();
@@ -38,6 +41,10 @@ export default async function InboxPage({
   const visibleThreads =
     channelFilter === "all" ? allThreads : allThreads.filter((thread) => thread.channels.includes(channelFilter));
   const selected = visibleThreads.find((thread) => thread.key === t) ?? visibleThreads[0];
+  // A phone has room for one column: the list, or the thread once one is picked.
+  const picked = Boolean(t && selected?.key === t);
+  const listParams = new URLSearchParams(Object.entries({ q, c, s }).filter((e): e is [string, string] => Boolean(e[1])));
+  const listHref = listParams.size ? `/inbox?${listParams}` : "/inbox";
   const purchases = Object.fromEntries(
     state.restocks.map((r) => {
       const step = purchaseProgress(state, r).find((p) => p.state === "needs-you" || p.state === "active") ?? purchaseProgress(state, r).find((p) => p.state !== "done");
@@ -53,13 +60,13 @@ export default async function InboxPage({
     <AppShell className="min-h-0">
       <PageHeader title="Inbox" actions={<NewRequestButton />}>
         {unreadTotal > 0 ? <ReviewBadge>{unreadTotal} unread</ReviewBadge> : null}
-        <span className="text-body-2-regular text-text-secondary">
+        <span className="text-body-2-regular text-text-secondary max-md:hidden">
           Supplier threads across email, WhatsApp, and phone
         </span>
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <aside className="flex max-h-96 min-h-0 flex-col border-b border-separator-border md:max-h-none md:w-96 md:shrink-0 md:border-b-0 md:border-e">
+        <aside className={cx("min-h-0 flex-col border-separator-border md:flex md:w-96 md:shrink-0 md:border-e", picked ? "hidden" : "flex")}>
           <EmailList
             purchases={purchases}
             threads={allThreads}
@@ -69,7 +76,16 @@ export default async function InboxPage({
           />
         </aside>
 
-        <InboxPane>
+        <InboxPane className={picked ? undefined : "max-md:hidden"}>
+          {picked ? (
+            <Link
+              href={listHref}
+              className="mx-6 mt-4 inline-flex w-fit items-center gap-1 rounded-md text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring md:hidden"
+            >
+              <RiArrowLeftLine className="size-4 rtl:-scale-x-100" aria-hidden />
+              All conversations
+            </Link>
+          ) : null}
           {selected ? (
             <EmailThreadView thread={selected} />
           ) : (

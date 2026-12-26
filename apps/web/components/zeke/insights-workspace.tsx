@@ -2,7 +2,7 @@
 
 import { BuiltinActionType, Renderer, type ActionEvent } from "@openuidev/react-lang";
 import { ThemeProvider } from "@openuidev/react-ui";
-import { RiArrowUpLine, RiBarChartBoxLine, RiRefreshLine, RiSparkling2Line, RiStopFill } from "@remixicon/react";
+import { RiArrowUpLine, RiRefreshLine, RiStopFill } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
@@ -25,7 +25,7 @@ const DROPPED_MESSAGE = "The connection dropped while Zeke was building this vie
 
 const STARTER_PROMPTS = [
   {
-    label: "Spend & guardrail breakdown",
+    label: "Spend against your cap",
     prompt: "Build an executive overview of our current spend, open purchase orders, and any items blocked by our per-order spend cap.",
   },
   {
@@ -181,8 +181,8 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
           className="flex flex-col gap-2.5 sm:flex-row sm:items-end"
         >
           <Input
-            aria-label="Ask Zeke Insights"
-            placeholder={`Ask for a live chart, breakdown, or forecast for ${companyName}…`}
+            label="Ask Zeke for another view"
+            placeholder={`A chart, breakdown or forecast for ${companyName}…`}
             value={input}
             onChange={setInput}
             className="flex-1"
@@ -210,9 +210,8 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
               type="button"
               disabled={Boolean(streamingId) || !hasApiKey}
               onClick={() => void runPrompt(item.prompt, item.label)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border-button-default bg-background-secondary-default px-3 py-1 text-caption-1-medium text-text-secondary outline-none transition-colors duration-150 hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border-button-default bg-background-secondary-default px-3 py-1 text-body-2-medium text-text-secondary outline-none transition-colors duration-150 hover:border-border-button-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:opacity-50"
             >
-              <RiSparkling2Line className="size-3.5 text-accent-600" aria-hidden />
               {item.label}
             </button>
           ))}
@@ -229,15 +228,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
         </div>
       </section>
 
-      {turns.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-separator-border px-6 py-12 text-center">
-          <RiBarChartBoxLine className="size-7 text-foreground-icon-tertiary" aria-hidden />
-          <p className="text-body-medium text-text-primary">Interactive procurement analytics, generated on demand</p>
-          <p className="max-w-md text-body-2-regular text-text-secondary">
-            Pick a starter above or ask any question about spend, suppliers, stock levels, or active quotes. Zeke builds the tables and charts from your current data.
-          </p>
-        </div>
-      ) : (
+      {turns.length > 0 ? (
         <ThemeProvider
           mode={mode}
           lightTheme={zekeOpenUiLightTheme}
@@ -294,7 +285,7 @@ export function InsightsWorkspace({ hasApiKey, companyName }: { hasApiKey: boole
             })}
           </div>
         </ThemeProvider>
-      )}
+      ) : null}
     </div>
   );
 }

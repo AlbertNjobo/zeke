@@ -815,7 +815,7 @@ export function RequestForm({
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-body-2-medium text-text-primary">{node.label}</span>
-                  <span className="text-caption-2-regular text-text-tertiary">{node.owner}</span>
+                  <span className="text-caption-1-regular text-text-tertiary">{node.owner}</span>
                 </div>
                 <span className="truncate text-caption-1-regular text-text-secondary">{node.detail}</span>
               </div>

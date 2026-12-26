@@ -7,6 +7,7 @@ import {
   RiStarFill,
   RiStarLine,
 } from "@remixicon/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { SortDescriptor } from "react-aria-components";
@@ -277,12 +278,44 @@ export function SupplierTable({
         </p>
       ) : null}
 
+      {/* The table needs a wide screen; a phone gets the same rows as a list, with nothing cut off. */}
+      <ul className="divide-y divide-separator-border rounded-xl border border-border-button-default bg-background-primary-default shadow-card md:hidden">
+        {sorted.map((row) => {
+          const Icon = channelIcon[row.channel];
+          return (
+            <li key={row.id}>
+              <Link
+                href={`/suppliers/${row.id}`}
+                className="flex items-center gap-3 px-4 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-text-primary text-caption-1-semibold text-background-primary-default" aria-hidden>
+                  {row.initials}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-center gap-1.5 text-body-medium text-text-primary">
+                    <bdi dir="auto" className="truncate">{row.name}</bdi>
+                    {row.preferred ? <RiStarFill className="size-3.5 shrink-0 text-accent-500" aria-label="Preferred vendor" /> : null}
+                    {row.riskTier === "high" ? <ReviewBadge tone="error">High risk</ReviewBadge> : null}
+                  </span>
+                  <span className="truncate text-body-2-regular text-text-secondary">{row.categories}</span>
+                  <span className="flex flex-wrap items-center gap-x-1.5 text-body-2-regular tabular-nums text-text-secondary">
+                    <Icon className="size-3.5" aria-label={`Prefers ${channelLabel[row.channel]}`} />
+                    {row.onTimeRate !== undefined ? `${Math.round(row.onTimeRate * 100)}% on time` : row.onTime} · {row.ordersThisYear} order{row.ordersThisYear === 1 ? "" : "s"}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+        {sorted.length === 0 ? <li className="px-4 py-8 text-center text-body-2-regular text-text-secondary">No suppliers match.</li> : null}
+      </ul>
+
       <Table
         aria-label="Approved suppliers"
         size="sm"
         sortDescriptor={sort}
         onSortChange={setSort}
-        containerClassName="rounded-xl border border-border-button-default bg-background-primary-default shadow-card"
+        containerClassName="max-md:hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card"
       >
         <TableHeader>
           <Column id="name" isRowHeader allowsSorting>

@@ -73,7 +73,7 @@ export default async function CalendarPage() {
   return (
     <AppShell>
       <PageHeader title="Calendar" actions={<NewRequestButton />}>
-        <span className="text-body-2-regular text-text-secondary">
+        <span className="text-body-2-regular text-text-secondary max-md:hidden">
           PO deliveries, quote deadlines, and projected stock reorders
         </span>
       </PageHeader>

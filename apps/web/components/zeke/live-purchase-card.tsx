@@ -303,7 +303,7 @@ export function LivePurchaseCard({
             <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border-button-default p-3">
               <Stat label="Total incl. VAT" value={d.total} />
               <Stat label="Quantity" value={`${d.quantity} ${d.unit}`} />
-              <Stat label="Delivered by" value={d.deliverBy} />
+              <Stat label="Due by" value={d.deliverBy} />
             </dl>
             <p className="text-caption-1-regular text-text-secondary">
               {d.number} goes to {d.supplier} at <bdi dir="ltr" className="font-mono">{d.to || "no address"}</bdi> from <bdi dir="ltr" className="font-mono">{d.from}</bdi>
@@ -509,7 +509,7 @@ function LivePurchaseCardSkeleton({ className }: { className?: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-caption-2-medium text-text-tertiary">{label}</dt>
+      <dt className="text-caption-1-medium text-text-tertiary">{label}</dt>
       <dd className="text-body-2-semibold tabular-nums text-text-primary">{value}</dd>
     </div>
   );

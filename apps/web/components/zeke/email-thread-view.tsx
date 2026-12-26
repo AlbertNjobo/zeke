@@ -157,7 +157,7 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
                       <span className="text-body-semibold text-text-primary">{senderName}</span>
                       <span
                         className={cx(
-                          "rounded-md px-1.5 py-0.5 text-caption-2-medium",
+                          "rounded-md px-1.5 py-0.5 text-caption-1-medium",
                           isInbound
                             ? "border border-border-button-default bg-background-primary-default text-text-secondary"
                             : "bg-accent-100 text-accent-700",
@@ -165,7 +165,7 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
                       >
                         {roleLabel}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-separator-border bg-background-primary-default px-2 py-0.5 text-caption-2-medium text-text-secondary">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-separator-border bg-background-primary-default px-2 py-0.5 text-caption-1-medium text-text-secondary">
                         <MsgIcon className="size-3" aria-hidden />
                         {channelLabel[message.channel]}
                       </span>
@@ -175,8 +175,8 @@ export function EmailThreadView({ thread }: { thread: Thread }) {
                           <span
                             className={
                               message.failed
-                                ? "rounded-md border border-border-error-default px-2 py-0.5 text-caption-2-medium text-text-error-primary"
-                                : "rounded-md bg-background-secondary-default px-2 py-0.5 text-caption-2-medium text-text-secondary"
+                                ? "rounded-md border border-border-error-default px-2 py-0.5 text-caption-1-medium text-text-error-primary"
+                                : "rounded-md bg-background-secondary-default px-2 py-0.5 text-caption-1-medium text-text-secondary"
                             }
                           >
                             {statusLabel}

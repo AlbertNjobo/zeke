@@ -55,7 +55,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body-2-regular text-text-secondary">
+        <p className="text-body-2-regular text-text-secondary max-md:hidden">
           Track consumables and set reorder thresholds. Zeke proposes a restock when stock drops below the reorder level.
         </p>
         <div className="flex flex-wrap items-center gap-2">

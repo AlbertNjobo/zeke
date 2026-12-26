@@ -132,9 +132,10 @@ interface NewRequestButtonProps {
 }
 
 export function NewRequestButton({ label = "New request", className }: NewRequestButtonProps) {
+  // Hidden while the phone bar shows: that bar already carries the same "+".
   // BoardUI's primary button: flat ink, like the rest of the actions. Tangerine is kept for Zeke.
   return (
-    <ButtonLink href="/requests/new" size="small" leadingIcon={RiAddLine} className={className}>
+    <ButtonLink href="/requests/new" size="small" leadingIcon={RiAddLine} className={cx("max-lg:hidden", className)}>
       {label}
     </ButtonLink>
   );

@@ -54,7 +54,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
           aria-hidden
         />
       </div>
-      <div className="flex items-center justify-between gap-2 text-caption-2-medium tabular-nums">
+      <div className="flex items-center justify-between gap-2 text-caption-1-medium tabular-nums">
         <span className={low ? "text-accent-700" : "text-state-success-text"}>
           {low ? `${delta} ${item.unit} below reorder` : `${delta} ${item.unit} above reorder`}
         </span>

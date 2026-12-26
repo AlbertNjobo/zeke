@@ -128,7 +128,7 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
                     ? "Drop quote, invoice, or photo to start request…"
                     : placeholder
               }
-              fieldClassName="border-0 bg-transparent shadow-none px-0 focus-within:ring-0"
+              fieldClassName="bg-transparent px-0 ring-0"
               className="text-body-regular"
               trailingAddon={
                 <div className="flex items-center gap-1.5">

@@ -22,6 +22,8 @@ export interface TaskRow {
   line: string;
   amount?: string;
   due?: string;
+  /** "13 days late", when the date has passed. */
+  late?: string;
   action: string;
 }
 
@@ -137,7 +139,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                           <Link
                             href={row.href}
                             onClick={row.href.startsWith("/conversations/") ? recordTitleHandoff : undefined}
-                            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @2xl:grid-cols-[7.5rem_minmax(0,1fr)_auto_6.5rem_auto]"
+                            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring @2xl:grid-cols-[7.5rem_minmax(0,1fr)_6.5rem_7rem_6rem]"
                           >
                             <ReviewBadge tone={row.chipTone} className="justify-self-start">
                               {row.chip}
@@ -145,9 +147,13 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                             <span className="flex min-w-0 flex-col">
                               <span data-handoff-title className="truncate text-body-medium text-text-primary">{row.title}</span>
                               <span className="truncate text-body-2-regular text-text-secondary">{row.line}</span>
+                              {row.late ? <span className="text-body-2-medium text-text-error-primary @2xl:hidden">{row.late}</span> : null}
                             </span>
                             <span className="hidden text-body-2-medium tabular-nums text-text-primary @2xl:block">{row.amount ?? ""}</span>
-                            <span className="hidden text-body-2-regular text-text-secondary @2xl:block">{row.due ? `Due ${row.due}` : ""}</span>
+                            <span className="hidden flex-col whitespace-nowrap text-body-2-regular tabular-nums text-text-secondary @2xl:flex">
+                              {row.due ? `Due ${row.due}` : ""}
+                              {row.late ? <span className="text-body-2-medium text-text-error-primary">{row.late}</span> : null}
+                            </span>
                             <span className="inline-flex items-center gap-1 text-body-2-medium text-accent-700">
                               {row.action}
                               <LinkIcon><RiArrowRightLine className="size-3.5 rtl:-scale-x-100" /></LinkIcon>
