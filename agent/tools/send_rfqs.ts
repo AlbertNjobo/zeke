@@ -3,6 +3,7 @@ import { z } from "zod";
 import { restockById } from "../lib/zeke/logic";
 import { rfqDenial, sendRfqs } from "../lib/zeke/rfqs";
 import { readState } from "../lib/zeke/store";
+import { supplierTurnDenial } from "../lib/zeke/supplier-turn";
 
 export default defineTool({
   description:
@@ -11,6 +12,8 @@ export default defineTool({
   label: { start: ({ restockId }) => `Ask suppliers for quotes (${restockId})` },
   // The buyer's approval lives in the app. This policy checks it before any supplier is contacted.
   approval: async ({ toolInput }) => {
+    const supplierDenial = supplierTurnDenial();
+    if (supplierDenial) return { type: "denied", reason: supplierDenial };
     const id = (toolInput as { restockId?: string } | undefined)?.restockId;
     if (!id) return { type: "denied", reason: "No restockId given." };
     const state = await readState();

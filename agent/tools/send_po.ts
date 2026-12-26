@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { restockById } from "../lib/zeke/logic";
 import { readState } from "../lib/zeke/store";
+import { supplierTurnDenial } from "../lib/zeke/supplier-turn";
 import { poDenial, sendPurchaseOrder } from "../lib/zeke/po";
 
 export default defineTool({
@@ -10,6 +11,8 @@ export default defineTool({
   label: { start: () => "Send the purchase order" },
   // Spending money: refuse unless the buyer approved this exact PO in the app and it is under the limit.
   approval: async ({ toolInput }) => {
+    const supplierDenial = supplierTurnDenial();
+    if (supplierDenial) return { type: "denied", reason: supplierDenial };
     const id = (toolInput as { restockId?: string } | undefined)?.restockId;
     if (!id) return { type: "denied", reason: "No restockId given." };
     const state = await readState();

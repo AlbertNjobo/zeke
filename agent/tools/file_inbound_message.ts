@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fileInboundMessage as fileInbound } from "../lib/zeke/inbound";
 import { restockByReference, unknownRestock } from "../lib/zeke/logic";
 import { updateState } from "../lib/zeke/store";
+import { noteSupplierWords } from "../lib/zeke/supplier-turn";
 
 export default defineTool({
   description:
@@ -16,7 +17,8 @@ export default defineTool({
     attachment: z.string().optional(),
   }),
   label: { start: ({ channel }) => `File a ${channel} reply` },
-  async execute(input) {
+  async execute(input, ctx) {
+    noteSupplierWords(ctx.session.turn.id);
     return updateState((state) => {
       const r = restockByReference(state, input.restockId);
       if (!r) throw new Error(unknownRestock(state, input.restockId));
