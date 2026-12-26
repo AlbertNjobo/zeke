@@ -1,5 +1,6 @@
 import { readState } from "@zeke/store";
-import OpenAI from "openai";
+import type OpenAI from "openai";
+import { aiProvider } from "@/lib/zeke/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -59,15 +60,11 @@ export async function POST(request: Request) {
   const isText = mime.startsWith("text/") || /\.(txt|csv|json|md)$/i.test(file.name);
   const textSnippet = isText ? buf.toString("utf8").slice(0, 4000) : cleanAsciiLines(buf);
 
-  const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  const thesysKey = process.env.THESYS_API_KEY;
+  const ai = aiProvider();
 
-  if (geminiKey || thesysKey) {
+  if (ai) {
     try {
-      const client = geminiKey
-        ? new OpenAI({ apiKey: geminiKey, baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/" })
-        : new OpenAI({ apiKey: thesysKey, baseURL: "https://api.thesys.dev/v1" });
-      const model = geminiKey ? "gemini-2.5-flash" : process.env.OPENUI_MODEL ?? "google/gemini-4-neon-free";
+      const { client, model } = ai;
 
       const userParts: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [
         {
@@ -112,7 +109,8 @@ export async function POST(request: Request) {
           });
         }
       }
-    } catch {
+    } catch (error) {
+      console.error("intake-extract: the model call failed, using the plain extractor", error);
       // Fall through cleanly to deterministic extractor
     }
   }

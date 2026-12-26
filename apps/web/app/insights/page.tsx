@@ -3,6 +3,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { InsightsWorkspace } from "@/components/zeke/insights-workspace";
 import { SpendOverview } from "@/components/zeke/spend-overview";
 import { getState } from "@/lib/zeke/server";
+import { hasAiProvider } from "@/lib/zeke/ai";
 import { spendSummary } from "@/lib/zeke/spend";
 import { daysLate, purchaseCounts } from "@/lib/zeke/views";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function InsightsPage() {
   const state = await getState();
-  const hasApiKey = Boolean(process.env.THESYS_API_KEY);
+  const hasApiKey = hasAiProvider();
 
   return (
     <AppShell live={false}>

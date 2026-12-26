@@ -1,16 +1,14 @@
 import { generateSystemPrompt, type LibrarySpec } from "@openuidev/lang-core";
-import OpenAI from "openai";
 import { poTotals } from "@zeke/logic";
 import { readState } from "@zeke/store";
+import { aiProvider } from "@/lib/zeke/ai";
 import { promptOptions } from "@/lib/openui-prompt-options";
+import { spendSummary } from "@/lib/zeke/spend";
 import librarySpec from "@/lib/openui.spec.json";
 
 export const dynamic = "force-dynamic";
 // Insight views can take a minute or more to stream from the model.
 export const maxDuration = 300;
-
-const OPENUI_GATEWAY_URL = "https://api.thesys.dev/v1";
-const OPENUI_MODEL = process.env.OPENUI_MODEL ?? "google/gemini-4-neon-free";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -105,12 +103,12 @@ function consoleHintForType(type?: string): string {
 }
 
 export async function POST(request: Request) {
-  const apiKey = process.env.THESYS_API_KEY;
-  if (!apiKey) {
+  const ai = aiProvider();
+  if (!ai) {
     return Response.json(
       {
         error:
-          "THESYS_API_KEY is not set on the server. Run `npx @openuidev/cli@latest generate-api-key` in your terminal or create a key at https://console.thesys.dev/keys and add it to .env.local.",
+          "No AI key is set on the server. Add GOOGLE_GENERATIVE_AI_API_KEY or THESYS_API_KEY.",
       },
       { status: 503 },
     );
@@ -138,25 +136,22 @@ export async function POST(request: Request) {
     `You are Zeke Insights, an interactive procurement analytics interface for ${state.company.name}.`,
     "Render rich, clear OpenUI dashboards with charts, KPI cards, comparison tables, callouts, and actionable follow-up buttons.",
     "Ground every number strictly in the live procurement snapshot below. Never fabricate suppliers, prices, or orders.",
+    "Spend means orders already sent. Use exactly these totals for it, incl. VAT, and never count a quote or an unsent order as spend. Label anything else as quoted or open:",
+    JSON.stringify(spendSummary(state)),
     "Live procurement snapshot (JSON):",
     snapshot,
   ].join("\n\n");
 
-  const systemPrompt = generateSystemPrompt({
-    cloud: true,
-    library: librarySpec as unknown as LibrarySpec,
-    promptOptions,
-    instructions,
-  });
-
-  const gateway = new OpenAI({
-    apiKey,
-    baseURL: OPENUI_GATEWAY_URL,
-  });
+  const library = librarySpec as unknown as LibrarySpec;
+  // `instructions` only exists in the gateway's prompt. Everywhere else it is dropped without a
+  // warning, and the model then makes figures up, so the snapshot is added by hand.
+  const systemPrompt = ai.gateway
+    ? generateSystemPrompt({ cloud: true, library, promptOptions, instructions })
+    : `${generateSystemPrompt({ library, promptOptions })}\n\n${instructions}`;
 
   try {
-    const completion = await gateway.chat.completions.create({
-      model: OPENUI_MODEL,
+    const completion = await ai.client.chat.completions.create({
+      model: ai.model,
       messages: [
         { role: "system", content: systemPrompt },
         ...messages,
@@ -188,8 +183,8 @@ export async function POST(request: Request) {
   } catch (error) {
     const apiErr = error as { status?: number; error?: { type?: string; message?: string }; message?: string };
     const type = apiErr?.error?.type;
-    const rawMessage = apiErr?.error?.message ?? apiErr?.message ?? "OpenUI Gateway request failed.";
-    const hint = consoleHintForType(type);
+    const rawMessage = apiErr?.error?.message ?? apiErr?.message ?? "The AI request failed.";
+    const hint = ai.gateway ? consoleHintForType(type) : "";
     return Response.json(
       { error: `${rawMessage}${hint}`, type },
       { status: apiErr?.status && apiErr.status >= 400 ? apiErr.status : 502 },

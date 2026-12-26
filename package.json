@@ -62,6 +62,7 @@
     "dev": "eve dev",
     "dev:eve": "eve dev",
     "dev:all": "vercel dev --local",
+    "add-key": "node scripts/add-key.mjs",
     "eval": "node scripts/eval.mjs",
     "eval:list": "node scripts/eval.mjs --list",
     "eval:fast": "node scripts/eval.mjs --tag fast",
