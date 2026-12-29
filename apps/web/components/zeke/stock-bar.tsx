@@ -1,7 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
-import { BarFill, INSTANT, SOFT_SPRING } from "@/components/zeke/motion-primitives";
+import { BarFill, BarMarker, LiveFigure } from "@/components/zeke/motion-primitives";
 import type { StockItem } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -10,7 +9,6 @@ import { cx } from "@/utils/cx";
  * shows as a lighter segment after it, so an item being handled doesn't read as urgent.
  */
 export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockItem; onOrder?: number; hideName?: boolean }) {
-  const reduced = useReducedMotion();
   const safeCap = Math.max(item.capacity, item.onHand + onOrder, item.reorderPoint, 1);
   const low = item.onHand < item.reorderPoint;
   const fill = Math.min(100, (item.onHand / safeCap) * 100);
@@ -23,7 +21,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
       <div className="flex items-baseline justify-between gap-3 text-body-medium">
         {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder level</span> : <span>{item.name}</span>}
         <span className={cx("tabular-nums", low ? "text-accent-700" : "text-text-secondary")}>
-          {item.onHand} / {item.reorderPoint}
+          <LiveFigure value={item.onHand} /> / {item.reorderPoint}
         </span>
       </div>
       <div
@@ -42,17 +40,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
           title={`Reorder level: ${item.reorderPoint} ${item.unit}`}
           aria-hidden
         />
-        <motion.span
-          initial={reduced ? false : { opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={reduced ? INSTANT : SOFT_SPRING}
-          className={cx(
-            "absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background-primary-default shadow-sm rtl:translate-x-1/2",
-            low ? "bg-accent-500" : "bg-state-success-mark",
-          )}
-          style={{ insetInlineStart: `${fill}%` }}
-          aria-hidden
-        />
+        <BarMarker pct={fill} className={cx("-ms-1.5 -mt-1.5 size-3", low ? "bg-accent-500" : "bg-state-success-mark")} />
       </div>
       <div className="flex items-center justify-between gap-2 text-caption-1-medium tabular-nums">
         <span className={low ? "text-accent-700" : "text-state-success-text"}>

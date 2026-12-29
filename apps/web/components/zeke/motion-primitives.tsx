@@ -1,7 +1,9 @@
 "use client";
 
+import NumberFlow from "@number-flow/react";
+import { RiCheckLine, RiFileCopyLine } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatMoney } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -69,22 +71,53 @@ export function JustNowBadge({
   );
 }
 
-/** A figure that rolls to its new value when it changes; the first value is simply there. */
-export function ValueSwap({ value, className }: { value: string | number; className?: string }) {
-  const reduced = useReducedMotion();
+const FIGURE_TIMING = { duration: BAR_TRANSITION.duration * 1000, easing: `cubic-bezier(${EASE_OUT.join(",")})` };
+const FIGURE_FADE = { duration: 150, easing: "ease-out" };
+
+/**
+ * A whole-number figure whose changed digits roll to the new value, in step with BarFill. The first
+ * value is simply there, and reduced motion swaps it at once. Use it where a figure changes while the
+ * buyer watches; plain text is better for figures that don't.
+ */
+export function LiveFigure({ value, className }: { value: number; className?: string }) {
   return (
-    <span className={cx("relative inline-flex tabular-nums", className)}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={String(value)}
-          initial={reduced ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduced ? undefined : { opacity: 0, y: -6 }}
-          transition={reduced ? INSTANT : { duration: 0.18, ease: EASE_OUT }}
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
+    <NumberFlow
+      value={value}
+      locales="en-US"
+      format={{ maximumFractionDigits: 0 }}
+      transformTiming={FIGURE_TIMING}
+      opacityTiming={FIGURE_FADE}
+      className={cx("tabular-nums", className)}
+    />
+  );
+}
+
+/** The dot at the end of a BarFill. It travels with the fill when the value changes, on the compositor. */
+export function BarMarker({ pct, className }: { pct: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 translate-x-(--bar-marker) transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:-translate-x-(--bar-marker)"
+      style={{ "--bar-marker": `${pct}%` } as CSSProperties}
+    >
+      <span
+        className={cx(
+          "absolute start-0 top-1/2 rounded-full border-2 border-background-primary-default shadow-sm transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none starting:scale-75 starting:opacity-0",
+          className,
+        )}
+      />
+    </span>
+  );
+}
+
+/** The copy icon, crossfading to a tick once copied. The button carries the label. */
+export function CopyIcon({ copied, className, tickClassName }: { copied: boolean; className?: string; tickClassName?: string }) {
+  const layer = "col-start-1 row-start-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none";
+  const hidden = "scale-75 opacity-0";
+  return (
+    <span className="grid place-items-center" aria-hidden>
+      <RiFileCopyLine className={cx(layer, className, copied && hidden)} />
+      <RiCheckLine className={cx(layer, className, tickClassName, !copied && hidden)} />
     </span>
   );
 }
@@ -134,7 +167,6 @@ export function SpendCapBar({
   compact?: boolean;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
   if (!(cap > 0) || !Number.isFinite(amount)) return null;
 
   const safeCap = Math.max(cap, 1);
@@ -169,17 +201,7 @@ export function SpendCapBar({
           title={`Spend cap: ${currency} ${formatMoney(cap)}`}
           aria-hidden
         />
-        <motion.span
-          initial={reduced ? false : { opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={reduced ? INSTANT : SOFT_SPRING}
-          className={cx(
-            "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background-primary-default shadow-sm rtl:translate-x-1/2",
-            fillTone,
-          )}
-          style={{ insetInlineStart: `${amountPos}%` }}
-          aria-hidden
-        />
+        <BarMarker pct={amountPos} className={cx("-ms-1.25 -mt-1.25 size-2.5", fillTone)} />
       </div>
       <div className="flex items-center justify-between gap-2 text-body-2-medium tabular-nums">
         <span className={statusTone}>{statusText}</span>

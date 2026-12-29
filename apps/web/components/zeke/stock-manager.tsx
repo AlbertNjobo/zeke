@@ -8,10 +8,11 @@ import { addStockItem, deleteStockItem, reorderAllLow, reorderItem, updateStockI
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
+import { LiveFigure } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { StockBar } from "@/components/zeke/stock-bar";
-import { formatMoney, type ReorderInfo, type StockItem } from "@/lib/zeke/views";
+import { type ReorderInfo, type StockItem } from "@/lib/zeke/views";
 
 export function StockManager({ items, reorder }: { items: StockItem[]; reorder: Record<string, ReorderInfo> }) {
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
@@ -395,7 +396,7 @@ function ReorderPanel({ item, info }: { item: StockItem; info: ReorderInfo }) {
           aria-label={`Quantity of ${item.name} to reorder`}
         />
         <span className="pb-2 text-body-2-regular text-text-secondary">
-          {item.unit} · about AED {valid ? formatMoney(qty * info.estimatePerUnit) : "—"} incl. VAT
+          {item.unit} · about AED {valid ? <LiveFigure value={qty * info.estimatePerUnit} /> : "—"} incl. VAT
         </span>
       </div>
       <p className="text-caption-1-regular text-text-secondary">

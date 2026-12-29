@@ -16,8 +16,6 @@ import {
   RiArrowRightSLine,
   RiBrainLine,
   RiCheckboxCircleLine,
-  RiCheckLine,
-  RiFileCopyLine,
   RiThumbDownLine,
   RiThumbUpLine,
   RiCloseCircleLine,
@@ -60,7 +58,7 @@ import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@
 import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { LivePurchaseCard, PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
 import { WebSearchCard } from "@/components/zeke/web-search-card";
-import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse, CopyIcon } from "@/components/zeke/motion-primitives";
 import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
 
@@ -946,7 +944,7 @@ function ReplyActions({ parts }: { readonly parts: readonly EveMessagePart[] }) 
               });
             }}
           >
-            {copied ? <RiCheckLine className="size-4" aria-hidden /> : <RiFileCopyLine className="size-4" aria-hidden />}
+            <CopyIcon copied={copied} className="size-4" />
           </button>
         ) : null}
         <button type="button" className={cx(iconButton, rated === "up" && "text-foreground-icon-primary")} aria-label="Good reply" aria-pressed={rated === "up"} disabled={pending || rated !== undefined} onClick={() => rate("up")}>

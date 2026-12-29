@@ -101,14 +101,14 @@ export function ZekeMetalButton({
   const mode = useThemeMode();
   const reduced = useReducedMotion();
   const hydrated = useHydrated();
-  if (!hydrated) return <div className={cx("inline-flex", className)}>{children}</div>;
+  // Reduced motion is only known in the browser, so it keeps the server's markup instead of swapping it.
+  if (!hydrated || reduced) return <div className={cx("inline-flex", className)}>{children}</div>;
   return (
     <MetalFx
       preset={preset}
       variant="button"
       strength={strength}
       theme={mode}
-      paused={Boolean(reduced)}
       className={className}
     >
       {children}
