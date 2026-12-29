@@ -1,8 +1,8 @@
 "use client";
 
-import { RiCheckLine, RiFileCopyLine } from "@remixicon/react";
 import { useState } from "react";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
+import { CopyIcon } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import type { ZekeIdentity } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
@@ -12,7 +12,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   return (
     <button
       type="button"
-      aria-label={`Copy ${label}`}
+      aria-label={copied ? "Copied" : `Copy ${label}`}
       title={`Copy ${label}`}
       onClick={() => {
         void navigator.clipboard?.writeText(value).then(() => {
@@ -22,7 +22,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       }}
       className="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground-icon-tertiary outline-none hover:bg-background-secondary-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
-      {copied ? <RiCheckLine className="size-3.5 text-state-success-mark" aria-hidden /> : <RiFileCopyLine className="size-3.5" aria-hidden />}
+      <CopyIcon copied={copied} className="size-3.5" tickClassName="text-state-success-mark" />
     </button>
   );
 }

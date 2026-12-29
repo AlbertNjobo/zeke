@@ -468,8 +468,6 @@ export function HeaderAskZeke() {
  * has hydrated, so first paint never waits on WebGL. Under reduced motion it stays plain.
  */
 function LazyMetalFrame({ children }: { children: ReactNode }) {
-  const reduced = useReducedMotion();
-  if (reduced) return children;
   return (
     <ZekeMetalButton preset="chromatic" strength={0.6} className="mfx-keep-visible rounded-md">
       {children}

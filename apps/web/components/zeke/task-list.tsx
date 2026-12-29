@@ -4,7 +4,7 @@ import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse, INSTANT, LiveFigure, SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { recordTitleHandoff } from "@/components/zeke/title-handoff";
 import { LinkIcon } from "@/components/zeke/link-pending";
@@ -82,7 +82,7 @@ export function TaskList({ tabs, initial }: { tabs: TaskTab[]; initial?: string 
                   t.id === "needs" && t.rows.length ? "bg-accent-500 text-text-white" : "bg-background-tertiary-default text-text-secondary",
                 )}
               >
-                {t.rows.length}
+                <LiveFigure value={t.rows.length} />
               </span>
               {on ? (
                 <motion.span

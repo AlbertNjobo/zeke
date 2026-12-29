@@ -4,7 +4,7 @@ import { RiArrowDownSLine, RiArrowRightLine, RiBarChartBoxLine } from "@remixico
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
-import { BarFill, EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
+import { BarFill, EASE_OUT, INSTANT, LiveFigure } from "@/components/zeke/motion-primitives";
 import { formatMoney } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -49,7 +49,7 @@ export function SpendActivityCard({
             className="inline-flex items-baseline gap-1.5 rounded-sm text-body-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
             <span className="text-body-semibold tabular-nums">
-              {currency} {formatMoney(spent)}
+              {currency} <LiveFigure value={spent} />
             </span>
             <span className="text-body-2-regular text-text-secondary">spent via Zeke</span>
           </Link>
@@ -60,7 +60,7 @@ export function SpendActivityCard({
             href="/conversations"
             className="rounded-sm text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            <b className="text-body-2-semibold text-text-primary tabular-nums">{openCount}</b> open
+            <b className="text-body-2-semibold text-text-primary tabular-nums"><LiveFigure value={openCount} /></b> open
           </Link>
           {riskyCount > 0 ? (
             <>
@@ -71,7 +71,7 @@ export function SpendActivityCard({
                 href="/conversations"
                 className="rounded-sm text-body-2-regular text-text-secondary outline-none hover:text-text-error-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
               >
-                <b className="text-body-2-semibold text-text-error-primary tabular-nums">{riskyCount}</b> at risk
+                <b className="text-body-2-semibold text-text-error-primary tabular-nums"><LiveFigure value={riskyCount} /></b> at risk
               </Link>
             </>
           ) : null}
@@ -82,7 +82,7 @@ export function SpendActivityCard({
             href="/stock"
             className="rounded-sm text-body-2-regular text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
-            <b className="text-body-2-semibold text-text-primary tabular-nums">{lowStockCount}</b> low stock
+            <b className="text-body-2-semibold text-text-primary tabular-nums"><LiveFigure value={lowStockCount} /></b> low stock
           </Link>
         </div>
 

@@ -13,6 +13,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Modal, ModalBody, ModalFooter, ModalHeader, ModalTrigger } from "@/components/base/modal/modal";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
+import { LiveFigure } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { SourceView } from "@/components/zeke/restock-parts";
 import type { QuoteRow } from "@/lib/zeke/purchase-view";
@@ -172,7 +173,7 @@ export function QuoteAnalysisModal({
                           Total ({quantity} {unit}, incl. VAT)
                         </span>
                         <span className="text-headline-semibold tabular-nums text-text-primary">
-                          {liveTotal > 0 ? `${company.currency} ${formatMoney(liveTotal)}` : "—"}
+                          {liveTotal > 0 ? <>{company.currency} <LiveFigure value={liveTotal} /></> : "—"}
                         </span>
                       </div>
                     </div>
