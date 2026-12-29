@@ -8,7 +8,8 @@ import { addStockItem, deleteStockItem, reorderAllLow, reorderItem, updateStockI
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
-import { LiveFigure } from "@/components/zeke/motion-primitives";
+import { FIGURE_LINE, LiveFigure } from "@/components/zeke/motion-primitives";
+import { cx } from "@/utils/cx";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { StockBar } from "@/components/zeke/stock-bar";
@@ -395,7 +396,7 @@ function ReorderPanel({ item, info }: { item: StockItem; info: ReorderInfo }) {
           className="w-24"
           aria-label={`Quantity of ${item.name} to reorder`}
         />
-        <span className="pb-2 text-body-2-regular text-text-secondary">
+        <span className={cx("pb-2 text-body-2-regular text-text-secondary", FIGURE_LINE)}>
           {item.unit} · about AED {valid ? <LiveFigure value={qty * info.estimatePerUnit} /> : "—"} incl. VAT
         </span>
       </div>

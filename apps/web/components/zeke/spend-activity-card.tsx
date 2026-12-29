@@ -4,7 +4,7 @@ import { RiArrowDownSLine, RiArrowRightLine, RiBarChartBoxLine } from "@remixico
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
-import { BarFill, EASE_OUT, INSTANT, LiveFigure } from "@/components/zeke/motion-primitives";
+import { BarFill, EASE_OUT, INSTANT, FIGURE_LINE, LiveFigure } from "@/components/zeke/motion-primitives";
 import { formatMoney } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -43,7 +43,7 @@ export function SpendActivityCard({
   const summaryView = (
     <div className="flex flex-col justify-between gap-3 px-4 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <div className={cx("flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1", FIGURE_LINE)}>
           <Link
             href="/insights"
             className="inline-flex items-baseline gap-1.5 rounded-sm text-body-medium text-text-primary outline-none hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-border-focus-ring"

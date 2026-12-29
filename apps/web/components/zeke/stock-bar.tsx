@@ -1,6 +1,6 @@
 "use client";
 
-import { BarFill, BarMarker, LiveFigure } from "@/components/zeke/motion-primitives";
+import { BarFill, BarMarker, FIGURE_LINE, LiveFigure } from "@/components/zeke/motion-primitives";
 import type { StockItem } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
@@ -18,7 +18,7 @@ export function StockBar({ item, onOrder = 0, hideName = false }: { item: StockI
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3 text-body-medium">
+      <div className={cx("flex items-baseline justify-between gap-3 text-body-medium", FIGURE_LINE)}>
         {hideName ? <span className="text-body-2-regular text-text-secondary">On hand / reorder level</span> : <span>{item.name}</span>}
         <span className={cx("tabular-nums", low ? "text-accent-700" : "text-text-secondary")}>
           <LiveFigure value={item.onHand} /> / {item.reorderPoint}
