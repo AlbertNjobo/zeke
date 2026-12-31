@@ -22,7 +22,7 @@ interface ComposerProps {
 }
 
 /**
- * Primary message & drop box on Overview. Supports typing a plain-English request OR dropping/attaching
+ * Primary message & drop box on Today. Supports typing a plain-English request OR dropping/attaching
  * a quote PDF, invoice, or product photo to extract details and open Zeke in the full center canvas (/s).
  */
 export function Composer({ id, placeholder, hint, className }: ComposerProps) {
@@ -161,11 +161,7 @@ export function Composer({ id, placeholder, hint, className }: ComposerProps) {
         <p role="alert" className="px-1 text-caption-1-regular text-text-error-primary">
           {uploadError}
         </p>
-      ) : (
-        <p className="px-1 text-center text-caption-1-regular text-text-tertiary">
-          Type a request or drop a quote PDF, invoice, or photo
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
