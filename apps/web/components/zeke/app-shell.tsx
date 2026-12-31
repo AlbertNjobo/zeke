@@ -2,18 +2,11 @@ import { cookies } from "next/headers";
 import { Suspense, type ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
 import { AppRail, AppRailFallback } from "@/components/zeke/app-rail";
-import { NotificationBell } from "@/components/zeke/notification-bell";
 import { HeaderAskZeke } from "@/components/zeke/zeke-panel";
 import { LiveRefresh } from "@/components/zeke/live-refresh";
 import { getState } from "@/lib/zeke/server";
-import {
-  appMood,
-  characterExpression,
-  formatMoney,
-  isLow,
-  purchaseCounts,
-  type ZekeMood,
-} from "@/lib/zeke/views";
+import { todayOf } from "@/lib/zeke/today";
+import { appMood, characterExpression, type ZekeMood } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 /** Same name as in app-rail.tsx, which writes it when the rail is collapsed or expanded. */
@@ -62,25 +55,12 @@ export async function AppShell({ children, zekeState, live = true, fade = true, 
 
 async function ShellRail({ zekeState, collapsed }: { zekeState?: ZekeMood; collapsed: boolean }) {
   const state = await getState();
-  // One source for every count of purchases: the same function the Overview and Purchases headers read.
-  const needsYouCount = purchaseCounts(state).needsYou;
-  // Candidates found by research are reviewed on a purchase's shortlist, so only suppliers nobody
-  // has put in front of the buyer yet count here.
-  const onOpenShortlist = new Set(
-    state.restocks.filter((r) => r.shortlist?.status === "proposed").flatMap((r) => r.shortlist!.entries.map((e) => e.supplierId)),
-  );
-  const pendingSuppliersCount = state.suppliers.filter((s) => !s.approved && s.source !== "new" && !onOpenShortlist.has(s.id)).length;
-  const lowStockCount = state.items.filter((i) => i.tracked !== false && isLow(i)).length;
-
   return (
     <AppRail
       zekeState={zekeState ?? appMood(state)}
       expression={characterExpression(state)}
-      needsYouCount={needsYouCount}
-      pendingSuppliersCount={pendingSuppliersCount}
-      lowStockCount={lowStockCount}
+      needsYouCount={todayOf(state).needsYou.length}
       companyName={state.company.name}
-      orderLimitLabel={`AED ${formatMoney(state.company.orderLimit)} cap`}
       defaultCollapsed={collapsed}
     />
   );
@@ -141,7 +121,6 @@ function HeaderActions({ actions }: { actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {actions}
-      <NotificationBell />
       <HeaderAskZeke />
     </div>
   );

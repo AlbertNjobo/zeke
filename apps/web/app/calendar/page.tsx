@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { resolveDeadline } from "@zeke/timeline";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
-import { NewRequestButton } from "@/components/zeke/orchestra";
 import { ProcurementCalendar, type CalendarEventItem } from "@/components/zeke/procurement-calendar";
 import { getState } from "@/lib/zeke/server";
 import { itemById, supplierById } from "@/lib/zeke/views";
@@ -72,7 +71,7 @@ export default async function CalendarPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Calendar" actions={<NewRequestButton />}>
+      <PageHeader title="Calendar">
         <span className="text-body-2-regular text-text-secondary max-md:hidden">
           PO deliveries, quote deadlines, and projected stock reorders
         </span>

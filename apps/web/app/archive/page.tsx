@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { ArchiveSearch } from "@/components/zeke/archive-search";
-import { NewRequestButton, ReviewBadge, TrayCard } from "@/components/zeke/orchestra";
+import { ReviewBadge, TrayCard } from "@/components/zeke/orchestra";
 import { chatSessions } from "@/lib/zeke/chat-sessions";
 import { fullTime } from "@/lib/zeke/views";
 
@@ -18,7 +18,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
 
   return (
     <AppShell>
-      <PageHeader title="Chat archive" actions={<NewRequestButton />}>
+      <PageHeader title="Chat archive">
         <ReviewBadge tone="neutral">{archives.length} saved</ReviewBadge>
         <span className="text-body-2-regular text-text-secondary">Search past chats with Zeke</span>
       </PageHeader>

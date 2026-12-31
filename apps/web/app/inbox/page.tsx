@@ -5,7 +5,7 @@ import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { EmailList } from "@/components/zeke/email-list";
 import { EmailThreadView } from "@/components/zeke/email-thread-view";
 import { InboxPane } from "@/components/zeke/inbox-pane";
-import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
+import { ReviewBadge } from "@/components/zeke/orchestra";
 import { emailThreads } from "@/lib/zeke/email-views";
 import { InboxContext } from "@/components/zeke/inbox-context";
 import { getState } from "@/lib/zeke/server";
@@ -58,7 +58,7 @@ export default async function InboxPage({
 
   return (
     <AppShell className="min-h-0">
-      <PageHeader title="Inbox" actions={<NewRequestButton />}>
+      <PageHeader title="Inbox">
         {unreadTotal > 0 ? <ReviewBadge>{unreadTotal} unread</ReviewBadge> : null}
         <span className="text-body-2-regular text-text-secondary max-md:hidden">
           Supplier threads across email, WhatsApp, and phone
