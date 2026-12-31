@@ -3,8 +3,6 @@
 import {
   RiAlertLine,
   RiCheckLine,
-  RiFileCheckLine,
-  RiTruckLine,
 } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -13,7 +11,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Radio, RadioGroup } from "@/components/base/radio/radio";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { formatMoney, lateLabel, longTime } from "@/lib/zeke/views";
+import { formatMoney, longTime } from "@/lib/zeke/views";
 import type { DeliveryReceipt, InvoiceCheck, PurchaseOrder } from "@zeke/types";
 
 interface PostPoPanelProps {
@@ -25,8 +23,7 @@ interface PostPoPanelProps {
   itemName?: string;
   delivery?: DeliveryReceipt;
   invoice?: InvoiceCheck;
-  /** Days past the delivery date, while it hasn't been marked received. */
-  daysLate?: number;
+  part: "delivery" | "invoice";
 }
 
 export function PostPoPanel({
@@ -38,7 +35,7 @@ export function PostPoPanel({
   itemName,
   delivery,
   invoice,
-  daysLate,
+  part,
 }: PostPoPanelProps) {
   const router = useRouter();
   const [qtyReceived, setQtyReceived] = useState(delivery ? String(delivery.quantityReceived) : "");
@@ -100,27 +97,9 @@ export function PostPoPanel({
     });
   }
 
-  return (
-    <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {/* Section A: Goods Received & Automatic Stock Replenishment */}
-      <section
-        aria-label="Goods received"
-        className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <RiTruckLine className="size-4 text-accent-600" aria-hidden />
-            <h3 className="text-body-semibold text-text-primary">Goods receiving</h3>
-          </div>
-          {delivery ? (
-            <ReviewBadge tone={delivery.onTime ? "success" : "attention"}>
-              {delivery.onTime ? "Received on time" : "Received late"}
-            </ReviewBadge>
-          ) : (
-            <ReviewBadge tone={daysLate ? "error" : "neutral"}>{daysLate ? lateLabel(daysLate) : "Awaiting delivery"}</ReviewBadge>
-          )}
-        </div>
-
+  if (part === "delivery") {
+    return (
+      <section aria-label="Goods received" className="flex max-w-110 flex-col gap-3">
         {delivery ? (
           <div className="flex flex-col gap-2 text-body-2-regular text-text-secondary">
             <p className="flex items-center gap-1.5 text-body-2-medium text-text-primary">
@@ -185,26 +164,11 @@ export function PostPoPanel({
           </form>
         )}
       </section>
+    );
+  }
 
-      {/* Section B: 3-Way Invoice Check */}
-      <section
-        aria-label="3-way invoice check"
-        className="flex flex-col gap-3 rounded-xl border border-border-button-default bg-background-primary-default p-4 shadow-card"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <RiFileCheckLine className="size-4 text-accent-600" aria-hidden />
-            <h3 className="text-body-semibold text-text-primary">Invoice check</h3>
-          </div>
-          {invoice ? (
-            <ReviewBadge tone={invoice.status === "matched" ? "success" : "error"}>
-              {invoice.status === "matched" ? "Matched" : "Variance"}
-            </ReviewBadge>
-          ) : (
-            <ReviewBadge tone="neutral">Pending</ReviewBadge>
-          )}
-        </div>
-
+  return (
+      <section aria-label="Invoice check" className="flex max-w-110 flex-col gap-3">
         {invoice && !recheckInvoice ? (
           <div className="flex flex-col gap-2.5 text-body-2-regular text-text-secondary">
             <p className="flex items-center gap-1.5 text-body-2-medium text-text-primary">
@@ -283,6 +247,5 @@ export function PostPoPanel({
           </form>
         )}
       </section>
-    </div>
   );
 }

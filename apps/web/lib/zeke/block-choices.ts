@@ -17,9 +17,9 @@ export function blockOptions(block: NonNullable<Restock["block"]>, cap: number, 
   const affordable = Math.floor(cap / block.perUnitInclVat);
   return [
     ...(affordable >= 1
-      ? [{ label: `Cut to ${affordable} ${unit}`, detail: `AED ${formatMoney(affordable * block.perUnitInclVat)} incl. VAT · redrafts the PO now`, choice: "cut" as const }]
+      ? [{ label: `Order ${affordable} ${unit} instead`, detail: `AED ${formatMoney(affordable * block.perUnitInclVat)} incl. VAT`, choice: "cut" as const }]
       : []),
-    { label: "Raise your spend cap", detail: "In Settings · this order resumes once it fits", href: "/settings" },
-    { label: "Ask more suppliers", detail: "Approve a new shortlist first", choice: "more-suppliers" as const },
+    { label: "Raise the limit", detail: "In Settings", href: "/settings" },
+    { label: "Ask more suppliers", detail: "You choose who", choice: "more-suppliers" as const },
   ];
 }

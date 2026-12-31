@@ -3,7 +3,6 @@ import { RiExternalLinkLine } from "@remixicon/react";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
-import { NewRequestButton } from "@/components/zeke/orchestra";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
 import { AddSupplierButton, DeleteSupplierButton } from "@/components/zeke/supplier-editor";
 import { SupplierTable, type SupplierRowData } from "@/components/zeke/supplier-table";
@@ -69,7 +68,6 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         actions={
           <>
             <AddSupplierButton />
-            <NewRequestButton />
           </>
         }
       >

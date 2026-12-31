@@ -3,7 +3,7 @@ import { RiCheckLine } from "@remixicon/react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell, DetailHeader } from "@/components/zeke/app-shell";
-import { Fact } from "@/components/zeke/conversation-parts";
+import { Fact } from "@/components/zeke/purchase-parts";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { getState } from "@/lib/zeke/server";
 import { daysLate, formatDeadline, formatMoney, itemById, lateLabel, longTime, pendingDecisions, poTotals, supplierById } from "@/lib/zeke/views";

@@ -1,18 +1,18 @@
 "use client";
 
-import { RiAlertLine, RiArrowRightLine, RiCheckLine, RiLoader4Line } from "@remixicon/react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { approvePo, approveRestock } from "@/app/actions";
-import { Button } from "@/components/base/buttons/button";
-import { channelIcon, channelLabel } from "@/components/zeke/channel";
-import { LivePurchaseCard, usePurchase } from "@/components/zeke/live-purchase-card";
+import { RiAlertLine,RiLoader4Line } from "@remixicon/react";
+import { usePathname } from "next/navigation";
+import { channelIcon,channelLabel } from "@/components/zeke/channel";
+import { PurchaseLinkChip,usePurchase } from "@/components/zeke/live-purchase-card";
 import { SpendCapBar } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
-import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
-import type { PurchaseView, QuoteRow } from "@/lib/zeke/purchase-view";
+import type { QuoteRow } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
+
+/** Beside a purchase's own page a block about it would only repeat the page, whatever Zeke wrote. */
+function useOnPurchase(restockId: string) {
+  return usePathname() === `/conversations/${restockId}`;
+}
 
 /**
  * Zeke's own OpenUI blocks for chat. The model names a purchase by id and nothing else: every figure
@@ -51,6 +51,10 @@ function onTimeText(v?: string) {
 
 /** Suppliers as columns, the facts that decide the order as rows; late dates and the code's pick stand out. */
 export function QuoteCompare({ restockId }: { restockId: string }) {
+  return useOnPurchase(restockId) ? null : <QuoteCompareBlock restockId={restockId} />;
+}
+
+function QuoteCompareBlock({ restockId }: { restockId: string }) {
   const { view, missing } = usePurchaseBlock(restockId);
   if (missing) return null;
   if (!view) return <Loading label="Loading the quotes…" />;
@@ -143,6 +147,10 @@ export function QuoteCompare({ restockId }: { restockId: string }) {
 
 /** The code's pick in one strip: who, how much, why. Marked with the sparkle that means "Zeke did this". */
 export function Recommendation({ restockId }: { restockId: string }) {
+  return useOnPurchase(restockId) ? null : <RecommendationBlock restockId={restockId} />;
+}
+
+function RecommendationBlock({ restockId }: { restockId: string }) {
   const { view, missing } = usePurchaseBlock(restockId);
   if (missing) return null;
   if (!view) return <Loading label="Checking the quotes…" />;
@@ -169,129 +177,13 @@ export function Recommendation({ restockId }: { restockId: string }) {
   );
 }
 
-/** The one decision waiting on this purchase, with working buttons: the same card as the Zeke panel. */
+/** A decision is made on the purchase, next to its figures, so chat links there. */
 export function Decision({ restockId }: { restockId: string }) {
-  const pathname = usePathname();
-  if (pathname === `/conversations/${restockId}`) return null;
-  return <LivePurchaseCard restockId={restockId} />;
+  if (useOnPurchase(restockId)) return null;
+  return <PurchaseLinkChip restockId={restockId} />;
 }
 
-function reviewRows(view: PurchaseView): { label: string; value: string }[] {
-  const d = view.decision;
-  if (d?.kind === "confirm") {
-    return [
-      { label: "Item", value: d.need },
-      { label: "Quantity", value: `${d.quantity} ${d.unit}` },
-      ...(d.spec ? [{ label: "Spec", value: d.spec }] : []),
-      { label: "Deliver to", value: d.deliverTo },
-      { label: "Needed by", value: d.due },
-      ...(d.estimate ? [{ label: "Estimate", value: d.estimate }] : []),
-      { label: "Ask", value: d.suppliers.length ? d.suppliers.join(", ") + (d.includeNew ? ", plus new suppliers" : "") : d.includeNew ? "New suppliers Zeke finds" : "Zeke's approved suppliers" },
-    ];
-  }
-  if (d?.kind === "po") {
-    return [
-      { label: "Order", value: d.number },
-      { label: "Supplier", value: d.supplier },
-      { label: "Quantity", value: `${d.quantity} ${d.unit}` },
-      { label: "Total", value: d.total },
-      { label: "Deliver by", value: d.deliverBy },
-      { label: "Sent to", value: d.to },
-    ];
-  }
-  return [
-    { label: "Item", value: view.title },
-    { label: "Stage", value: view.headline },
-    { label: "Due", value: view.due },
-    { label: "Expected", value: view.estCompletion },
-  ];
-}
-
-/** A purchase ready for a yes: label/value rows and one primary button that runs the real action. */
+/** A request or an order to check: the purchase page shows it and takes the answer. */
 export function ReviewCard({ restockId }: { restockId: string }) {
-  const { view, missing, reload } = usePurchaseBlock(restockId);
-  const router = useRouter();
-  const pathname = usePathname();
-  const panel = useOptionalZekePanel();
-  const [pending, start] = useTransition();
-  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
-  if (missing || pathname === `/conversations/${restockId}`) return null;
-  if (!view) return <Loading label="Loading the purchase…" />;
-  const d = view.decision;
-
-  function run(action: () => Promise<{ ok: boolean; error?: string }>, okText: string, onSuccess?: () => void) {
-    setNotice(undefined);
-    start(async () => {
-      try {
-        const res = await action();
-        setNotice(res.ok ? { ok: true, text: okText } : { ok: false, text: res.error ?? "That didn't go through." });
-        if (res.ok) onSuccess?.();
-      } catch (error) {
-        console.error("[zeke] review action failed", error);
-        setNotice({ ok: false, text: "That didn't go through. Try again." });
-      } finally {
-        await reload();
-      }
-    });
-  }
-
-  return (
-    <section aria-label={`Review ${view.title}`} className={cx(card, "flex flex-col gap-3 px-4 py-3.5")}>
-      <div className="flex items-center gap-2">
-        <span className="text-body-semibold text-text-primary">{d?.kind === "po" ? `Review ${d.number}` : `Review: ${view.title}`}</span>
-        <ReviewBadge tone={view.statusChip.tone} className="ms-auto">
-          {view.statusChip.label}
-        </ReviewBadge>
-      </div>
-      <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-separator-border bg-background-secondary-default px-3.5 py-3 text-body-2-regular">
-        {reviewRows(view).map((row) => (
-          <div key={row.label} className="contents">
-            <dt className="text-text-tertiary">{row.label}</dt>
-            <dd className="min-w-0 break-words text-text-primary">{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {d?.kind === "po" && d.blockers.length > 0 ? (
-        <p className="text-body-2-regular text-text-error-primary">Fix {d.blockers.length === 1 ? "one thing" : `${d.blockers.length} things`} on the purchase before this PO can go out.</p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {d?.kind === "confirm" ? (
-          <Button
-            size="small"
-            disabled={pending}
-            isLoading={pending}
-            onClick={() =>
-              run(
-                () => approveRestock(view.id),
-                d.origin === "request" ? "Confirmed. Zeke is finding suppliers." : "Approved. Zeke is asking suppliers.",
-                () => {
-                  router.refresh();
-                },
-              )
-            }
-          >
-            {pending ? (d.origin === "request" ? "Creating…" : "Approving…") : d.origin === "request" ? "Create purchase" : "Approve reorder"}
-          </Button>
-        ) : d?.kind === "po" ? (
-          <Button size="small" disabled={pending || d.blockers.length > 0 || d.held} isLoading={pending} onClick={() => run(() => approvePo(view.id), `Approved. Zeke is sending ${d.number}.`)}>
-            {pending ? "Approving…" : `Approve ${d.number}`}
-          </Button>
-        ) : null}
-        <Link
-          href={`/conversations/${view.id}`}
-          onClick={() => panel?.dockCurrentChatSession()}
-          className="inline-flex items-center gap-1 rounded-md px-1 text-body-2-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-        >
-          {d && d.kind !== "confirm" && d.kind !== "po" ? "Decide on the purchase" : "Open the purchase"}
-          <RiArrowRightLine className="size-3.5" aria-hidden />
-        </Link>
-      </div>
-      {notice ? (
-        <p role="status" className={cx("flex items-center gap-1.5 text-body-2-regular", notice.ok ? "text-text-secondary" : "text-text-error-primary")}>
-          {notice.ok ? <RiCheckLine className="size-4 text-foreground-icon-secondary" aria-hidden /> : null}
-          {notice.text}
-        </p>
-      ) : null}
-    </section>
-  );
+  return <Decision restockId={restockId} />;
 }

@@ -1,38 +1,37 @@
 import { RiArrowLeftLine } from "@remixicon/react";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
-import { CardSkeleton, LoadingPage } from "@/components/zeke/page-skeleton";
+import { PURCHASE_CHAT_GUTTER } from "@/components/zeke/app-shell";
+import { LoadingPage } from "@/components/zeke/page-skeleton";
 import { HandoffTitle } from "@/components/zeke/title-handoff";
 
+const COLUMN = "mx-auto flex w-full max-w-170 flex-col px-5 md:px-7";
+
 /**
- * One purchase while it loads, in RecordHeader's shape. Opened from a list, its title is already known
+ * One purchase while it loads, in the page's own shape. Opened from a list, its title is already known
  * and travels up from the row; the rest is skeleton.
  */
 export default function Loading() {
   return (
     <LoadingPage
+      className={PURCHASE_CHAT_GUTTER}
       lead={
-        <div className="flex flex-col gap-2 px-5 pt-4 pb-3 md:px-7">
-          <span className="inline-flex w-fit items-center gap-1 text-body-2-medium text-text-secondary">
+        <div className={`${COLUMN} gap-5 pt-5 md:pt-7`}>
+          <span className="inline-flex min-h-8 w-fit items-center gap-1 text-body-2-medium text-text-secondary">
             <RiArrowLeftLine className="size-4 rtl:-scale-x-100" aria-hidden />
             Purchases
           </span>
-          <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:min-h-10">
-            <HandoffTitle className="text-title-2-semibold tracking-tight text-text-primary" />
-          </div>
+          <HandoffTitle className="text-title-1-semibold tracking-tight text-balance text-text-primary" />
         </div>
       }
     >
-      <div className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-5 px-5 pt-2 pb-10 md:px-7">
-        <Skeleton className="h-12 w-full rounded-xl" />
-        <div className="grid w-full items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex flex-col gap-4.5">
-            <CardSkeleton className="h-36" />
-            <CardSkeleton className="h-56" />
-          </div>
-          <div className="hidden flex-col gap-4 xl:flex">
-            <CardSkeleton className="h-64" />
-            <CardSkeleton className="h-48" />
-          </div>
+      <div className={`${COLUMN} gap-7 pt-2 pb-16`}>
+        <Skeleton shape="text" className="h-4 w-48" />
+        <Skeleton shape="text" className="h-1 w-full" />
+        <div className="flex flex-col gap-3">
+          <Skeleton shape="text" className="h-6 w-80 max-w-full" />
+          <Skeleton shape="text" className="h-4 w-full" />
+          <Skeleton shape="text" className="h-4 w-2/3" />
+          <Skeleton className="mt-2 h-9 w-36" />
         </div>
       </div>
     </LoadingPage>

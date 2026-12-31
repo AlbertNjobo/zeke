@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/zeke/app-shell";
+import { AppShell, PURCHASE_CHAT_GUTTER } from "@/components/zeke/app-shell";
+import { PurchaseChatContext } from "@/components/zeke/zeke-panel";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
+import { SupplierMessages } from "@/components/zeke/supplier-messages";
+import { emailThreads } from "@/lib/zeke/email-views";
 import { getState } from "@/lib/zeke/server";
 import { deliveryPlan, senderAddress } from "@zeke/outbound";
 import { relevantPlaybook } from "@zeke/playbook";
@@ -82,8 +85,14 @@ export default async function ConversationPage({
     limit: 3,
   });
 
+  const threads = emailThreads(state).filter((t) => t.restockId === restock.id);
+  const unread = threads.reduce((sum, t) => sum + t.unread, 0);
+
   return (
-    <AppShell zekeState={threadView(state, restock).face} fade={false}>
+    <AppShell zekeState={threadView(state, restock).face} fade={false} className={PURCHASE_CHAT_GUTTER}>
+      {/* A purchase the buyer asked for keeps the chat it was asked in. One Zeke started from low stock
+          shares its session with other items, so its chat starts clean. */}
+      <PurchaseChatContext id={restock.id} title={itemName} sessionId={restock.origin === "request" ? restock.sessionId : undefined} />
       <RestockConversation
         restock={restock}
         item={itemById(state, restock.itemId)}
@@ -99,6 +108,8 @@ export default async function ConversationPage({
         view={purchaseView(state, restock)}
         poPreview={poPreview}
         contextLessons={contextLessons}
+        messages={threads.length ? <SupplierMessages threads={threads} /> : undefined}
+        messagesHint={unread ? `${unread} new` : `${threads.length} supplier${threads.length === 1 ? "" : "s"}`}
       />
     </AppShell>
   );

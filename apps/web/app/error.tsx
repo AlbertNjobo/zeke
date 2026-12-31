@@ -42,7 +42,7 @@ export default function ErrorPage({
             Try again
           </Button>
           <ButtonLink href="/" variant="secondary" leadingIcon={RiArrowLeftLine}>
-            Back to Overview
+            Back to Today
           </ButtonLink>
         </div>
       </div>

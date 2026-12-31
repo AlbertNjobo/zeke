@@ -172,3 +172,21 @@
   visibility: visible !important;
   opacity: 1 !important;
 }
+
+/*
+ * The chat beside a purchase (zeke-panel.tsx) is fixed next to the menu, whose width is the owner's
+ * choice; the record keeps clear of it. Plain CSS, so the server's first paint is already in place.
+ */
+:root {
+  --rail-width: calc(var(--spacing) * 61);
+}
+
+:root:has([data-rail="collapsed"]) {
+  --rail-width: calc(var(--spacing) * 18);
+}
+
+@media (min-width: 1280px) {
+  [data-purchase-chat="shown"] .purchase-chat-gutter {
+    padding-inline-start: calc(var(--spacing) * 95);
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
-import type { CallState, SessionView } from "eve/events";
-import { callState, call, part } from "eve/events";
+import type { CallState,SessionView } from "eve/events";
+import { callState,call,part } from "eve/events";
 import type {
   Interaction,
   EveInteractionPart,
@@ -11,7 +11,7 @@ import type {
 } from "eve/react";
 import { signInEnding } from "eve/events";
 import { usePathname } from "next/navigation";
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useState,useTransition,type FormEvent,type ReactNode } from "react";
 import {
   RiArrowRightSLine,
   RiBrainLine,
@@ -27,10 +27,10 @@ import {
   RiTerminalBoxLine,
   RiWrenchLine,
 } from "@remixicon/react";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message,MessageContent,MessageResponse } from "@/components/ai-elements/message";
 import { OpenUIMessageText } from "@/components/zeke/openui-message";
-import { BashToolContent, ToolInput, ToolOutput } from "@/components/ai-elements/tool";
-import { Button, ButtonLink } from "@/components/base/buttons/button";
+import { BashToolContent,ToolInput,ToolOutput } from "@/components/ai-elements/tool";
+import { Button,ButtonLink } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import {
   Questionnaire,
@@ -54,11 +54,11 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { InlineQuestionCard, InlineRequestForm, type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
-import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
-import { LivePurchaseCard, PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
+import { InlineQuestionCard,InlineRequestForm,type ClarifyDraftInput } from "@/components/zeke/chat-request-card";
+import { orbStateForTool,ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
+import { PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
 import { WebSearchCard } from "@/components/zeke/web-search-card";
-import { AnimatedCollapse, CopyIcon } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse,CopyIcon } from "@/components/zeke/motion-primitives";
 import { rateReply } from "@/app/actions";
 import { cx } from "@/utils/cx";
 
@@ -178,11 +178,10 @@ export function AgentMessage({
       ? message.parts.filter((p): p is EveToolPart => p.type === "tool" && p.output !== undefined)
       : [];
 
-  // Every purchase Zeke touched gets a live card on the latest turn and a persistent clickable link chip
-  // on earlier messages so links never disappear as the chat continues.
+  // Every purchase Zeke touched gets a link that shows where it stands.
   const restockIds = extractRestockIds(message);
 
-  // A reply that already shows a purchase's decision as an OpenUI block doesn't get a second live card.
+  // A reply that already shows a purchase's decision as an OpenUI block doesn't get a second link.
   const shownInBlocks = new Set(
     message.parts.flatMap((p) =>
       p.type === "text" ? [...p.text.matchAll(/\b(?:Decision|ReviewCard)\(\s*"([^"]+)"/g)].map((m) => m[1]!) : [],
@@ -210,17 +209,16 @@ export function AgentMessage({
       }
       return [];
     }),
-    ...(isLatest
-      ? visibleRestockIds.map((id) => <LivePurchaseCard key={`live-${id}`} restockId={id} sessionId={sessionId} className="mt-3" />)
-      : visibleRestockIds.length > 0
-        ? [
-            <div key="linked-chips" className="mt-2.5 flex flex-wrap gap-2">
-              {visibleRestockIds.map((id) => (
-                <PurchaseLinkChip key={`chip-${id}`} restockId={id} sessionId={sessionId} />
-              ))}
-            </div>,
-          ]
-        : []),
+    // The purchase holds the figures and the buttons; chat only points at it.
+    ...(visibleRestockIds.length > 0
+      ? [
+          <div key="linked-chips" className="mt-2.5 flex flex-wrap gap-2">
+            {visibleRestockIds.map((id) => (
+              <PurchaseLinkChip key={`chip-${id}`} restockId={id} sessionId={sessionId} />
+            ))}
+          </div>,
+        ]
+      : []),
   ];
 
   return (

@@ -54,10 +54,9 @@ export function EmailComposer({
   return (
     <form
       onSubmit={send}
-      className="flex flex-col gap-3 rounded-lg border border-border-button-default bg-background-primary-default p-4"
+      className="flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-caption-1-medium text-text-secondary">Reply via</span>
         <SegmentedControl
           aria-label="Reply via"
           selectedKeys={new Set([via])}
@@ -74,7 +73,7 @@ export function EmailComposer({
         </SegmentedControl>
       </div>
       <Textarea
-        label={`Reply to ${supplierName} via ${channelName}`}
+        label={`Reply to ${supplierName}`}
         value={text}
         onChange={setText}
         rows={3}
@@ -83,8 +82,8 @@ export function EmailComposer({
         placeholder="Write a short follow-up…"
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending || !text.trim()}>
-          {pending ? "Sending…" : `Reply via ${channelName}`}
+        <Button type="submit" variant="secondary" disabled={pending || !text.trim()}>
+          {pending ? "Sending…" : `Send by ${channelName}`}
         </Button>
         <span role="status" aria-live="polite" className="text-body-2-regular text-text-secondary">
           {notice}

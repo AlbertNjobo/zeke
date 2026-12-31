@@ -17,7 +17,7 @@ export default function NotFound() {
             </p>
           </div>
           <ButtonLink href="/" variant="secondary" leadingIcon={RiArrowLeftLine}>
-            Back to Overview
+            Back to Today
           </ButtonLink>
         </div>
       </div>

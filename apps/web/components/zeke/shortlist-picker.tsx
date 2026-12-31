@@ -7,6 +7,7 @@ import { allowInTestMode, approveSupplier } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
+import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { Rating, SupplierAvatar } from "@/components/zeke/supplier-hunt";
 import type { ShortlistRow } from "@/lib/zeke/purchase-view";
@@ -14,14 +15,12 @@ import { cx } from "@/utils/cx";
 
 /**
  * The shortlist as the owner decides it: tick who Zeke asks, approve a researched supplier in place
- * (never silently), and see exactly where each request goes before anything is sent. The same picker
- * sits on the purchase page and in the chat card, so both send to the same ticked list.
+ * (never silently), and see exactly where each request goes, and what it says, before anything is sent.
  */
 export function ShortlistPicker({
   rows,
   searching,
   pending,
-  compact = false,
   onApprove,
   onReject,
   onStopSearch,
@@ -29,8 +28,6 @@ export function ShortlistPicker({
   rows: ShortlistRow[];
   searching: boolean;
   pending: boolean;
-  /** The chat card: no draft copy or vetting notes, smaller buttons. */
-  compact?: boolean;
   onApprove: (supplierIds: string[]) => void;
   onReject: () => void;
   onStopSearch?: () => void;
@@ -41,6 +38,8 @@ export function ShortlistPicker({
   const seen = useRef(new Set(rows.map((r) => r.supplierId)));
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>();
+  // The exact words each supplier gets. They differ only by name, so they stay folded until asked for.
+  const [showMessages, setShowMessages] = useState(false);
 
   // Suppliers added while the owner looks (the background search) arrive ticked if already approved.
   // A supplier approved in place is ticked once the refreshed row says so.
@@ -115,11 +114,9 @@ export function ShortlistPicker({
               </div>
               <div className="flex flex-col gap-1 ps-6">
                 <SupplierFacts row={row} />
-                {!compact || !row.approved ? <p className="text-caption-1-regular text-text-secondary">{row.vettingNote}</p> : null}
+                <p className="text-body-2-regular text-text-secondary">{row.vettingNote}</p>
                 <p className="flex flex-wrap items-center gap-x-1.5 text-caption-1-regular text-text-secondary">
                   To <bdi dir="ltr" className="break-all font-mono text-text-primary">{row.to || "no address on file"}</bdi>
-                  <span aria-hidden>·</span>
-                  <span>{row.live ? "real send" : (row.note ?? "simulated")}</span>
                 </p>
                 {!row.approved || row.notAllowlisted ? (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -146,58 +143,38 @@ export function ShortlistPicker({
                     ) : null}
                   </div>
                 ) : null}
-                {!compact ? (
+                <AnimatedCollapse open={showMessages}>
                   <p className="rounded-lg bg-background-secondary-default p-2.5 text-body-2-regular text-text-primary">
                     <bdi dir="auto">{row.draftMessage}</bdi>
                   </p>
-                ) : null}
+                </AnimatedCollapse>
               </div>
             </li>
           );
         })}
       </ul>
 
-      {/* Recipients, before anything is sent: where each request goes and whether it really leaves. */}
-      <section aria-label="Recipients" className="flex flex-col gap-1.5 rounded-lg border border-border-button-default px-3 py-2.5">
-        <span className="text-body-2-semibold text-text-primary">
-          {chosen.length === 0 ? "Nobody ticked yet" : `Zeke will send ${chosen.length} quote request${chosen.length === 1 ? "" : "s"} to:`}
-        </span>
-        {chosen.length ? (
-          <ul className="flex flex-col gap-1 text-caption-1-regular text-text-secondary">
-            {chosen.map((r) => {
-              const Icon = channelIcon[r.channel];
-              return (
-                <li key={r.supplierId} className="flex flex-wrap items-center gap-x-1.5">
-                  <Icon className="size-3.5 shrink-0 text-foreground-icon-tertiary" aria-hidden />
-                  <span className="text-text-primary">{r.name}</span>
-                  <span aria-hidden>·</span>
-                  <bdi dir="ltr" className="break-all font-mono">{r.to || "no address on file"}</bdi>
-                  <span aria-hidden>·</span>
-                  <span className={r.live ? "text-state-success-text" : undefined}>{r.live ? "real send" : "simulated"}</span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        <p className="text-caption-1-regular text-text-tertiary">
-          Nobody else is contacted.
-          {simulated && simulated === chosen.length ? " Every send here is simulated." : simulated ? ` ${simulated} of ${chosen.length} will be simulated.` : ""}
-          {unapproved ? ` ${unapproved} supplier${unapproved === 1 ? " isn't" : "s aren't"} approved yet and can't be asked until you approve ${unapproved === 1 ? "them" : "each one"}.` : ""}
-          {searching ? " Approving closes the search first, so nobody else is added or contacted." : ""}
-        </p>
-      </section>
+      <p className="text-body-2-regular text-text-tertiary">
+        {chosen.length === 0 ? "Nobody is ticked yet." : `Only ${chosen.length === 1 ? "this one is" : `these ${chosen.length} are`} contacted.`}
+        {simulated && simulated === chosen.length ? " Test mode, so nothing is really sent." : simulated ? ` ${simulated} of ${chosen.length} are in test mode and won’t really be sent.` : ""}
+        {unapproved ? ` ${unapproved} supplier${unapproved === 1 ? " isn’t" : "s aren’t"} approved yet, so can’t be asked until you approve ${unapproved === 1 ? "them" : "each one"}.` : ""}
+        {searching ? " Sending closes the search, so nobody else is added." : ""}
+      </p>
 
       <div className="flex flex-wrap gap-2">
-        <Button size={compact ? "small" : undefined} disabled={disabled || chosen.length === 0} onClick={() => onApprove(chosen.map((r) => r.supplierId))}>
-          {searching ? `Stop searching and send to ${chosen.length}` : `Approve & send to ${chosen.length}`}
+        <Button disabled={disabled || chosen.length === 0} onClick={() => onApprove(chosen.map((r) => r.supplierId))}>
+          {searching ? `Stop searching and ask ${chosen.length}` : `Ask ${chosen.length} supplier${chosen.length === 1 ? "" : "s"}`}
         </Button>
         {searching && onStopSearch ? (
-          <Button size={compact ? "small" : undefined} variant="secondary" disabled={disabled} onClick={onStopSearch}>
+          <Button variant="secondary" disabled={disabled} onClick={onStopSearch}>
             Stop searching
           </Button>
         ) : null}
-        <Button size={compact ? "small" : undefined} variant={compact ? "ghost" : "secondary"} disabled={disabled} onClick={onReject}>
-          Reject
+        <Button variant="secondary" disabled={disabled} onClick={onReject}>
+          None of these
+        </Button>
+        <Button variant="ghost" aria-expanded={showMessages} onClick={() => setShowMessages((v) => !v)}>
+          {showMessages ? "Hide the messages" : "See the messages"}
         </Button>
       </div>
       {notice ? (

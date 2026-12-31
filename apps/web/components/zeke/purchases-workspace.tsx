@@ -1,18 +1,18 @@
 "use client";
 
-import { RiArrowRightLine, RiBookmarkLine, RiCloseLine, RiDeleteBinLine, RiDownloadLine } from "@remixicon/react";
-import { motion, useReducedMotion } from "motion/react";
+import { RiArrowRightLine,RiBookmarkLine,RiCloseLine,RiDeleteBinLine,RiDownloadLine } from "@remixicon/react";
+import { motion,useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { deletePurchase, deletePurchases, deleteSavedView, saveView } from "@/app/actions";
+import { useMemo,useState } from "react";
+import { deletePurchases,deleteSavedView,saveView } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
 import { SearchField } from "@/components/base/search-field/search-field";
-import { channelIcon, channelLabel } from "@/components/zeke/channel";
-import { AnimatedCollapse, INSTANT, SNAP_SPRING } from "@/components/zeke/motion-primitives";
+import { channelIcon,channelLabel } from "@/components/zeke/channel";
+import { AnimatedCollapse,INSTANT,SNAP_SPRING } from "@/components/zeke/motion-primitives";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { downloadCsv } from "@/lib/zeke/csv";
 import type { Channel } from "@/lib/zeke/views";
@@ -55,7 +55,6 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
   const [savingViewOpen, setSavingViewOpen] = useState(false);
   const [viewName, setViewName] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [deleteTarget, setDeleteTarget] = useState<PurchaseRowItem | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingView, setSavingView] = useState(false);
@@ -108,23 +107,6 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
       }
       return next;
     });
-  }
-
-  async function confirmDeleteOne() {
-    if (!deleteTarget) return;
-    setError(null);
-    const res = await deletePurchase(deleteTarget.id);
-    if (!res.ok) {
-      setError(res.error ?? "Could not delete purchase.");
-      throw new Error(res.error ?? "Delete failed");
-    }
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(deleteTarget.id);
-      return next;
-    });
-    setDeleteTarget(null);
-    router.refresh();
   }
 
   async function confirmBulkDelete() {
@@ -205,7 +187,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <SearchField
             aria-label="Filter purchases"
-            placeholder="Search purchases, status, or step…"
+            placeholder="Search purchases"
             value={query}
             onChange={(v) => {
               setQuery(v);
@@ -386,7 +368,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
         {visible.length === 0 ? (
           <p className="px-5 py-10 text-center text-body-2-regular text-text-secondary">
             {rows.length === 0
-              ? "No purchases yet. Start one with New request or ask Zeke from Overview."
+              ? "No purchases yet. Start one from Today."
               : "No purchases match your filter."}
           </p>
         ) : (
@@ -420,7 +402,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
 
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span data-handoff-title className="truncate text-body-medium text-text-primary">
+                        <span data-handoff-title className="truncate first-letter:uppercase text-body-medium text-text-primary">
                           <bdi dir="auto">{row.title}</bdi>
                         </span>
                         <ReviewBadge tone={row.statusTone} className="@3xl:hidden">
@@ -431,7 +413,7 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                         ) : null}
                       </div>
                       <span className="truncate text-body-2-regular text-text-secondary">
-                        {row.subtitle} · {row.stepText}
+                        {row.subtitle}
                       </span>
                     </div>
 
@@ -476,17 +458,6 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
                       <LinkIcon><RiArrowRightLine className="size-3.5 rtl:-scale-x-100" /></LinkIcon>
                     </span>
                   </Link>
-
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    iconOnly
-                    leadingIcon={RiDeleteBinLine}
-                    aria-label={`Delete ${row.title}`}
-                    title="Delete purchase"
-                    className="shrink-0 text-foreground-icon-tertiary opacity-70 transition-opacity hover:text-text-error-primary group-hover:opacity-100"
-                    onClick={() => setDeleteTarget(row)}
-                  />
                 </li>
               );
             })}
@@ -495,26 +466,10 @@ export function PurchasesWorkspace({ rows, savedViews = [] }: { rows: PurchaseRo
       </div>
 
       <AlertDialog
-        isOpen={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-        title="Delete purchase?"
-        description={
-          deleteTarget
-            ? `Permanently delete "${deleteTarget.title}" and its quotes, timeline, and inbox thread? This cannot be undone.`
-            : undefined
-        }
-        confirmLabel="Delete purchase"
-        pendingLabel="Deleting…"
-        onConfirm={confirmDeleteOne}
-      />
-
-      <AlertDialog
         isOpen={bulkDeleteOpen}
         onOpenChange={setBulkDeleteOpen}
         title={`Delete ${selectedIds.size} purchase${selectedIds.size === 1 ? "" : "s"}?`}
-        description="Permanently delete the selected purchases and their quotes, timelines, and inbox threads? This cannot be undone."
+        description="Permanently delete the selected purchases and their quotes, history and supplier messages? This cannot be undone."
         confirmLabel={`Delete ${selectedIds.size}`}
         pendingLabel="Deleting…"
         onConfirm={confirmBulkDelete}
