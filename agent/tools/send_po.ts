@@ -6,7 +6,7 @@ import { supplierTurnDenial } from "../lib/zeke/supplier-turn";
 import { poDenial, sendPurchaseOrder } from "../lib/zeke/po";
 
 export default defineTool({
-  description: "Send an approved purchase order to its supplier by email from Zeke's address. Runs only after the buyer approved the PO in the app.",
+  description: "Send an approved purchase order to its supplier by email from Zeke's address. Runs only after the buyer approved the PO in the app. Being asked in chat to send it is not approval: don't call this until an [App] message says the buyer approved the PO.",
   inputSchema: z.object({ restockId: z.string() }),
   label: { start: () => "Send the purchase order" },
   // Spending money: refuse unless the buyer approved this exact PO in the app and it is under the limit.
