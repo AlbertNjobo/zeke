@@ -17,8 +17,7 @@ import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
 import { SearchField } from "@/components/base/search-field/search-field";
 import { Table, TableBody, TableCell as Cell, TableColumn as Column, TableHeader, TableRow as Row } from "@/components/base/table/table";
-import { channelIcon, channelLabel } from "@/components/zeke/channel";
-import { ReviewBadge } from "@/components/zeke/orchestra";
+import { type channelIcon, channelLabel } from "@/components/zeke/channel";
 import { downloadCsv } from "@/lib/zeke/csv";
 import { cx } from "@/utils/cx";
 import type { SavedView } from "@zeke/types";
@@ -26,7 +25,6 @@ import type { SavedView } from "@zeke/types";
 export interface SupplierRowData {
   id: string;
   name: string;
-  initials: string;
   contact: string;
   categories: string;
   onTime: string;
@@ -42,15 +40,11 @@ export interface SupplierRowData {
   preferred?: boolean;
   riskTier?: "low" | "moderate" | "high";
   tags?: string[];
-  paymentTerms?: string;
 }
 
 type Key = "name" | "onTimeRate" | "replyHours" | "ordersThisYear" | "spend";
 
-/**
- * Omnea-style unified supplier repository: saved views, preferred filter, tags, risk tier,
- * sortable scorecard columns, and one-click CSV export.
- */
+/** Approved suppliers and how they have done. Everything else about one is on its own page and in the export. */
 export function SupplierTable({
   rows,
   savedViews = [],
@@ -166,62 +160,52 @@ export function SupplierTable({
     );
   }
 
-  return (
-    <div className="flex flex-col gap-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <SearchField
-            aria-label="Filter suppliers"
-            placeholder="Search supplier, category, or tag…"
-            value={query}
-            onChange={(v) => {
-              setQuery(v);
-              setActiveViewId(null);
-            }}
-            className="w-full sm:max-w-xs"
-          />
-          <Button
-            size="small"
-            variant={preferredOnly ? "primary" : "secondary"}
-            leadingIcon={preferredOnly ? RiStarFill : RiStarLine}
-            onClick={() => {
-              setPreferredOnly((v) => !v);
-              setActiveViewId(null);
-            }}
-          >
-            Preferred
-          </Button>
-        </div>
+  const filtering = Boolean(query.trim()) || preferredOnly;
 
-        <div className="flex items-center gap-2">
-          <Button
-            size="small"
-            variant="secondary"
-            leadingIcon={RiBookmarkLine}
-            onClick={() => setSavingViewOpen((v) => !v)}
-          >
+  return (
+    <section aria-label="Approved suppliers" className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField
+          aria-label="Search suppliers"
+          placeholder="Search suppliers"
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            setActiveViewId(null);
+          }}
+          className="w-full @xl:max-w-64"
+        />
+        <Button
+          size="small"
+          variant={preferredOnly ? "secondary" : "ghost"}
+          aria-pressed={preferredOnly}
+          leadingIcon={preferredOnly ? RiStarFill : RiStarLine}
+          onClick={() => {
+            setPreferredOnly((v) => !v);
+            setActiveViewId(null);
+          }}
+        >
+          Preferred
+        </Button>
+        {/* A view is a saved filter, so there is nothing to save until one is on. */}
+        {filtering ? (
+          <Button size="small" variant="ghost" leadingIcon={RiBookmarkLine} aria-expanded={savingViewOpen} onClick={() => setSavingViewOpen((v) => !v)}>
             Save view
           </Button>
-          <Button
-            size="small"
-            variant="secondary"
-            leadingIcon={RiDownloadLine}
-            onClick={handleExportCsv}
-            disabled={sorted.length === 0}
-          >
-            Export
-          </Button>
-        </div>
+        ) : null}
+        <Button size="small" variant="ghost" leadingIcon={RiDownloadLine} onClick={handleExportCsv} disabled={sorted.length === 0} className="ms-auto">
+          Export
+        </Button>
       </div>
 
-      {savingViewOpen ? (
+      {savingViewOpen && filtering ? (
         <form
           onSubmit={(e) => void handleSaveView(e)}
-          className="flex flex-wrap items-end gap-2 rounded-xl border border-border-button-default bg-background-primary-default p-3.5 shadow-card"
+          className="flex flex-wrap items-end gap-2"
         >
           <Input
-            label="Save current supplier filter as view"
-            placeholder="e.g. Preferred medical, WhatsApp vendors…"
+            label="Name this view"
+            placeholder="Preferred medical"
             size="small"
             value={viewName}
             onChange={setViewName}
@@ -239,7 +223,6 @@ export function SupplierTable({
 
       {savedViews.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="me-1 text-caption-1-medium text-text-tertiary">Saved views:</span>
           {savedViews.map((v) => (
             <span
               key={v.id}
@@ -278,140 +261,64 @@ export function SupplierTable({
         </p>
       ) : null}
 
-      {/* The table needs a wide screen; a phone gets the same rows as a list, with nothing cut off. */}
-      <ul className="divide-y divide-separator-border rounded-xl border border-border-button-default bg-background-primary-default shadow-card md:hidden">
-        {sorted.map((row) => {
-          const Icon = channelIcon[row.channel];
-          return (
-            <li key={row.id}>
-              <Link
-                href={`/suppliers/${row.id}`}
-                className="flex items-center gap-3 px-4 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
-              >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-text-primary text-caption-1-semibold text-background-primary-default" aria-hidden>
-                  {row.initials}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex items-center gap-1.5 text-body-medium text-text-primary">
-                    <bdi dir="auto" className="truncate">{row.name}</bdi>
-                    {row.preferred ? <RiStarFill className="size-3.5 shrink-0 text-accent-500" aria-label="Preferred vendor" /> : null}
-                    {row.riskTier === "high" ? <ReviewBadge tone="error">High risk</ReviewBadge> : null}
+      {sorted.length === 0 ? (
+        <p className="py-6 text-body-regular text-text-secondary">{rows.length === 0 ? "No approved suppliers yet. Add one, or ask Zeke to find some." : "No suppliers match."}</p>
+      ) : (
+        <>
+          {/* The table needs a wide screen; a phone gets the same rows as a list, with nothing cut off. */}
+          <ul className="divide-y divide-separator-border @2xl:hidden">
+            {sorted.map((row) => (
+              <li key={row.id}>
+                <Link href={`/suppliers/${row.id}`} className="flex flex-col gap-0.5 rounded-sm py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+                  <SupplierName row={row} />
+                  <span className="text-body-2-regular tabular-nums text-text-secondary">
+                    {row.onTimeRate === undefined ? "No orders yet" : `${onTimeText(row)} on time`}
+                    {row.replyHours !== undefined ? ` · replies in ${row.repliesIn}` : /calls only/i.test(row.repliesIn) ? " · calls only" : ""}
                   </span>
-                  <span className="truncate text-body-2-regular text-text-secondary">{row.categories}</span>
-                  <span className="flex flex-wrap items-center gap-x-1.5 text-body-2-regular tabular-nums text-text-secondary">
-                    <Icon className="size-3.5" aria-label={`Prefers ${channelLabel[row.channel]}`} />
-                    {row.onTimeRate !== undefined ? `${Math.round(row.onTimeRate * 100)}% on time` : row.onTime} · {row.ordersThisYear} order{row.ordersThisYear === 1 ? "" : "s"}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-        {sorted.length === 0 ? <li className="px-4 py-8 text-center text-body-2-regular text-text-secondary">No suppliers match.</li> : null}
-      </ul>
+                </Link>
+              </li>
+            ))}
+          </ul>
 
-      <Table
-        aria-label="Approved suppliers"
-        size="sm"
-        sortDescriptor={sort}
-        onSortChange={setSort}
-        containerClassName="max-md:hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card"
-      >
-        <TableHeader>
-          <Column id="name" isRowHeader allowsSorting>
-            Supplier
-          </Column>
-          <Column id="risk">Risk &amp; tags</Column>
-          <Column id="onTimeRate" allowsSorting>
-            On time
-          </Column>
-          <Column id="replyHours" allowsSorting>
-            Replies
-          </Column>
-          <Column id="ordersThisYear" allowsSorting>
-            Orders
-          </Column>
-          <Column id="spend" allowsSorting>
-            Spend
-          </Column>
-          <Column id="channel">Prefers</Column>
-          <Column id="last">Last contact</Column>
-        </TableHeader>
-        <TableBody items={sorted}>
-          {(row) => {
-            const Icon = channelIcon[row.channel];
-            return (
-              <Row id={row.id} href={`/suppliers/${row.id}`}>
-                <Cell>
-                  <span className="flex items-center gap-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-text-primary text-caption-1-semibold text-background-primary-default">
-                      {row.initials}
+          <Table aria-label="Approved suppliers" sortDescriptor={sort} onSortChange={setSort} containerClassName="@max-2xl:hidden" className="bui-table-plain">
+            <TableHeader>
+              <Column id="name" isRowHeader allowsSorting>
+                Supplier
+              </Column>
+              <Column id="onTimeRate" allowsSorting>
+                On time
+              </Column>
+              <Column id="replyHours" allowsSorting>
+                Replies
+              </Column>
+              <Column id="spend" allowsSorting>
+                Spent
+              </Column>
+            </TableHeader>
+            <TableBody items={sorted}>
+              {(row) => (
+                <Row id={row.id} href={`/suppliers/${row.id}`}>
+                  <Cell>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <SupplierName row={row} />
+                      <span className="truncate text-body-2-regular text-text-secondary first-letter:uppercase">{row.categories}</span>
                     </span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="flex items-center gap-1.5 truncate text-body-2-medium text-text-primary">
-                        <span className="truncate">{row.name}</span>
-                        {row.preferred ? (
-                          <RiStarFill className="size-3.5 shrink-0 text-accent-500" aria-label="Preferred vendor" />
-                        ) : null}
-                      </span>
-                      <span className="truncate text-caption-1-regular text-text-secondary">{row.categories}</span>
-                    </span>
-                  </span>
-                </Cell>
-                <Cell>
-                  <span className="flex flex-wrap items-center gap-1">
-                    {row.riskTier ? (
-                      <ReviewBadge
-                        tone={row.riskTier === "high" ? "error" : row.riskTier === "moderate" ? "attention" : "success"}
-                      >
-                        {row.riskTier === "high" ? "High risk" : row.riskTier === "moderate" ? "Moderate" : "Low risk"}
-                      </ReviewBadge>
-                    ) : null}
-                    {(row.tags ?? []).slice(0, 2).map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-md bg-background-secondary-default px-1.5 py-0.5 text-caption-2-medium text-text-secondary"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </span>
-                </Cell>
-                <Cell>
-                  <span className="flex items-center gap-2">
-                    {row.onTimeRate !== undefined ? (
-                      <span className="h-1.5 w-12 rounded-full bg-background-tertiary-default" aria-hidden>
-                        <span className="block h-full rounded-full bg-text-primary" style={{ width: `${Math.round(row.onTimeRate * 100)}%` }} />
-                      </span>
-                    ) : null}
-                    <span className="tabular-nums text-body-2-regular">
-                      {row.onTimeRate !== undefined ? `${Math.round(row.onTimeRate * 100)}%` : row.onTime}
-                    </span>
-                  </span>
-                </Cell>
-                <Cell>
-                  <span className="whitespace-nowrap text-body-2-regular">{row.repliesIn}</span>
-                </Cell>
-                <Cell>
-                  <span className="tabular-nums text-body-2-regular">{row.ordersThisYear}</span>
-                </Cell>
-                <Cell>
-                  <span className="whitespace-nowrap tabular-nums text-body-2-regular">{row.spendLabel}</span>
-                </Cell>
-                <Cell>
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-body-2-regular text-text-secondary">
-                    <Icon className="size-3.5" aria-hidden />
-                    {channelLabel[row.channel]}
-                  </span>
-                </Cell>
-                <Cell>
-                  <span className="whitespace-nowrap text-body-2-regular text-text-secondary">{row.lastContact}</span>
-                </Cell>
-              </Row>
-            );
-          }}
-        </TableBody>
-      </Table>
+                  </Cell>
+                  <Cell>
+                    <span className="whitespace-nowrap text-body-regular tabular-nums">{onTimeText(row)}</span>
+                  </Cell>
+                  <Cell>
+                    <span className="inline-block whitespace-nowrap text-body-regular first-letter:uppercase">{row.repliesIn}</span>
+                  </Cell>
+                  <Cell>
+                    <span className="whitespace-nowrap text-body-regular tabular-nums">{row.spendLabel}</span>
+                  </Cell>
+                </Row>
+              )}
+            </TableBody>
+          </Table>
+        </>
+      )}
 
       <AlertDialog
         isOpen={viewToDelete !== null}
@@ -424,6 +331,23 @@ export function SupplierTable({
         pendingLabel="Deleting…"
         onConfirm={() => (viewToDelete ? handleDeleteView(viewToDelete.id) : undefined)}
       />
-    </div>
+    </section>
+  );
+}
+
+/** "13 of 14", or the supplier's own words when there is no record yet. */
+function onTimeText(row: SupplierRowData): string {
+  return row.onTimeRate === undefined ? row.onTime : row.onTime.replace("/", " of ");
+}
+
+function SupplierName({ row }: { row: SupplierRowData }) {
+  return (
+    <span className="flex items-center gap-1.5 text-body-medium text-text-primary">
+      <bdi dir="auto" className="truncate">
+        {row.name}
+      </bdi>
+      {row.preferred ? <RiStarFill className="size-3.5 shrink-0 text-text-tertiary" aria-label="Preferred" /> : null}
+      {row.riskTier === "high" ? <span className="shrink-0 text-body-2-medium text-text-error-primary">High risk</span> : null}
+    </span>
   );
 }

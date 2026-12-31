@@ -1,49 +1,48 @@
 import type { Metadata } from "next";
-import { AppShell, PageHeader } from "@/components/zeke/app-shell";
-import { ReviewBadge } from "@/components/zeke/orchestra";
+import { AppShell } from "@/components/zeke/app-shell";
 import { StockManager } from "@/components/zeke/stock-manager";
-import { openRestockFor } from "@zeke/restock";
+import { coveringRestock } from "@zeke/restock";
 import { getState } from "@/lib/zeke/server";
-import { pendingDecisions, purchaseProgress, type ReorderInfo } from "@/lib/zeke/views";
+import { daysLate, formatDeadlineShort, lateLabel, pendingDecisions, quoteCounts, type ReorderInfo, type Restock } from "@/lib/zeke/views";
 import { suppliersFor } from "@zeke/logic";
 
 export const metadata: Metadata = { title: "Stock" };
 
 export const dynamic = "force-dynamic";
 
+/** Where the purchase covering an item has got to, in a few words. */
+function progressOf(r: Restock): { label: string; needsYou: boolean; ordered: boolean } {
+  if (r.status === "sent") {
+    const late = daysLate(r);
+    return {
+      label: late ? lateLabel(late) : r.po ? `Arrives ${formatDeadlineShort(r.po.deliverBy, r.po.draftedAt)}` : "Ordered",
+      needsYou: Boolean(late),
+      ordered: true,
+    };
+  }
+  if (pendingDecisions(r).length > 0) return { label: "Waiting for you", needsYou: true, ordered: false };
+  const c = quoteCounts(r);
+  return { label: c.expected ? `${c.received} of ${c.expected} prices in` : "Finding suppliers", needsYou: false, ordered: false };
+}
+
 export default async function StockPage() {
   // One-off requested items live in the catalog but aren't stock Zeke watches.
   const state = await getState();
   const stock = state.items.filter((i) => i.tracked !== false);
-  const low = stock.filter((i) => i.onHand < i.reorderPoint).length;
-  // Per item: who would be asked, and the open purchase if it's already on order.
+  // Per item: who would be asked, and the purchase that already covers it.
   const reorder: Record<string, ReorderInfo> = {};
   for (const item of stock) {
-    const open = openRestockFor(state, item.id);
-    const step = open ? purchaseProgress(state, open).find((s) => s.state !== "done") : undefined;
+    const covering = coveringRestock(state, item.id);
     reorder[item.id] = {
       suppliers: suppliersFor(state, item.id).map((s) => s.name),
       estimatePerUnit: Math.round(item.lastUnitPrice * (1 + state.company.vatRate) * 100) / 100,
-      onOrder: open
-        ? { restockId: open.id, quantity: open.quantity, label: step?.label ?? "In progress", needsYou: pendingDecisions(open).length > 0 }
-        : undefined,
+      onOrder: covering ? { restockId: covering.id, quantity: covering.quantity, ...progressOf(covering) } : undefined,
     };
   }
 
   return (
     <AppShell>
-      <PageHeader title="Stock">
-        {low > 0 ? (
-          <ReviewBadge>{low} below reorder</ReviewBadge>
-        ) : (
-          <ReviewBadge tone="success">All stocked</ReviewBadge>
-        )}
-        <span className="text-body-2-regular text-text-secondary max-md:hidden">Checked daily at 06:00 Dubai time</span>
-      </PageHeader>
-
-      <div className="mx-auto flex w-full max-w-320 flex-col gap-5 px-5 py-6 md:px-8">
-        <StockManager items={stock} reorder={reorder} />
-      </div>
+      <StockManager items={stock} reorder={reorder} />
     </AppShell>
   );
 }

@@ -12,7 +12,8 @@ export type { DeliveryPlan, ZekeIdentity } from "@zeke/outbound";
 export interface ReorderInfo {
   suppliers: string[];
   estimatePerUnit: number;
-  onOrder?: { restockId: string; quantity: number; label: string; needsYou: boolean };
+  /** The purchase already covering this item: one still being decided, or an order that hasn't arrived. */
+  onOrder?: { restockId: string; quantity: number; label: string; needsYou: boolean; ordered: boolean };
 }
 
 export type ZekeMood =

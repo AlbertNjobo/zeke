@@ -190,3 +190,23 @@
     padding-inline-start: calc(var(--spacing) * 95);
   }
 }
+
+/* A table that sits in the page like a list: no header band and flush with the text around it. */
+.bui-table.bui-table-plain th {
+  background-color: transparent;
+  border-top: 0;
+  font-weight: inherit;
+  color: var(--color-text-tertiary);
+}
+
+.bui-table.bui-table-plain :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.bui-table.bui-table-plain :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.bui-table.bui-table-plain td {
+  padding-block: calc(var(--spacing) * 3.5);
+}

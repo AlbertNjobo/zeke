@@ -15,6 +15,19 @@ export function openRestockFor(state: ZekeState, itemId: string): Restock | unde
   return state.restocks.find((r) => r.itemId === itemId && isOpen(r));
 }
 
+/**
+ * The purchase that already covers an item: one still being decided, or the latest order that hasn't
+ * arrived. While there is one, low stock is being dealt with and must not be bought a second time.
+ */
+export function coveringRestock(state: ZekeState, itemId: string): Restock | undefined {
+  return (
+    openRestockFor(state, itemId) ??
+    state.restocks
+      .filter((r) => r.itemId === itemId && r.status === "sent" && !r.delivery)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  );
+}
+
 /** Days of stock left at the usual daily use, or undefined when use isn't known. */
 export function daysLeft(item: StockItem) {
   return item.dailyUse > 0 ? Math.floor(item.onHand / item.dailyUse) : undefined;
