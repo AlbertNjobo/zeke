@@ -15,7 +15,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { channelIcon, channelLabel } from "@/components/zeke/channel";
 import { ZekeBorderBeam, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
-import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, LiveFigure, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse, EASE_OUT, INSTANT, JustNowBadge, FIGURE_LINE, LiveFigure, SNAP_SPRING, SOFT_SPRING, SpendCapBar } from "@/components/zeke/motion-primitives";
 import { QuoteAnalysisModal } from "@/components/zeke/quote-analysis-modal";
 import { QuoteNegotiateModal } from "@/components/zeke/quote-negotiate-modal";
 import { formatMoney } from "@/lib/zeke/views";
@@ -318,7 +318,7 @@ export function QuoteCompare({
           <RiArrowDownSLine className={cx("size-4.5 shrink-0 text-foreground-icon-tertiary transition-transform duration-200", open && "rotate-180")} aria-hidden />
         </button>
       ) : (
-        <div className="flex items-baseline justify-between gap-3">
+        <div className={cx("flex items-baseline justify-between gap-3", FIGURE_LINE)}>
           <h2 className="text-headline-medium text-text-primary">Quotes</h2>
           <span className="text-body-2-regular text-text-tertiary">
             <LiveFigure value={rows.length} /> in · {quantity} {unit} · totals incl. VAT

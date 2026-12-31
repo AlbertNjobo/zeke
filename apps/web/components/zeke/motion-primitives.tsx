@@ -75,9 +75,16 @@ const FIGURE_TIMING = { duration: BAR_TRANSITION.duration * 1000, easing: `cubic
 const FIGURE_FADE = { duration: 150, easing: "ease-out" };
 
 /**
+ * For the block or flex item holding a LiveFigure and the text beside it. NumberFlow's digits are transformed,
+ * so at in-between browser zooms they round to a different pixel than plain text and sit 1px high. Drawing
+ * the whole line as one layer makes them round together. It has no effect on an inline element.
+ */
+export const FIGURE_LINE = "will-change-transform";
+
+/**
  * A whole-number figure whose changed digits roll to the new value, in step with BarFill. The first
  * value is simply there, and reduced motion swaps it at once. Use it where a figure changes while the
- * buyer watches; plain text is better for figures that don't.
+ * buyer watches; plain text is better for figures that don't. Put FIGURE_LINE on the line it sits in.
  */
 export function LiveFigure({ value, className }: { value: number; className?: string }) {
   return (
