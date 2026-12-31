@@ -1,19 +1,19 @@
 "use client";
 
-import { RiAddLine, RiArrowRightLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiRepeatLine } from "@remixicon/react";
+import { RiAddLine,RiArrowRightLine,RiCheckLine,RiDeleteBinLine,RiEditLine,RiRepeatLine } from "@remixicon/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { addStockItem, deleteStockItem, reorderAllLow, reorderItem, updateStockItem } from "@/app/actions";
+import { useState,useTransition } from "react";
+import { addStockItem,deleteStockItem,reorderAllLow,reorderItem,updateStockItem } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
-import { FIGURE_LINE, LiveFigure } from "@/components/zeke/motion-primitives";
+import { FIGURE_LINE,LiveFigure } from "@/components/zeke/motion-primitives";
 import { cx } from "@/utils/cx";
 import { ReviewBadge } from "@/components/zeke/orchestra";
 import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import { StockBar } from "@/components/zeke/stock-bar";
-import { type ReorderInfo, type StockItem } from "@/lib/zeke/views";
+import { type ReorderInfo,type StockItem } from "@/lib/zeke/views";
 
 export function StockManager({ items, reorder }: { items: StockItem[]; reorder: Record<string, ReorderInfo> }) {
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
@@ -56,10 +56,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body-2-regular text-text-secondary max-md:hidden">
-          Track consumables and set reorder thresholds. Zeke proposes a restock when stock drops below the reorder level.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2">
         {lowNotOrdered.length > 1 ? (
           <Button
@@ -72,7 +69,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
                 const res = await reorderAllLow();
                 setBulkNotice(
                   res.created
-                    ? `${res.created} reorder${res.created === 1 ? "" : "s"} ready for you to approve on Overview. Nobody has been asked yet.`
+                    ? `${res.created} reorder${res.created === 1 ? "" : "s"} ready for you to approve on Today. Nobody has been asked yet.`
                     : "Nothing new to reorder.",
                 );
               })
@@ -153,7 +150,7 @@ export function StockManager({ items, reorder }: { items: StockItem[]; reorder: 
         </form>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
         {sorted.map((item) => (
           <StockCard key={item.id} item={item} info={reorder[item.id]} />
         ))}
@@ -316,7 +313,7 @@ function StockCard({ item, info }: { item: StockItem; info?: ReorderInfo }) {
           className="flex items-center justify-between gap-2 rounded-xl bg-background-secondary-default px-3 py-2.5 text-body-2-medium outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         >
           <span className="min-w-0">
-            Reordering {onOrder.quantity} {item.unit} · <span className={onOrder.needsYou ? "text-accent-700" : "text-text-secondary"}>{onOrder.label}</span>
+            Reordering {onOrder.quantity} {item.unit}
           </span>
           <RiArrowRightLine className="size-4 shrink-0 text-foreground-icon-tertiary rtl:-scale-x-100" aria-hidden />
         </Link>

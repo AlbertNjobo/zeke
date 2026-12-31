@@ -45,7 +45,7 @@ export default function GlobalError({
                 Try again
               </Button>
               <ButtonLink href="/" variant="secondary" leadingIcon={RiArrowLeftLine}>
-                Back to Overview
+                Back to Today
               </ButtonLink>
             </div>
           </div>

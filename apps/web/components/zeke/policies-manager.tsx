@@ -1,40 +1,27 @@
 "use client";
 
-import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiNotification3Line, RiShieldCheckLine } from "@remixicon/react";
+import { RiAddLine,RiCheckLine,RiDeleteBinLine,RiShieldCheckLine } from "@remixicon/react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { saveApprovalRules, saveNotificationPrefs } from "@/app/actions";
+import { useState,useTransition } from "react";
+import { saveApprovalRules } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
-import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { Switch } from "@/components/base/switch/switch";
 import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
-import type { ApprovalRule, DigestCadence, NotificationPrefs } from "@zeke/types";
-
-const TOPICS: { key: keyof NotificationPrefs; label: string; description: string }[] = [
-  { key: "poReady", label: "PO ready for approval", description: "When Zeke drafts a winning purchase order." },
-  { key: "supplierReply", label: "Supplier replied", description: "New quote or question via email, WhatsApp, or phone." },
-  { key: "overCap", label: "Over spend cap", description: "When the best quote exceeds your per-order limit." },
-  { key: "lowStock", label: "Low stock alert", description: "When a tracked item drops below its reorder point." },
-];
+import type { ApprovalRule } from "@zeke/types";
 
 export function PoliciesManager({
   initialRules,
-  initialPrefs,
   currency,
 }: {
   initialRules: ApprovalRule[];
-  initialPrefs: NotificationPrefs;
   currency: string;
 }) {
   const router = useRouter();
   const [rules, setRules] = useState<ApprovalRule[]>(initialRules);
   const [savedRules, setSavedRules] = useState(() => JSON.stringify(initialRules));
-  const [prefs, setPrefs] = useState<NotificationPrefs>(initialPrefs);
   const [savingRules, startSavingRules] = useTransition();
-  const [savingPrefs, startSavingPrefs] = useTransition();
   const [rulesNotice, setRulesNotice] = useState<string | null>(null);
-  const [prefsNotice, setPrefsNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function updateRule(index: number, patch: Partial<ApprovalRule>) {
@@ -78,21 +65,10 @@ export function PoliciesManager({
     });
   }
 
-  function handlePrefChange(key: keyof NotificationPrefs, value: DigestCadence) {
-    const next = { ...prefs, [key]: value };
-    setPrefs(next);
-    setPrefsNotice(null);
-    startSavingPrefs(async () => {
-      await saveNotificationPrefs(next);
-      setPrefsNotice("Alerts saved.");
-      router.refresh();
-    });
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <UnsavedChangesGuard dirty={JSON.stringify(rules) !== savedRules} />
-      {/* 1. Approval rules */}
+      {/* Approval rules */}
       <form
         onSubmit={handleSaveRules}
         className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card"
@@ -199,51 +175,6 @@ export function PoliciesManager({
           </Button>
         </div>
       </form>
-
-      {/* 2. Alerts */}
-      <section
-        aria-label="Alerts"
-        className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-5 shadow-card"
-      >
-        <div className="flex items-center gap-2">
-          <RiNotification3Line className="size-4 text-accent-600" aria-hidden />
-          <h3 className="text-headline-medium text-text-primary">Alerts</h3>
-        </div>
-        <p className="text-body-2-regular text-text-secondary">
-          What shows up under the bell.
-        </p>
-
-        <ul className="divide-y divide-separator-border">
-          {TOPICS.map((topic) => (
-            <li key={topic.key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between first:pt-0 last:pb-0">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-body-2-medium text-text-primary">{topic.label}</span>
-                <span className="text-caption-1-regular text-text-secondary">{topic.description}</span>
-              </div>
-              <SegmentedControl
-                aria-label={topic.label}
-                selectedKeys={new Set([prefs[topic.key] === "off" ? "off" : "instant"])}
-                onSelectionChange={(keys) => {
-                  const first = [...keys][0];
-                  if (first === "instant" || first === "off") {
-                    handlePrefChange(topic.key, first);
-                  }
-                }}
-              >
-                <SegmentedControlItem id="instant">On</SegmentedControlItem>
-                <SegmentedControlItem id="off">Off</SegmentedControlItem>
-              </SegmentedControl>
-            </li>
-          ))}
-        </ul>
-
-        {prefsNotice ? (
-          <p role="status" className="flex items-center gap-1.5 text-caption-1-medium text-state-success-text">
-            <RiCheckLine className="size-3.5 text-state-success-mark" aria-hidden />
-            {savingPrefs ? "Saving…" : prefsNotice}
-          </p>
-        ) : null}
-      </section>
     </div>
   );
 }

@@ -314,7 +314,7 @@ export function purchaseView(state: ZekeState, r: Restock, now = Date.now()): Pu
     (r.status === "collecting" ? "Zeke files each reply as it arrives and compares them when the last one is in." : r.reason);
 
   const nextSteps: PurchaseView["nextSteps"] = [{ label: "Open the purchase", href: `/conversations/${r.id}` }];
-  if (r.rfqs.length) nextSteps.push({ label: "See supplier messages", href: `/inbox` });
+  if (r.rfqs.length) nextSteps.push({ label: "See supplier messages", href: `/conversations/${r.id}#messages` });
   if (r.po) nextSteps.push({ label: `Open ${r.po.number}`, href: `/orders/${r.po.number}` });
 
   return {

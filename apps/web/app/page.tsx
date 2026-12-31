@@ -5,6 +5,7 @@ import { Composer } from "@/components/zeke/composer";
 import { HomeActions } from "@/components/zeke/home-actions";
 import { LocalGreeting } from "@/components/zeke/local-greeting";
 import { TodayList } from "@/components/zeke/today-list";
+import { PastChatsButton } from "@/components/zeke/zeke-panel";
 import { getState } from "@/lib/zeke/server";
 import { todayOf } from "@/lib/zeke/today";
 
@@ -22,7 +23,8 @@ export default async function TodayPage() {
   const { needsYou, working, done } = todayOf(state);
   return (
     <AppShell>
-      <div className="flex justify-end px-5 pt-4 md:px-7">
+      <div className="flex justify-end gap-1.5 px-5 pt-4 md:px-7">
+        <PastChatsButton />
         <HomeActions />
       </div>
       <div className="mx-auto flex w-full max-w-170 flex-col gap-10 px-5 pt-[7vh] pb-16 md:px-7">

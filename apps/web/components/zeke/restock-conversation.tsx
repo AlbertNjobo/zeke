@@ -69,9 +69,12 @@ interface Props {
   poPreview?: { subject: string; html: string };
   /** Top 3 curated lessons from Zeke's Context Memory relevant to this purchase. */
   contextLessons?: PlaybookLesson[];
+  /** The conversations with each supplier, drawn on the server. */
+  messages?: ReactNode;
+  messagesHint?: string;
 }
 
-export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview, contextLessons = [] }: Props) {
+export function RestockConversation({ restock: r, item, suppliers, company, timeline, risk, progress, discoverySlow, plans, view, poPreview, contextLessons = [], messages, messagesHint }: Props) {
   const router = useRouter();
   const reduced = useReducedMotion();
   const { pending, running, run, notice, dismiss } = useActionRunner();
@@ -124,6 +127,8 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
   const poPlan = r.po ? plans[`po:${r.po.supplierId}`] : undefined;
   const pickRow = view.quotes.find((q) => q.supplierId === r.po?.supplierId) ?? view.quotes.find((q) => q.recommended);
 
+  // Replies are filed the moment they arrive; Zeke then takes a little while to read the prices out of them.
+  const reading = collecting && counts.expected > 0 && counts.received < counts.expected && new Set(r.inbound.map((m) => m.from)).size >= counts.expected;
   const quotesToCheck = view.quotes.some((q) => q.needsCheck);
   const failed = view.rfqs.filter((q) => q.failed);
   const policy = r.po ? matchApprovalRule(company, poTotal) : undefined;
@@ -434,26 +439,25 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
     if (collecting) {
       return (
         <Decision
-          title={counts.received === 0 ? `Waiting for ${counts.expected} price${counts.expected === 1 ? "" : "s"}` : `${counts.received} of ${counts.expected} prices in`}
+          title={reading ? "Zeke is reading the replies" : counts.received === 0 ? `Waiting for ${counts.expected} price${counts.expected === 1 ? "" : "s"}` : `${counts.received} of ${counts.expected} prices in`}
           actions={
-            view.canCompareNow || view.demoReplies ? (
+            view.canCompareNow || view.demoReplies?.available ? (
               <>
                 {view.canCompareNow ? (
                   <Button variant="secondary" disabled={pending} isLoading={running === "compare"} onClick={() => run("compare", () => compareNow(r.id))}>
                     {running === "compare" ? "Comparing…" : "Choose from these now"}
                   </Button>
                 ) : null}
-                {view.demoReplies ? (
-                  <Button variant="secondary" disabled={pending || !view.demoReplies.available} isLoading={running === "demo-replies"} onClick={() => run("demo-replies", () => deliverDemoReplies(r.id))}>
+                {view.demoReplies?.available ? (
+                  <Button variant="secondary" disabled={pending} isLoading={running === "demo-replies"} onClick={() => run("demo-replies", () => deliverDemoReplies(r.id))}>
                     {running === "demo-replies" ? "Delivering…" : "Deliver demo replies"}
                   </Button>
                 ) : null}
-                {view.demoReplies && !view.demoReplies.available ? <span className="text-body-2-regular text-text-tertiary">{view.demoReplies.reason}</span> : null}
               </>
             ) : undefined
           }
         >
-          <Why>Nothing for you to do. Zeke chases anyone who goes quiet, and brings you the best price when they’re all in.</Why>
+          <Why>{reading ? "Everyone has answered. The best price will be here in a minute." : "Nothing for you to do. Zeke chases anyone who goes quiet, and brings you the best price when they’re all in."}</Why>
           <ul className="mt-2 flex flex-col gap-1.5 text-body-regular">
             {r.rfqs.filter((q) => !q.failed).map((q) => {
               const quoted = r.quotes.some((x) => x.supplierId === q.supplierId);
@@ -461,7 +465,7 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
                 <li key={`${q.supplierId}-${q.channel}`} className="flex items-baseline justify-between gap-4">
                   <span className="text-text-primary">{supplierName(q.supplierId)}</span>
                   <span className="text-end text-body-2-regular text-text-tertiary">
-                    {quoted ? "Price in" : `Asked by ${q.channel === "whatsapp" ? "WhatsApp" : channelLabel[q.channel].toLowerCase()}${q.simulated ? ", test mode" : ""}`}
+                    {quoted ? "Price in" : reading ? "Replied" : `Asked by ${q.channel === "whatsapp" ? "WhatsApp" : channelLabel[q.channel].toLowerCase()}${q.simulated ? ", test mode" : ""}`}
                   </span>
                 </li>
               );
@@ -581,25 +585,15 @@ export function RestockConversation({ restock: r, item, suppliers, company, time
           </Fold>
         ) : null}
 
-        {r.rfqs.length > 0 || r.inbound.length > 0 ? (
-          <Fold id="messages" title="Supplier messages" hint={r.inbound.length ? `${r.inbound.length} repl${r.inbound.length === 1 ? "y" : "ies"}` : `${counts.expected} asked`}>
-            <div className="flex flex-col gap-5">
-              {r.inbound.length > 0 ? (
-                <ul className="flex flex-col gap-4">
-                  {r.inbound.map((m) => (
-                    <li key={m.id} className="flex flex-col gap-1">
-                      <span className="text-body-2-regular text-text-tertiary">
-                        <bdi dir="auto">{m.from}</bdi> · {channelLabel[m.channel]} · {longTime(m.receivedAt)}
-                      </span>
-                      <p className="whitespace-pre-line text-body-regular"><bdi dir="auto">{m.text}</bdi></p>
-                      {m.attachment ? <span className="text-body-2-regular text-text-secondary">{m.attachment}</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {/* Once every price is in, the comparison says all of this. */}
-              {collecting ? <PurchaseTimelineView timeline={timeline} deadline={deadline} /> : null}
-            </div>
+        {messages ? (
+          <Fold id="messages" title="Supplier messages" hint={messagesHint}>
+            {messages}
+          </Fold>
+        ) : null}
+        {/* Once every price is in, the comparison says all of this. */}
+        {collecting && timeline.lanes.length > 0 ? (
+          <Fold title="Who’s replied so far">
+            <PurchaseTimelineView timeline={timeline} deadline={deadline} />
           </Fold>
         ) : null}
 
@@ -849,7 +843,7 @@ function PurchaseCrudActions({
         isOpen={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Delete purchase?"
-        description={`Permanently delete "${title}" and its quotes, timeline, and inbox thread? This cannot be undone.`}
+        description={`Permanently delete "${title}" and its quotes, history and supplier messages? This cannot be undone.`}
         confirmLabel="Delete purchase"
         pendingLabel="Deleting…"
         onConfirm={handleDelete}

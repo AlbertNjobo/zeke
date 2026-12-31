@@ -85,6 +85,18 @@ export function todayOf(state: ZekeState): Today {
       action: "Record",
     }));
 
+  // While prices are being collected Zeke reads the replies. After the order goes out, a new message is for the owner.
+  const wrote = state.restocks
+    .filter((r) => r.status === "sent" && r.po?.sentAt && r.inbound.some((m) => !m.readAt && m.receivedAt > r.po!.sentAt!))
+    .map((r): TodayRow => ({
+      key: `wrote-${r.id}`,
+      href: `/conversations/${r.id}#messages`,
+      before: `${supplierById(state, r.po!.supplierId)?.name ?? "The supplier"} wrote about `,
+      name: nameOf(r),
+      detail: r.inbound.findLast((m) => !m.readAt)?.text.replace(/\s+/g, " ").slice(0, 90),
+      action: "Read",
+    }));
+
   // Low stock that is already being bought, or on its way, needs nothing more.
   const covered = (itemId: string) => state.restocks.some((r) => r.itemId === itemId && (isOpen(r) || (r.status === "sent" && !r.delivery)));
   const low = state.items
@@ -121,5 +133,5 @@ export function todayOf(state: ZekeState): Today {
       action: r.delivery ? "Arrived" : r.po ? `Arrives ${formatDeadlineShort(r.po.deliverBy, r.po.draftedAt)}` : "Ordered",
     }));
 
-  return { needsYou: [...decisions, ...arrivals, ...low, ...suppliers], working, done };
+  return { needsYou: [...decisions, ...wrote, ...arrivals, ...low, ...suppliers], working, done };
 }

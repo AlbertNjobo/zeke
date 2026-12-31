@@ -17,7 +17,7 @@ import { sendPurchaseOrder } from "@zeke/po";
 import { sendRfqs } from "@zeke/rfqs";
 import { ensureRfqTemplate } from "@zeke/whatsapp";
 import { readState, resetState, updateState } from "@zeke/store";
-import type { ApprovalRule, NotificationPrefs, RequestDraft, SavedView, StockItem } from "@zeke/types";
+import type { ApprovalRule, RequestDraft, SavedView, StockItem } from "@zeke/types";
 import { supplierNotice } from "@zeke/supplier-notice";
 import { tellZeke, type TellResult } from "@/lib/zeke/agent-client";
 import { demoReplies, demoReplyAvailability } from "@/lib/zeke/demo-replies";
@@ -1646,29 +1646,6 @@ export async function saveApprovalRules(rules: ApprovalRule[]): Promise<{ ok: bo
       action: "Updated approval policy matrix",
       detail: `${cleaned.length} approval tier${cleaned.length === 1 ? "" : "s"} configured.`,
     });
-  });
-  refresh();
-  return { ok: true };
-}
-
-/** Save per-topic notification & digest preferences. */
-export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<{ ok: boolean }> {
-  await updateState((s) => {
-    s.company.notificationPrefs = prefs;
-    appendAudit(s, {
-      actor: "buyer",
-      action: "Updated notification preferences",
-      detail: `PO ready: ${prefs.poReady}, Supplier reply: ${prefs.supplierReply}, Over cap: ${prefs.overCap}, Low stock: ${prefs.lowStock}.`,
-    });
-  });
-  refresh();
-  return { ok: true };
-}
-
-/** Mark all in-app notifications as read. */
-export async function markNotificationsRead(): Promise<{ ok: boolean }> {
-  await updateState((s) => {
-    s.notificationsReadAt = nowIso();
   });
   refresh();
   return { ok: true };

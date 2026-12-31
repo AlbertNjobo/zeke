@@ -25,14 +25,13 @@ export function LoadingPage({ lead, className, children }: { /** Shown at once, 
   );
 }
 
-/** The right-hand side of every header: page actions, the bell and Ask Zeke. */
+/** The right-hand side of every header: page actions and Ask Zeke. */
 function HeaderActionsSkeleton({ actions = 1 }: { actions?: number }) {
   return (
     <div className="flex items-center gap-2">
       {Array.from({ length: actions }, (_, i) => (
         <Skeleton key={i} className="h-9 w-28 rounded-2lg" />
       ))}
-      <Skeleton className="size-9 rounded-2lg" />
       <Skeleton className="h-9 w-24 rounded-2lg" />
     </div>
   );

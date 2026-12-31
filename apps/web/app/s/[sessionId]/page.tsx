@@ -25,8 +25,8 @@ export default async function SessionPage({
         sessionId={sessionId}
         history={history}
         initialLinkedRestockIds={linkedRestockIds}
-        backHref="/archive"
-        backLabel="Back to archive"
+        backHref="/"
+        backLabel="Today"
       />
     </AppShell>
   );

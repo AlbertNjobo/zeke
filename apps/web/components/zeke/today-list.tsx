@@ -34,7 +34,7 @@ export function TodayList({ title, rows, quiet = false }: { title: string; rows:
                 )}
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={cx("text-balance decoration-border-button-hover underline-offset-4 group-hover:underline", quiet ? "text-body-regular text-text-secondary" : "text-body-medium text-text-primary")}>
+                  <span className={cx("text-balance first-letter:uppercase decoration-border-button-hover underline-offset-4 group-hover:underline", quiet ? "text-body-regular text-text-secondary" : "text-body-medium text-text-primary")}>
                     {row.before}
                     <bdi dir="auto" data-handoff-title>
                       {row.name}

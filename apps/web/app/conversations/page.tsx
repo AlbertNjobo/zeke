@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { AppShell, PageHeader } from "@/components/zeke/app-shell";
-import { NewRequestButton, ReviewBadge } from "@/components/zeke/orchestra";
+import { NewRequestButton } from "@/components/zeke/orchestra";
+import { PurchasesViews } from "@/components/zeke/purchases-views";
 import { PurchasesWorkspace, type PurchaseRowItem } from "@/components/zeke/purchases-workspace";
+import { ProcurementCalendar } from "@/components/zeke/procurement-calendar";
+import { calendarEvents } from "@/lib/zeke/calendar-events";
 import { getState } from "@/lib/zeke/server";
-import { daysLate, formatDeadlineShort, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, purchaseCounts, lateLabel, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
+import { daysLate, formatDeadlineShort, formatMoney, itemById, needsBuyer, pendingDecisions, poTotals, lateLabel, purchaseProgress, purchaseRisk, quoteCounts, supplierById, type Channel } from "@/lib/zeke/views";
 
 export const metadata: Metadata = { title: "Purchases" };
 
@@ -14,16 +17,15 @@ const STATUS_LABEL: Record<string, { label: string; tone: "attention" | "error" 
   approved: { label: "Finding suppliers", tone: "neutral" },
   collecting: { label: "Collecting quotes", tone: "success" },
   "po-review": { label: "PO ready", tone: "attention" },
-  blocked: { label: "Over cap", tone: "error" },
+  blocked: { label: "Over limit", tone: "error" },
   sent: { label: "PO sent", tone: "success" },
   skipped: { label: "Dropped", tone: "neutral" },
 };
 
-export default async function ConversationsPage() {
+export default async function ConversationsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const calendar = (await searchParams).view === "calendar";
   const state = await getState();
   const purchases = [...state.restocks].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  // The same counts the rail badge and Overview read, so every number about purchases agrees.
-  const counts = purchaseCounts(state);
 
   const rows: PurchaseRowItem[] = purchases.map((r) => {
     const item = itemById(state, r.itemId);
@@ -32,7 +34,7 @@ export default async function ConversationsPage() {
     const baseStatus =
       r.status === "approved" && r.shortlist?.status === "proposed"
         ? { label: "Shortlist ready", tone: "attention" as const }
-        : // An open supplier question comes before the PO, as it does on Overview.
+        : // An open supplier question comes before the PO, as it does on Today.
           decisions[0]?.kind === "question"
           ? { label: "Question", tone: "attention" as const }
         : (STATUS_LABEL[r.status] ?? { label: r.status, tone: "neutral" as const });
@@ -100,21 +102,11 @@ export default async function ConversationsPage() {
   return (
     <AppShell>
       <PageHeader title="Purchases" actions={<NewRequestButton />}>
-        {counts.needsYou ? (
-          <ReviewBadge tone="attention">
-            {counts.needsYou} need{counts.needsYou === 1 ? "s" : ""} you
-          </ReviewBadge>
-        ) : null}
-        <span className="text-body-2-regular text-text-secondary max-md:hidden">
-          Track every purchase step-by-step across email, WhatsApp, and phone
-        </span>
+        <PurchasesViews current={calendar ? "calendar" : "list"} />
       </PageHeader>
 
       <div className="mx-auto flex w-full max-w-320 flex-col gap-6 px-5 py-6 md:px-8">
-        <PurchasesWorkspace
-          rows={rows}
-          savedViews={(state.savedViews ?? []).filter((v) => v.scope === "purchases")}
-        />
+        {calendar ? <ProcurementCalendar {...calendarEvents(state)} /> : <PurchasesWorkspace rows={rows} savedViews={(state.savedViews ?? []).filter((v) => v.scope === "purchases")} />}
       </div>
     </AppShell>
   );

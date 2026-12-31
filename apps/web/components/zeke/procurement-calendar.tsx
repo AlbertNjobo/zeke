@@ -8,9 +8,9 @@ import {
   RiTruckLine,
 } from "@remixicon/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo,useState } from "react";
 import { Button } from "@/components/base/buttons/button";
-import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
+import { SegmentedControl,SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { cx } from "@/utils/cx";
 
 export interface CalendarEventItem {
@@ -61,9 +61,6 @@ function kindMeta(kind: CalendarEventItem["kind"]) {
 }
 
 /** "2026-12-24" as "24 Dec". Noon keeps the day the same in every time zone. */
-function shortDay(date: string) {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" }).format(new Date(`${date}T12:00:00+04:00`));
-}
 
 export function ProcurementCalendar({
   events,
@@ -109,11 +106,6 @@ export function ProcurementCalendar({
     }
     return out;
   }, [year, month]);
-
-  const upcoming = useMemo(
-    () => [...filtered].filter((e) => e.date >= todayIso).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12),
-    [filtered, todayIso],
-  );
 
   function shiftMonth(delta: number) {
     const d = new Date(year, month + delta, 1);
@@ -243,45 +235,6 @@ export function ProcurementCalendar({
           })}
         </div>
       </div>
-
-      {/* Upcoming agenda list */}
-      <section aria-label="Upcoming schedule" className="flex flex-col gap-2.5">
-        <h3 className="text-headline-medium text-text-primary">Upcoming</h3>
-        <div className="overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default shadow-card">
-          {upcoming.length === 0 ? (
-            <p className="px-5 py-8 text-center text-body-2-regular text-text-secondary">
-              No upcoming deliveries, quote deadlines, or projected reorders in this view.
-            </p>
-          ) : (
-            <ul className="divide-y divide-separator-border">
-              {upcoming.map((ev) => {
-                const meta = kindMeta(ev.kind);
-                const Icon = meta.icon;
-                return (
-                  <li key={ev.id}>
-                    <Link
-                      href={ev.href}
-                      className="flex flex-wrap items-center gap-3 px-4.5 py-3 outline-none transition-colors hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring"
-                    >
-                      <span className={cx("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-caption-1-medium", meta.pill)}>
-                        <Icon className="size-3" aria-hidden />
-                        {meta.label}
-                      </span>
-                      <span className="min-w-0 flex-1 basis-full truncate text-body-2-medium sm:basis-0 text-text-primary">
-                        {ev.title}
-                      </span>
-                      <span className="text-caption-1-regular text-text-secondary">{ev.subtitle}</span>
-                      <span className="text-caption-1-regular tabular-nums text-text-tertiary">
-                        {shortDay(ev.date)}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </section>
     </div>
   );
 }

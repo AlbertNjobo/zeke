@@ -1,6 +1,6 @@
 "use client";
 
-import { ClientError, type MessagePart } from "eve/client";
+import { ClientError,type MessagePart } from "eve/client";
 import {
   activeTurn,
   activity,
@@ -11,18 +11,18 @@ import {
   type Activity,
 } from "eve/events";
 import { useEveAgent } from "eve/react";
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { RiAddLine, RiAlertLine, RiArrowLeftLine, RiStopFill } from "@remixicon/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect,useMemo,useRef,useState,useTransition,type ReactNode } from "react";
+import { RiAddLine,RiAlertLine,RiArrowLeftLine,RiStopFill } from "@remixicon/react";
+import { AnimatePresence,motion,useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname,useRouter } from "next/navigation";
 import {
   Conversation,
   ConversationContent,
   ConversationScrollButton,
   ConversationTopFade,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Message,MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputButton,
@@ -33,14 +33,14 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/base/buttons/button";
 import { Spinner } from "@/components/base/spinner/spinner";
-import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
-import { orbStateForTool, ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
+import { Trace,TraceIcon,TraceLine,TraceTitle } from "@/components/ui/trace";
+import { orbStateForTool,ZekeThinkingOrb } from "@/components/zeke/libraries-fx";
 import { PurchaseLinkChip } from "@/components/zeke/live-purchase-card";
-import { EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
+import { EASE_OUT,INSTANT } from "@/components/zeke/motion-primitives";
 import { OpenUIMessageText } from "@/components/zeke/openui-message";
 import { useOptionalZekePanel } from "@/components/zeke/zeke-panel";
 import { cx } from "@/utils/cx";
-import { AgentMessage, extractRestockIds, WORKING_LINES } from "./agent-message";
+import { AgentMessage,extractRestockIds,WORKING_LINES } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
 const DEFAULT_AGENT_NAME = "Zeke";
@@ -48,25 +48,10 @@ const AGENT_NAME = WEB_CHAT_AGENT ?? DEFAULT_AGENT_NAME;
 
 type AgentChatProps = Omit<Parameters<typeof AgentChatSession>[0], "onNewChat">;
 
-/**
- * The chat, plus "New chat". A new chat on /s rewrites the address bar to /s/<id> without the
- * router seeing it, so pushing /s would keep this chat mounted; there it starts afresh in place.
- * Anywhere else it is an ordinary client navigation to /s.
- */
+/** The chat, plus "New chat", which goes back to the one place a conversation starts: the box on Today. */
 export function AgentChat(props: AgentChatProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const [chatKey, setChatKey] = useState(0);
-  const startNewChat = () => {
-    if (pathname === "/s" && props.sessionId === undefined && !props.initialPrompt?.trim()) {
-      History.prototype.replaceState.call(window.history, window.history.state, "", "/s");
-      setChatKey((key) => key + 1);
-      router.refresh();
-      return;
-    }
-    router.push("/s");
-  };
-  return <AgentChatSession key={chatKey} {...props} onNewChat={startNewChat} />;
+  return <AgentChatSession {...props} onNewChat={() => router.push("/")} />;
 }
 
 function AgentChatSession({
@@ -100,7 +85,7 @@ function AgentChatSession({
   readonly history?: readonly { readonly role: "user" | "assistant"; readonly text: string }[];
   /** Purchase ids already linked to this session in storage (for /s/[sessionId] initial paint). */
   readonly initialLinkedRestockIds?: readonly string[];
-  /** Where the header's back link goes, e.g. the chat archive. */
+  /** Where the header's back link goes. */
   readonly backHref?: string;
   readonly backLabel?: string;
   readonly onNewChat?: () => void;

@@ -1,7 +1,7 @@
 "use client";
 
 import { RiArrowDownSLine } from "@remixicon/react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { AnimatedCollapse } from "@/components/zeke/motion-primitives";
 import type { PurchaseView } from "@/lib/zeke/purchase-view";
 import { cx } from "@/utils/cx";
@@ -123,6 +123,12 @@ export function Fold({
   const [own, setOwn] = useState(defaultOpen);
   const open = controlled ?? own;
   const bodyId = useId();
+  // A link to this row (Today points at supplier messages) opens it.
+  useEffect(() => {
+    if (!id || window.location.hash !== `#${id}`) return;
+    setOwn(true);
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [id]);
   return (
     <section id={id} aria-label={title} className="scroll-mt-6">
       <button
@@ -148,5 +154,15 @@ export function Fold({
         </AnimatedCollapse>
       </div>
     </section>
+  );
+}
+
+/** A labelled figure on a record. */
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-body-2-regular text-text-tertiary">{label}</dt>
+      <dd className="text-body-2-medium text-text-primary">{children}</dd>
+    </div>
   );
 }

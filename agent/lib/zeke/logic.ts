@@ -116,7 +116,7 @@ export function failureText(q: Pick<RfqRecord, "channel" | "error">): string {
 }
 
 /**
- * Purchase counts every badge and header reads, so the rail, Overview and Purchases always agree:
+ * Purchase counts every badge and header reads, so Today and Purchases always agree:
  * open purchases, and the open purchases waiting on the buyer (one per purchase, however many decisions).
  */
 export function purchaseCounts(state: ZekeState): { open: number; needsYou: number } {

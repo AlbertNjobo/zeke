@@ -80,7 +80,7 @@ export function HandoffTitle({ title, className }: { title?: string; className?:
 
   if (!known) return <Skeleton shape="text" className="h-6 w-56" />;
   return (
-    <h1 ref={ref} className={cx("relative z-20 w-fit min-w-0 origin-top-left", className)}>
+    <h1 ref={ref} className={cx("relative z-20 w-fit min-w-0 origin-top-left first-letter:uppercase", className)}>
       <bdi dir="auto">{known}</bdi>
     </h1>
   );

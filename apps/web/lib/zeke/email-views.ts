@@ -1,6 +1,6 @@
 import { failureText } from "@zeke/logic";
 import { senderAddress } from "@zeke/outbound";
-import { itemById, openQuestions, pendingDecisions, supplierById, type Channel, type ZekeState } from "@/lib/zeke/views";
+import { itemById, supplierById, type Channel, type ZekeState } from "@/lib/zeke/views";
 
 export interface EmailMessageView {
   id: string;
@@ -21,13 +21,6 @@ export interface EmailMessageView {
   kind: "quote" | "chase" | "reply";
 }
 
-export interface EmailAction {
-  label: string;
-  detail: string;
-  href: string;
-  attention?: boolean;
-}
-
 export interface EmailThreadView {
   key: string;
   restockId: string;
@@ -41,41 +34,11 @@ export interface EmailThreadView {
   messages: EmailMessageView[];
   unread: number;
   hasAttachment: boolean;
-  resolvedAt?: string;
-  actions: EmailAction[];
-  /** This supplier's quote request didn't go out; the thread offers a retry. */
+  /** This supplier's quote request didn't go out. */
   failed: boolean;
 }
 
 const previewOf = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 160);
-
-/**
- * What the purchase needs from the owner, in the order they should do it (the same order as the
- * purchase page): a supplier question before the PO it can change.
- */
-function actionsFor(state: ZekeState, restockId: string): EmailAction[] {
-  const r = state.restocks.find((restock) => restock.id === restockId);
-  if (!r) return [];
-  const href = `/conversations/${r.id}`;
-  const questions = openQuestions(r);
-  return pendingDecisions(r).map((d): EmailAction => {
-    const at = `${href}#decision-${d.kind}`;
-    switch (d.kind) {
-      case "confirm":
-        return { label: r.origin === "request" ? "Confirm the request" : "Approve asking for quotes", detail: `${r.quantity} ${r.request?.unit ?? "units"}`, href: at, attention: true };
-      case "shortlist":
-        return { label: "Approve who Zeke asks", detail: "Nobody is contacted until you do", href: at, attention: true };
-      case "retry":
-        return { label: "Retry the failed sends", detail: "Some quote requests didn't go out", href: at, attention: true };
-      case "po":
-        return { label: `Review ${r.po?.number ?? "the PO"}`, detail: "Approve before anything is sent", href: at, attention: true };
-      case "blocked":
-        return { label: "Choose how to continue", detail: r.block?.reason ?? "The best quote is over your cap", href: at, attention: true };
-      case "question":
-        return { label: "Answer the question", detail: questions.find((q) => q.id === d.questionId)?.text ?? "", href: at, attention: true };
-    }
-  });
-}
 
 function zekeSenderFor(state: ZekeState, channel: Channel): string {
   if (channel === "whatsapp") return "Zeke (WhatsApp)";
@@ -122,8 +85,6 @@ export function emailThreads(state: ZekeState): EmailThreadView[] {
         messages: [],
         unread: 0,
         hasAttachment: false,
-        resolvedAt: state.emailThreads?.[key]?.resolvedAt,
-        actions: actionsFor(state, restockId),
       };
       groups.set(key, thread);
     }

@@ -10,7 +10,7 @@ import {
   RiMicLine,
   RiSparkling2Line,
 } from "@remixicon/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence,motion,useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,13 +30,13 @@ import { Button } from "@/components/base/buttons/button";
 import { SearchField } from "@/components/base/search-field/search-field";
 import { SkeletonText } from "@/components/base/skeleton/skeleton";
 import { useDirection } from "@/components/foundations/direction/direction";
-import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+import { ScrollFade,useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { channelIcon } from "@/components/zeke/channel";
-import { AnimatedCollapse, EASE_OUT, INSTANT } from "@/components/zeke/motion-primitives";
+import { AnimatedCollapse,EASE_OUT,INSTANT } from "@/components/zeke/motion-primitives";
 import { ZekeMetalButton } from "@/components/zeke/libraries-fx";
 import { ZekeFace } from "@/components/zeke/zeke-face";
 import { ZekeIdentityCard } from "@/components/zeke/zeke-identity";
-import { shortTime, type ZekeIdentity } from "@/lib/zeke/views";
+import { shortTime,type ZekeIdentity } from "@/lib/zeke/views";
 import { cx } from "@/utils/cx";
 
 /**
@@ -79,6 +79,8 @@ interface PanelContext {
   open: boolean;
   toggle: () => void;
   show: (prompt?: string) => void;
+  /** Opens on the list of past chats. */
+  showPast: () => void;
   close: () => void;
   dockSession: (sessionId: string) => void;
   dockCurrentChatSession: (fallbackSessionId?: string) => void;
@@ -120,9 +122,6 @@ function suggestionsFor(pathname: string): { label: string; prompt: string }[] {
       { label: "Who's been slowest to reply?", prompt: "Which suppliers have been slowest to reply lately?" },
     ];
   }
-  if (pathname.startsWith("/inbox")) {
-    return [{ label: "What needs a reply?", prompt: "Which supplier messages need my reply?" }];
-  }
   return [
     { label: "Buy something", prompt: "I need to buy " },
     { label: "What needs me today?", prompt: "What needs my decision today?" },
@@ -142,9 +141,8 @@ function pageLabel(pathname: string) {
   if (pathname.startsWith("/conversations")) return "Purchases";
   if (pathname.startsWith("/stock")) return "Stock";
   if (pathname.startsWith("/suppliers")) return "Suppliers";
-  if (pathname.startsWith("/inbox")) return "Inbox";
   if (pathname.startsWith("/settings")) return "Settings";
-  return "Overview";
+  return "Today";
 }
 
 export function ZekePanelProvider({ children }: { children: ReactNode }) {
@@ -257,6 +255,10 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
       setPurchase,
       toggle,
       show,
+      showPast: () => {
+        setShowHistory(true);
+        setOpen(true);
+      },
       close: () => setOpen(false),
       dockSession,
       dockCurrentChatSession,
@@ -529,6 +531,16 @@ function PurchaseChat({ purchase, onHide }: { purchase: PurchaseChatInfo; onHide
         />
       </div>
     </div>
+  );
+}
+
+/** Past chats that never became a purchase. A purchase keeps its own conversation. */
+export function PastChatsButton() {
+  const showPast = useContext(Ctx)?.showPast;
+  return (
+    <Button size="small" variant="ghost" onClick={showPast}>
+      Past chats
+    </Button>
   );
 }
 
