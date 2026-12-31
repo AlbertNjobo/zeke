@@ -115,6 +115,7 @@ function AppRailSkeleton({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       aria-hidden
+      data-rail={collapsed ? "collapsed" : "expanded"}
       className={cx(
         "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-e",
         collapsed ? "lg:w-18" : "lg:w-61",
@@ -190,6 +191,7 @@ export function AppRail(props: AppRailProps) {
   return (
     <aside
       aria-label="Primary navigation"
+      data-rail={collapsed ? "collapsed" : "expanded"}
       className={cx(
         "flex w-full shrink-0 flex-col border-b border-separator-border bg-rail lg:sticky lg:top-0 lg:h-dvh lg:border-b-0 lg:border-e",
         collapsed ? "lg:w-18" : "lg:w-61",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/zeke/app-shell";
+import { AppShell, PURCHASE_CHAT_GUTTER } from "@/components/zeke/app-shell";
+import { PurchaseChatContext } from "@/components/zeke/zeke-panel";
 import { RestockConversation } from "@/components/zeke/restock-conversation";
 import { getState } from "@/lib/zeke/server";
 import { deliveryPlan, senderAddress } from "@zeke/outbound";
@@ -83,7 +84,10 @@ export default async function ConversationPage({
   });
 
   return (
-    <AppShell zekeState={threadView(state, restock).face} fade={false}>
+    <AppShell zekeState={threadView(state, restock).face} fade={false} className={PURCHASE_CHAT_GUTTER}>
+      {/* A purchase the buyer asked for keeps the chat it was asked in. One Zeke started from low stock
+          shares its session with other items, so its chat starts clean. */}
+      <PurchaseChatContext id={restock.id} title={itemName} sessionId={restock.origin === "request" ? restock.sessionId : undefined} />
       <RestockConversation
         restock={restock}
         item={itemById(state, restock.itemId)}

@@ -82,6 +82,8 @@ function AgentChatSession({
   backHref,
   backLabel,
   onNewChat,
+  context,
+  placeholder = "Send a message…",
 }: {
   readonly sessionId?: string;
   readonly sessionless?: boolean;
@@ -102,6 +104,9 @@ function AgentChatSession({
   readonly backHref?: string;
   readonly backLabel?: string;
   readonly onNewChat?: () => void;
+  /** What the buyer is looking at, sent with each message for that turn only and never shown. */
+  readonly context?: string;
+  readonly placeholder?: string;
 }) {
   const router = useRouter();
   const reduced = useReducedMotion();
@@ -204,7 +209,7 @@ function AgentChatSession({
     setCancellationError(undefined);
     hasSubmittedMessage.current = true;
     if (agent.session !== undefined) replaceSessionRoute(agent.session.sessionId);
-    const options = turnOpen ? { turnPolicy: "steer" as const } : undefined;
+    const options = { ...(turnOpen ? { turnPolicy: "steer" as const } : {}), ...(context ? { clientContext: context } : {}) };
 
     if (message.files.length === 0) {
       await agent.send(text, options);
@@ -297,7 +302,7 @@ function AgentChatSession({
       <PromptInputTextarea
         disabled={isResuming}
         onChange={(event) => setHasInputText(event.currentTarget.value.trim().length > 0)}
-        placeholder="Send a message…"
+        placeholder={placeholder}
       />
       <ComposerAction
         hasInputText={hasInputText}

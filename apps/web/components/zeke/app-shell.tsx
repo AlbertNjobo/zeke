@@ -19,6 +19,9 @@ import { cx } from "@/utils/cx";
 /** Same name as in app-rail.tsx, which writes it when the rail is collapsed or expanded. */
 const RAIL_COOKIE = "zeke-rail";
 
+/** Leaves room for the chat beside a purchase on wide screens. The width and its rule are in globals.css. */
+export const PURCHASE_CHAT_GUTTER = "purchase-chat-gutter";
+
 async function railCollapsed(): Promise<boolean> {
   return (await cookies()).get(RAIL_COOKIE)?.value === "collapsed";
 }

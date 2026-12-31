@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  useSyncExternalStore,
 } from "react";
 import { getZekeIdentity } from "@/app/actions";
 import { Button } from "@/components/base/buttons/button";
@@ -46,6 +47,7 @@ import { cx } from "@/utils/cx";
 
 const SESSION_KEY = "zeke:panel-session";
 const OPEN_KEY = "zeke:panel-open";
+const BESIDE_KEY = "zeke:purchase-chat";
 
 // The chat (Streamdown, OpenUI, tool renderers) is the heaviest code in the app and only shows when the
 // panel opens, so it downloads then, or earlier when the owner hovers or focuses Ask Zeke.
@@ -65,6 +67,14 @@ function ChatFallback() {
   );
 }
 
+/** The chat that belongs to one purchase, registered by its page. */
+interface PurchaseChatInfo {
+  id: string;
+  title: string;
+  /** The conversation it was asked for in; a purchase Zeke started has none of its own. */
+  sessionId?: string;
+}
+
 interface PanelContext {
   open: boolean;
   toggle: () => void;
@@ -72,6 +82,9 @@ interface PanelContext {
   close: () => void;
   dockSession: (sessionId: string) => void;
   dockCurrentChatSession: (fallbackSessionId?: string) => void;
+  /** On a purchase page the chat sits beside the record; this says whether it is showing there. */
+  beside: boolean;
+  setPurchase: (info: PurchaseChatInfo | undefined) => void;
 }
 
 const Ctx = createContext<PanelContext | null>(null);
@@ -146,6 +159,12 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
   const [firstPrompt, setFirstPrompt] = useState<string>();
   const [showHistory, setShowHistory] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [purchase, setPurchase] = useState<PurchaseChatInfo>();
+  const [besideHidden, setBesideHidden] = useState(false);
+  const wide = useWide();
+  const purchaseId = pathname.match(/^\/conversations\/([^/]+)/)?.[1];
+  // The chat is part of the purchase page itself on a wide screen, and a sheet over it on a narrow one.
+  const beside = Boolean(purchaseId) && wide;
 
   useEffect(() => {
     const stored = localStorage.getItem(SESSION_KEY) ?? undefined;
@@ -153,6 +172,7 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     setResumeId(stored);
     // On a phone the panel covers the page, so it never reopens by itself.
     setOpen(localStorage.getItem(OPEN_KEY) === "1" && !coversPage());
+    setBesideHidden(localStorage.getItem(BESIDE_KEY) === "0");
     setHydrated(true);
   }, []);
 
@@ -222,16 +242,26 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     [startNew],
   );
 
+  const toggle = useCallback(() => {
+    if (!beside) return setOpen((o) => !o);
+    setBesideHidden((hidden) => {
+      localStorage.setItem(BESIDE_KEY, hidden ? "1" : "0");
+      return !hidden;
+    });
+  }, [beside]);
+
   const value = useMemo<PanelContext>(
     () => ({
-      open,
-      toggle: () => setOpen((o) => !o),
+      open: beside ? !besideHidden : open,
+      beside: beside && !besideHidden,
+      setPurchase,
+      toggle,
       show,
       close: () => setOpen(false),
       dockSession,
       dockCurrentChatSession,
     }),
-    [open, show, dockSession, dockCurrentChatSession],
+    [open, beside, besideHidden, toggle, show, dockSession, dockCurrentChatSession],
   );
 
   // ⌘J / Ctrl+J toggles Zeke from anywhere, like Sidekick.
@@ -239,12 +269,12 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
-        setOpen((o) => !o);
+        toggle();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggle]);
 
   // Opening moves focus into the panel (so Escape closes it); closing hands it back to the opener.
   const panelRef = useRef<HTMLElement>(null);
@@ -281,7 +311,7 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
 
   // The full chat page is already Zeke; the panel would only duplicate it.
   const onChatPage = pathname === "/s" || pathname.startsWith("/s/");
-  const showPanel = open && hydrated && !onChatPage;
+  const showPanel = open && hydrated && !onChatPage && !beside;
   const suggestions = suggestionsFor(pathname);
 
   // Full screen on a phone: the page behind must not scroll with it.
@@ -318,8 +348,17 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
-      <div className="flex min-h-dvh">
+      <div className="flex min-h-dvh" data-purchase-chat={besideHidden ? "hidden" : "shown"}>
         <div className="min-w-0 flex-1">{children}</div>
+        {/* Rendered on the server too, so the record never shifts when the chat arrives. */}
+        {purchaseId && !besideHidden ? (
+          <aside
+            aria-label="Chat about this purchase"
+            className="fixed inset-y-0 start-(--rail-width) z-20 hidden w-95 flex-col border-e border-separator-border bg-background-primary-default xl:flex"
+          >
+            {beside && purchase?.id === purchaseId ? <PurchaseChat key={purchaseId} purchase={purchase} onHide={toggle} /> : <ChatFallback />}
+          </aside>
+        ) : null}
         <AnimatePresence>{showPanel ? (
           <motion.aside
             key="zeke-panel"
@@ -370,7 +409,9 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
               ) : null}
               <Button size="small" variant="ghost" iconOnly leadingIcon={RiCloseLine} aria-label="Close Zeke" onClick={() => setOpen(false)} />
             </header>
-            {showHistory ? (
+            {purchaseId ? (
+              <div className="min-h-0 flex-1">{purchase?.id === purchaseId ? <PurchaseChat key={purchaseId} purchase={purchase} /> : <ChatFallback />}</div>
+            ) : showHistory ? (
               <PanelHistory
                 activeSessionId={sessionId}
                 onPick={openSession}
@@ -423,12 +464,82 @@ export function ZekePanelProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Wide enough for the menu, the chat and a purchase side by side (Tailwind's `xl`). */
+const WIDE = "(min-width: 1280px)";
+
+function useWide() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+}
+
+/**
+ * Whether this part of the page has hydrated. The menu and headers stream in behind Suspense, after the
+ * provider already knows the screen and what was open, so they must first draw what the server drew.
+ */
+function useHydrated() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+}
+
+/** Put on a purchase page so the chat beside it knows which purchase it is about. */
+export function PurchaseChatContext({ id, title, sessionId }: PurchaseChatInfo) {
+  const setPurchase = useContext(Ctx)?.setPurchase;
+  useEffect(() => {
+    setPurchase?.({ id, title, sessionId });
+  }, [setPurchase, id, title, sessionId]);
+  return null;
+}
+
+/**
+ * The conversation about one purchase. It is for asking and changing things; the record next to it holds
+ * the figures and the decision, so the chat never repeats them.
+ */
+function PurchaseChat({ purchase, onHide }: { purchase: PurchaseChatInfo; onHide?: () => void }) {
+  const key = `zeke:purchase-chat:${purchase.id}`;
+  // Fixed when the chat opens: a session that starts later belongs to this same chat and must not remount it.
+  const [sessionId] = useState(() => purchase.sessionId ?? localStorage.getItem(key) ?? undefined);
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {onHide ? (
+        <div className="flex h-14 shrink-0 items-center justify-between gap-2 ps-4 pe-2.5">
+          <span className="text-body-medium text-text-primary" translate="no">
+            Zeke
+          </span>
+          <Button size="small" variant="ghost" iconOnly leadingIcon={RiCloseLine} aria-label="Hide the chat" onClick={onHide} />
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1">
+        <AgentChat
+          embedded
+          sessionId={sessionId}
+          placeholder="Ask about this purchase…"
+          context={`The buyer is looking at purchase ${purchase.id} (${purchase.title}). "This", "it" and "the order" mean that purchase. The page beside this chat already shows its price, quotes, status and buttons, so don't repeat those: say only what the page doesn't.`}
+          onSessionStarted={(id) => localStorage.setItem(key, id)}
+          emptyState={<p className="text-body-regular text-text-secondary">Ask why, change the quantity or date, or tell Zeke what to do next.</p>}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** The Ask Zeke button for page headers and the top bar. */
 export function AskZekeButton({ className, compact = false }: { className?: string; compact?: boolean }) {
   // Outside the provider (error and not-found boundaries) there's no panel to open: render nothing.
   const ctx = useContext(Ctx);
+  const hydrated = useHydrated();
   if (!ctx) return null;
-  const { open, toggle } = ctx;
+  const { toggle } = ctx;
+  const open = hydrated && ctx.open;
   const button = (
     <button
       type="button"
@@ -456,6 +567,9 @@ export function AskZekeButton({ className, compact = false }: { className?: stri
 
 /** Ask Zeke in a page header. Below laptop width the top bar already has it, so the header leaves it out. */
 export function HeaderAskZeke() {
+  // The chat is already on screen beside a purchase, so the button would only repeat it.
+  const beside = useContext(Ctx)?.beside;
+  if (useHydrated() && beside) return null;
   return (
     <span className="hidden lg:inline-flex">
       <AskZekeButton />
