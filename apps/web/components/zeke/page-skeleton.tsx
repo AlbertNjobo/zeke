@@ -151,3 +151,28 @@ export function ContentColumn({ width = "list", className, children }: { width?:
     </div>
   );
 }
+
+/** A heading, one line under it and a plain list: Stock and Suppliers. */
+export function ListPageSkeleton({ rows }: { rows: number }) {
+  return (
+    <LoadingPage>
+      <div className="mx-auto flex w-full max-w-190 flex-col gap-10 px-5 pt-5 pb-16 md:px-7 md:pt-7">
+        <div className="flex flex-col gap-2.5">
+          <Skeleton shape="text" className="h-7 w-32" />
+          <Skeleton shape="text" className="h-4 w-96 max-w-full" />
+        </div>
+        <div className="flex flex-col divide-y divide-separator-border">
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="flex items-center justify-between gap-5 py-4">
+              <span className="flex flex-1 flex-col gap-2">
+                <Skeleton shape="text" className="h-4 w-40" />
+                <Skeleton shape="text" className="h-3.5 w-24" />
+              </span>
+              <Skeleton shape="text" className="h-4 w-20" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </LoadingPage>
+  );
+}

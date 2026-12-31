@@ -1,5 +1,6 @@
 import "server-only";
 import { failedRfqs, isLow, isOpen, itemById, pendingDecisions, poTotals, quoteCounts, supplierById } from "@zeke/logic";
+import { coveringRestock } from "@zeke/restock";
 import { daysLate, formatDeadlineShort, formatMoney, lateLabel, type Restock, type ZekeState } from "@/lib/zeke/views";
 
 /** One line on Today. The title is a sentence around the item's name, which travels to the page it opens. */
@@ -98,15 +99,14 @@ export function todayOf(state: ZekeState): Today {
     }));
 
   // Low stock that is already being bought, or on its way, needs nothing more.
-  const covered = (itemId: string) => state.restocks.some((r) => r.itemId === itemId && (isOpen(r) || (r.status === "sent" && !r.delivery)));
   const low = state.items
-    .filter((i) => i.tracked !== false && isLow(i) && !covered(i.id))
+    .filter((i) => i.tracked !== false && isLow(i) && !coveringRestock(state, i.id))
     .map((i): TodayRow => ({ key: `low-${i.id}`, href: "/stock", name: i.name, after: " is running low", detail: `${i.onHand} ${i.unit} left`, action: "Reorder" }));
 
   const onShortlist = new Set(open.filter((r) => r.shortlist?.status === "proposed").flatMap((r) => r.shortlist!.entries.map((e) => e.supplierId)));
   const found = state.suppliers.filter((s) => !s.approved && s.source !== "new" && !onShortlist.has(s.id)).length;
   const suppliers: TodayRow[] = found
-    ? [{ key: "suppliers", href: "/suppliers?tab=review", name: `${found} new supplier${found === 1 ? "" : "s"}`, after: found === 1 ? " needs your OK" : " need your OK", action: "Review" }]
+    ? [{ key: "suppliers", href: "/suppliers", name: `${found} new supplier${found === 1 ? "" : "s"}`, after: found === 1 ? " needs your OK" : " need your OK", action: "Review" }]
     : [];
 
   const working = open

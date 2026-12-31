@@ -9,14 +9,10 @@ import { Input } from "@/components/base/input/input";
 import { AlertDialog } from "@/components/base/modal/modal";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Switch } from "@/components/base/switch/switch";
-import { ReviewBadge } from "@/components/zeke/orchestra";
 import { UnsavedChangesGuard } from "@/components/zeke/unsaved-changes";
 import type { Supplier } from "@zeke/types";
 
-/**
- * Omnea-style 4-column Supplier Intelligence metadata grid:
- * Preferred Vendor toggle, Risk Tier, Payment Terms, Lead-time SLA, Tags, and + Add field custom metadata.
- */
+/** What the owner keeps about a supplier: whether they prefer them, the risk, terms, tags and their own fields. */
 export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -93,12 +89,11 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
   }
 
   return (
-    <section
-      aria-label="Terms and risk"
-      className="flex flex-col gap-4 rounded-xl border border-border-button-default bg-background-primary-default p-4.5 shadow-card"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-body-2-semibold text-text-primary">Terms &amp; risk</span>
+    <section aria-label="Terms and risk" className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Switch isSelected={preferred} onChange={togglePreferred} isDisabled={pending}>
+          Preferred supplier
+        </Switch>
         <div className="flex items-center gap-2">
           {editing ? (
             <Button size="xs" variant="ghost" leadingIcon={RiAddLine} onClick={() => setAddingField((v) => !v)}>
@@ -117,8 +112,8 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
       </div>
 
       {editing ? (
-        <form onSubmit={handleSaveMeta} className="flex flex-col gap-3.5 border-t border-separator-border pt-3.5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <form onSubmit={handleSaveMeta} className="flex flex-col gap-3.5 ">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select
               label="Risk"
               selectedKey={riskTier}
@@ -160,42 +155,33 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
           </div>
         </form>
       ) : (
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-caption-1-regular text-text-tertiary">Preferred vendor</dt>
-            <dd>
-              <Switch isSelected={preferred} onChange={togglePreferred} isDisabled={pending}>
-                {preferred ? "Preferred" : "Standard"}
-              </Switch>
-            </dd>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-caption-1-regular text-text-tertiary">Risk</dt>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="flex flex-col gap-1">
+            <dt className="text-body-2-regular text-text-tertiary">Risk</dt>
             <dd>
               {supplier.riskTier ? (
-                <ReviewBadge tone={supplier.riskTier === "high" ? "error" : supplier.riskTier === "moderate" ? "attention" : "success"}>
+                <span className={supplier.riskTier === "high" ? "text-body-medium text-text-error-primary" : "text-body-regular text-text-primary"}>
                   {supplier.riskTier === "high" ? "High" : supplier.riskTier === "moderate" ? "Moderate" : "Low"}
-                </ReviewBadge>
+                </span>
               ) : (
-                <span className="text-body-2-medium text-text-primary">Not set</span>
+                <span className="text-body-regular text-text-primary">Not set</span>
               )}
             </dd>
           </div>
 
           <div className="flex flex-col gap-1">
-            <dt className="text-caption-1-regular text-text-tertiary">Payment terms</dt>
-            <dd className="text-body-2-medium text-text-primary">{supplier.paymentTerms || "Not set"}</dd>
+            <dt className="text-body-2-regular text-text-tertiary">Payment terms</dt>
+            <dd className="text-body-regular text-text-primary">{supplier.paymentTerms || "Not set"}</dd>
           </div>
 
           <div className="flex flex-col gap-1">
-            <dt className="text-caption-1-regular text-text-tertiary">Usual delivery time</dt>
-            <dd className="text-body-2-medium text-text-primary">{supplier.leadTimeSla || "Not set"}</dd>
+            <dt className="text-body-2-regular text-text-tertiary">Usual delivery time</dt>
+            <dd className="text-body-regular text-text-primary">{supplier.leadTimeSla || "Not set"}</dd>
           </div>
 
           {(supplier.tags ?? []).length > 0 ? (
-            <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-4">
-              <dt className="text-caption-1-regular text-text-tertiary">Tags</dt>
+            <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-3">
+              <dt className="text-body-2-regular text-text-tertiary">Tags</dt>
               <dd className="flex flex-wrap gap-1.5">
                 {(supplier.tags ?? []).map((tag) => (
                   <span
@@ -211,7 +197,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
 
           {customFields.map((field, idx) => (
             <div key={`${field.key}-${idx}`} className="flex flex-col gap-1">
-              <dt className="flex items-center justify-between gap-1 text-caption-1-regular text-text-tertiary">
+              <dt className="flex items-center justify-between gap-1 text-body-2-regular text-text-tertiary">
                 <span className="truncate">{field.key}</span>
                 <button
                   type="button"
@@ -222,7 +208,7 @@ export function SupplierIntelligenceGrid({ supplier }: { supplier: Supplier }) {
                   <RiCloseLine className="size-3.5" aria-hidden />
                 </button>
               </dt>
-              <dd className="text-body-2-medium text-text-primary">{field.value}</dd>
+              <dd className="text-body-regular text-text-primary">{field.value}</dd>
             </div>
           ))}
         </dl>

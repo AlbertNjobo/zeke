@@ -7,7 +7,7 @@ import { autoAward, changeQuantity, reawardBlocked, type AwardOutcome } from "@z
 import { fileInboundMessage } from "@zeke/inbound";
 import { findPlaceholders, ownerEmails, poBlockers, rfqMessage, senderAddress, sendFromZeke, zekeIdentity, type ZekeIdentity } from "@zeke/outbound";
 import { failedRfqs, failureText, poTotals, quoteCounts, quoteMeetsDeadline, formatMoney, isLow, itemById, newId, nowIso, restockById, supplierById } from "@zeke/logic";
-import { createRestockProposal } from "@zeke/restock";
+import { coveringRestock, createRestockProposal } from "@zeke/restock";
 import { createRequest, updateRequest, type DraftSpec } from "@zeke/requests";
 import { finishDiscovery, proposeKnownShortlist, reopenForMoreQuotes } from "@zeke/shortlist";
 import { refreshSeedPurchases, SEED_RESTOCK_IDS } from "@zeke/demo-tidy";
@@ -1081,6 +1081,10 @@ export async function reorderAllLow(): Promise<{ ok: boolean; created: number; s
     let created = 0;
     let skipped = 0;
     for (const item of s.items.filter((i) => i.tracked !== false && isLow(i))) {
+      if (coveringRestock(s, item.id)) {
+        skipped += 1;
+        continue;
+      }
       const result = createRestockProposal(s, item, { by: "buyer" });
       if (result.kind === "created") created += 1;
       else skipped += 1;
