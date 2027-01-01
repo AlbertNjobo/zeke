@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/zeke/app-shell";
+import { ShowMore } from "@/components/zeke/show-more";
 import { SupplierApproval } from "@/components/zeke/supplier-approval";
 import { AddSupplierButton, DeleteSupplierButton } from "@/components/zeke/supplier-editor";
 import { SupplierTable, type SupplierRowData } from "@/components/zeke/supplier-table";
@@ -11,6 +12,9 @@ import { formatMoney, humanizeDates, longTime, poTotals, type Supplier, type Zek
 export const metadata: Metadata = { title: "Suppliers" };
 
 export const dynamic = "force-dynamic";
+
+/** Searches can turn up dozens; a few at a time keeps the approved suppliers in reach. */
+const WAITING_SHOWN = 3;
 
 function toRow(state: ZekeState, s: Supplier): SupplierRowData {
   const [done, total] = s.onTime.split("/").map(Number);
@@ -63,7 +67,7 @@ export default async function SuppliersPage() {
             <h2 id="waiting" className="text-body-2-medium text-text-tertiary">
               Needs your OK
             </h2>
-            <ul className="flex flex-col divide-y divide-separator-border">
+            <ShowMore first={WAITING_SHOWN} label={`Show all ${waiting.length}`}>
               {waiting.map((s) => (
                 <li key={s.id} className="flex flex-col gap-3 py-3.5 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-6">
                   <div className="flex min-w-0 flex-col gap-0.5">
@@ -91,7 +95,7 @@ export default async function SuppliersPage() {
                   </div>
                 </li>
               ))}
-            </ul>
+            </ShowMore>
           </section>
         ) : null}
 
